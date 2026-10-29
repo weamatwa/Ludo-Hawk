@@ -275,7 +275,9 @@ td .row{flex-wrap:nowrap}
 /* ================= data ================= */
 const COLORS={green:'var(--green)',yellow:'var(--yellow)',blue:'var(--blue)',red:'var(--red)'};
 const CNAME={green:'ירוק',yellow:'צהוב',blue:'כחול',red:'אדום'};
-const SEATS=['green','yellow','blue','red']; // top-left, top-right, bottom-right, bottom-left (clockwise)
+const SEATS=['green','yellow','blue','red']; // colour order in the setup screen
+// seat order top-left, top-right, bottom-right, bottom-left (clockwise), as in the course example boards
+const SEATS_BY_LEVEL={easy:['green','yellow','blue','red'],medium:['red','green','yellow','blue'],hard:['red','green','yellow','blue']};
 const LEVELS={
   easy:{name:'קל',rings:0,mult:0,prot:4,q:0,s:0,hist:'easy'},
   medium:{name:'בינוני',rings:1,mult:3,prot:8,q:6,s:2,hist:'medium'},
@@ -363,7 +365,7 @@ function buildLayout(level){
   // center
   for(let r=6;r<=8;r++)for(let c=6;c<=8;c++)set([o+r,o+c],{type:'center'});
   const paths={},starts=new Set(),arrowSet=new Set(),finishCells={};
-  SEATS.forEach((color,k)=>{
+  SEATS_BY_LEVEL[level].forEach((color,k)=>{
     const path=tl.map(p=>rotN(p,N,k));paths[color]=path.map(p=>K(p[0],p[1]));
     // castle
     for(let r=0;r<6;r++)for(let c=0;c<6;c++){const inner=r>=1&&r<=4&&c>=1&&c<=4;set(rotN([o+r,o+c],N,k),{type:'castle',color,inner})}
