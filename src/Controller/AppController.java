@@ -17,7 +17,7 @@ public class AppController {
         menu.onNewGame(e -> notReadyYet());
         menu.onHistory(e -> notReadyYet());
         menu.onManageQuestions(e -> JOptionPane.showMessageDialog(frame,
-                "ניהול שאלות יתווסף באיטרציה 2.", "ניהול שאלות", JOptionPane.INFORMATION_MESSAGE));
+                "Coming in iteration 2.", "Manage Questions", JOptionPane.INFORMATION_MESSAGE));
     }
 
     public void start() {
@@ -30,6 +30,6 @@ public class AppController {
     }
 
     private void notReadyYet() {
-        JOptionPane.showMessageDialog(frame, "המסך הזה עוד בעבודה.");
+        JOptionPane.showMessageDialog(frame, "Not ready yet.");
     }
 }

@@ -2,23 +2,19 @@ package Model;
 
 /** The four player colors, listed in board order (clockwise from the top left corner). */
 public enum PlayerColor {
-    GREEN("ירוק"),
-    YELLOW("צהוב"),
-    BLUE("כחול"),
-    RED("אדום");
+    GREEN("Green"),
+    YELLOW("Yellow"),
+    BLUE("Blue"),
+    RED("Red");
 
-    private final String hebrewName;
+    private final String label;
 
-    PlayerColor(String hebrewName) {
-        this.hebrewName = hebrewName;
-    }
-
-    public String getHebrewName() {
-        return hebrewName;
+    PlayerColor(String label) {
+        this.label = label;
     }
 
     @Override
     public String toString() {
-        return hebrewName;
+        return label;
     }
 }

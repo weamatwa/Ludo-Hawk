@@ -1,6 +1,6 @@
 # Ludo-Hawk
 
-Educational Ludo game for the Software Engineering and Software Quality Assurance course (University of Haifa).
+Ludo, built for the Software Engineering and Software Quality Assurance course at the University of Haifa.
 Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 
 ## Running it
