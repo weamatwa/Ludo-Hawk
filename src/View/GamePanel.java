@@ -228,6 +228,23 @@ public class GamePanel extends JPanel {
         return boardView;
     }
 
+    public boolean isRollEnabled() {
+        return rollButton.isEnabled();
+    }
+
+    public String getTurnText() {
+        return turnName.getText() + " - " + turnStatus.getText();
+    }
+
+    public int getDieValue() {
+        return dieView.getValue();
+    }
+
+    /** The right hand panel, so its placement can be checked against the board. */
+    public JComponent getSidePanel() {
+        return side;
+    }
+
     private static JPanel card(java.awt.LayoutManager layout) {
         JPanel card = new JPanel(layout) {
             @Override
