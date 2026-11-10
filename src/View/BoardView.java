@@ -2,6 +2,8 @@ package View;
 
 import Model.Board;
 import Model.Cell;
+import Model.Piece;
+import Model.Player;
 import Model.PlayerColor;
 import Model.Square;
 import Model.SquareType;
@@ -12,16 +14,25 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Cursor;
+import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.swing.JComponent;
 
 /**
@@ -42,16 +53,50 @@ public class BoardView extends JComponent {
 
     private Board board;
     private Set<PlayerColor> playing = EnumSet.allOf(PlayerColor.class);
+    private List<Player> players = List.of();
+    private Set<Piece> selectable = Set.of();
+    private final List<Consumer<Piece>> clickListeners = new ArrayList<>();
 
     public BoardView() {
         setPreferredSize(new Dimension(640, 640));
         setMinimumSize(new Dimension(420, 420));
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Piece p = pieceAt(e.getPoint());
+                if (p != null && selectable.contains(p)) {
+                    clickListeners.forEach(l -> l.accept(p));
+                }
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                Piece p = pieceAt(e.getPoint());
+                boolean hand = p != null && selectable.contains(p);
+                setCursor(Cursor.getPredefinedCursor(hand ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
     }
 
-    public void setBoard(Board board, Set<PlayerColor> playing) {
+    public void setBoard(Board board, List<Player> players) {
         this.board = board;
-        this.playing = playing.isEmpty() ? EnumSet.noneOf(PlayerColor.class) : EnumSet.copyOf(playing);
+        this.players = List.copyOf(players);
+        this.playing = EnumSet.noneOf(PlayerColor.class);
+        players.forEach(p -> playing.add(p.getColor()));
+        this.selectable = Set.of();
         repaint();
+    }
+
+    /** Pieces the current player may pick get a ring and react to clicks. */
+    public void setSelectable(Set<Piece> pieces) {
+        this.selectable = new HashSet<>(pieces);
+        repaint();
+    }
+
+    public void onPieceClicked(Consumer<Piece> listener) {
+        clickListeners.add(listener);
     }
 
     /** Side length of one grid cell in pixels for the current size. */
@@ -84,6 +129,84 @@ public class BoardView extends JComponent {
         return new Point2D.Double(b.getX() + col * cellSize(), b.getY() + row * cellSize());
     }
 
+    /** Where each piece is drawn right now. Pieces that share a spot are drawn smaller, side by side. */
+    public Map<Piece, Ellipse2D> pieceShapes() {
+        Map<Piece, Ellipse2D> shapes = new LinkedHashMap<>();
+        if (board == null) {
+            return shapes;
+        }
+        Map<String, List<Piece>> groups = new LinkedHashMap<>();
+        Map<String, Point2D> centers = new LinkedHashMap<>();
+        for (Player player : players) {
+            for (Piece piece : player.getPieces()) {
+                String key;
+                Point2D center;
+                if (piece.isInCastle()) {
+                    key = "castle" + piece.getColor() + piece.getNumber();
+                    center = castleSlot(piece.getColor(), piece.getNumber() - 1);
+                } else if (piece.isHome()) {
+                    key = "home" + piece.getColor();
+                    center = homeSpot(piece.getColor());
+                } else {
+                    Cell cell = board.cellAt(piece.getColor(), piece.getSteps());
+                    key = "cell" + cell;
+                    Rectangle2D r = cellBounds(cell);
+                    center = new Point2D.Double(r.getCenterX(), r.getCenterY());
+                }
+                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(piece);
+                centers.put(key, center);
+            }
+        }
+        double s = cellSize();
+        for (var entry : groups.entrySet()) {
+            List<Piece> group = entry.getValue();
+            Point2D c = centers.get(entry.getKey());
+            if (entry.getKey().startsWith("home")) {
+                double r = s * 0.17;
+                Ellipse2D one = new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r);
+                group.forEach(p -> shapes.put(p, one));
+                continue;
+            }
+            if (group.size() == 1) {
+                double r = s * (entry.getKey().startsWith("castle") ? 0.42 : 0.36);
+                shapes.put(group.get(0), new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r));
+                continue;
+            }
+            double r = s * 0.23;
+            double off = s * 0.21;
+            for (int i = 0; i < group.size(); i++) {
+                double dx = i % 2 == 0 ? -off : off;
+                double dy = group.size() == 2 ? 0 : (i < 2 ? -off : off);
+                shapes.put(group.get(i), new Ellipse2D.Double(c.getX() + dx - r, c.getY() + dy - r, 2 * r, 2 * r));
+            }
+        }
+        return shapes;
+    }
+
+    /** The piece drawn under a point, or null. */
+    public Piece pieceAt(Point point) {
+        Piece hit = null;
+        for (var e : pieceShapes().entrySet()) {
+            if (e.getValue().contains(point)) {
+                hit = e.getKey();
+            }
+        }
+        return hit;
+    }
+
+    /**
+     * Finished pieces of a color share one small token inside the center circle, on that color's side,
+     * so they never cover a piece still on its last lane square.
+     */
+    private Point2D homeSpot(PlayerColor color) {
+        Cell finish = board.getFinish();
+        Cell last = board.getLane(color).get(board.getLane(color).size() - 1);
+        Rectangle2D f = cellBounds(finish);
+        double s = cellSize();
+        return new Point2D.Double(f.getCenterX() + (last.col() - finish.col()) * s * 0.25,
+                f.getCenterY() + (last.row() - finish.row()) * s * 0.25);
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         if (board == null || cellSize() < 4) {
@@ -105,7 +228,51 @@ public class BoardView extends JComponent {
             paintLane(g2, c);
         }
         paintCenter(g2);
+        Map<Ellipse2D, Integer> drawn = new LinkedHashMap<>();
+        for (var e : pieceShapes().entrySet()) {
+            if (drawn.merge(e.getValue(), 1, Integer::sum) == 1) {
+                paintPiece(g2, e.getKey(), e.getValue());
+            }
+        }
+        drawn.forEach((shape, count) -> {
+            if (count > 1) {
+                g2.setFont(Theme.bold((float) (shape.getWidth() * 0.75)));
+                FontMetrics fm = g2.getFontMetrics();
+                String t = String.valueOf(count);
+                g2.setColor(Color.WHITE);
+                g2.drawString(t, (float) (shape.getCenterX() - fm.stringWidth(t) / 2.0),
+                        (float) (shape.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0));
+            }
+        });
         g2.dispose();
+    }
+
+    private void paintPiece(Graphics2D g2, Piece piece, Ellipse2D shape) {
+        Color base = Theme.of(piece.getColor());
+        double x = shape.getX();
+        double y = shape.getY();
+        double d = shape.getWidth();
+        if (selectable.contains(piece)) {
+            double ring = d * 0.22;
+            Ellipse2D halo = new Ellipse2D.Double(x - ring, y - ring, d + 2 * ring, d + 2 * ring);
+            g2.setColor(new Color(255, 255, 255, 235));
+            g2.fill(halo);
+            g2.setColor(Theme.TEXT);
+            g2.setStroke(new BasicStroke((float) Math.max(1.5, d * 0.08)));
+            g2.draw(halo);
+        }
+        g2.setColor(new Color(0, 0, 0, 45));
+        g2.fill(new Ellipse2D.Double(x + d * 0.06, y + d * 0.1, d, d));
+        g2.setColor(base);
+        g2.fill(shape);
+        g2.setColor(Theme.darker(base, 0.3));
+        g2.setStroke(new BasicStroke((float) Math.max(1, d * 0.08)));
+        g2.draw(shape);
+        double inner = d * 0.46;
+        g2.setColor(Theme.lighter(base, 0.35));
+        g2.fill(new Ellipse2D.Double(x + (d - inner) / 2, y + (d - inner) / 2, inner, inner));
+        g2.setColor(new Color(255, 255, 255, 120));
+        g2.fill(new Ellipse2D.Double(x + d * 0.22, y + d * 0.14, d * 0.3, d * 0.2));
     }
 
     private void paintFrame(Graphics2D g2) {
@@ -211,7 +378,7 @@ public class BoardView extends JComponent {
         g2.draw(new java.awt.geom.Line2D.Double(x0, y0, x1, y1));
         g2.draw(new java.awt.geom.Line2D.Double(x1, y0, x0, y1));
 
-        double d = cellSize() * 0.9;
+        double d = cellSize() * 1.05;
         g2.setColor(Color.WHITE);
         g2.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
         g2.setColor(Theme.BOARD_LINE);
