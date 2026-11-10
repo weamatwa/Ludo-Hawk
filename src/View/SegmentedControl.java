@@ -73,9 +73,9 @@ public class SegmentedControl<T> extends JPanel {
             setFont(Theme.bold(14));
             setContentAreaFilled(false);
             setFocusPainted(false);
-            setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+            setBorder(BorderFactory.createEmptyBorder(9, 6, 9, 6));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setPreferredSize(new Dimension(90, 38));
+            setPreferredSize(new Dimension(84, 38));
         }
 
         private boolean isChosen() {
