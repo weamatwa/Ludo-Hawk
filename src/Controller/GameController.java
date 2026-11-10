@@ -54,7 +54,7 @@ public class GameController {
             return;
         }
         DiceRoll roll = game.roll(player);
-        view.setDie(roll.step(), "Rolled " + roll.step());
+        view.setDie(roll.step(), player);
         view.setRollEnabled(false);
         view.setSelectablePieces(Set.of());
         view.setTurn(player, "No piece can move yet");

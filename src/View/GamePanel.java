@@ -189,13 +189,15 @@ public class GamePanel extends JPanel {
         turnName.setText(player.getName());
         turnStatus.setText(status);
         turnStripe.setColor(Theme.of(player.getColor()));
-        dieView.setPipColor(Theme.darker(Theme.of(player.getColor()), 0.1));
         items.forEach(i -> i.setCurrent(i.player == player));
     }
 
-    public void setDie(int value, String info) {
+    /** Shows a roll in the color of the player who made it, so it stays clear after the turn moves on. */
+    public void setDie(int value, Player roller) {
         dieView.setValue(value);
-        rollInfo.setText(info == null || info.isEmpty() ? " " : info);
+        dieView.setPipColor(Theme.darker(Theme.of(roller.getColor()), 0.1));
+        rollInfo.setText(roller.getName() + " rolled " + value);
+        rollInfo.setToolTipText(rollInfo.getText());
     }
 
     public void setRollEnabled(boolean enabled) {
