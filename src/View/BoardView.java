@@ -99,6 +99,10 @@ public class BoardView extends JComponent {
         clickListeners.add(listener);
     }
 
+    public Board getBoard() {
+        return board;
+    }
+
     /** Side length of one grid cell in pixels for the current size. */
     public double cellSize() {
         return Math.max(0, Math.min(getWidth(), getHeight()) - 2 * MARGIN) / (double) GRID;
@@ -172,8 +176,8 @@ public class BoardView extends JComponent {
                 shapes.put(group.get(0), new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r));
                 continue;
             }
-            double r = s * 0.23;
-            double off = s * 0.21;
+            double r = s * 0.2;
+            double off = s * 0.22;
             for (int i = 0; i < group.size(); i++) {
                 double dx = i % 2 == 0 ? -off : off;
                 double dy = group.size() == 2 ? 0 : (i < 2 ? -off : off);
