@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.Game;
+import View.GamePanel;
 import View.MainFrame;
 import View.MainMenuPanel;
 import View.SetupPanel;
@@ -11,16 +12,20 @@ public class AppController {
 
     static final String MENU = "menu";
     static final String SETUP = "setup";
+    static final String GAME = "game";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuPanel menu = new MainMenuPanel();
     private final SetupPanel setup = new SetupPanel();
-    private Game currentGame;
+    private final GamePanel gamePanel = new GamePanel();
+    private final GameController gameController;
 
     public AppController() {
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
+        frame.addScreen(GAME, gamePanel);
         new SetupController(setup, this::gameReady, this::showMenu);
+        gameController = new GameController(gamePanel, this::showMenu);
 
         menu.onNewGame(e -> frame.showScreen(SETUP));
         menu.onHistory(e -> notReadyYet());
@@ -38,10 +43,8 @@ public class AppController {
     }
 
     private void gameReady(Game game) {
-        currentGame = game;
-        JOptionPane.showMessageDialog(frame,
-                "Game created with " + game.getPlayers().size() + " players. The board screen isn't ready yet.");
-        showMenu();
+        gameController.start(game);
+        frame.showScreen(GAME);
     }
 
     private void notReadyYet() {
