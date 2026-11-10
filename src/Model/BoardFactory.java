@@ -1,19 +1,50 @@
 package Model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /** Builds the board for a difficulty level. Only the easy board exists in iteration 1. */
 public final class BoardFactory {
+
+    static final int EASY_PROTECTED = 4;
 
     private BoardFactory() {
     }
 
     public static Board create(Difficulty difficulty) {
+        return create(difficulty, new Random());
+    }
+
+    /** Same as {@link #create(Difficulty)}, with a given random source so a board can be repeated in tests. */
+    public static Board create(Difficulty difficulty, Random random) {
         if (difficulty != Difficulty.EASY) {
             throw new UnsupportedOperationException(difficulty + " board comes in iteration 2");
         }
-        return createEasy();
+        Board board = createEasy();
+        placeAtRandom(board, SquareType.PROTECTED, EASY_PROTECTED, random);
+        return board;
+    }
+
+    /**
+     * Marks {@code count} random normal track squares. Start and arrow squares are never picked,
+     * and a square is never picked twice, so the board always gets the full amount (FR-06).
+     */
+    static void placeAtRandom(Board board, SquareType type, int count, Random random) {
+        List<Square> free = new ArrayList<>();
+        for (Square s : board.getTrack()) {
+            if (s.isNormal()) {
+                free.add(s);
+            }
+        }
+        if (free.size() < count) {
+            throw new IllegalStateException("not enough free squares for " + count + " " + type);
+        }
+        Collections.shuffle(free, random);
+        for (int i = 0; i < count; i++) {
+            free.get(i).mark(type, null);
+        }
     }
 
     /**
