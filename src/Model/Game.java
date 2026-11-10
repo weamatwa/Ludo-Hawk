@@ -19,8 +19,11 @@ public class Game {
     private final Clock clock;
     private final Random random;
 
+    private Die stepDie;
     private Board board;
     private int currentIndex;
+    private TurnPhase phase = TurnPhase.ROLL;
+    private DiceRoll lastRoll;
     private Instant startTime;
     private Instant endTime;
 
@@ -43,6 +46,12 @@ public class Game {
         this.players = new ArrayList<>(players);
         this.clock = clock;
         this.random = random;
+        this.stepDie = new StepDie(random);
+    }
+
+    /** Lets tests decide what the die shows. */
+    void setStepDie(Die die) {
+        this.stepDie = die;
     }
 
     /**
@@ -53,6 +62,8 @@ public class Game {
         board = BoardFactory.create(difficulty, random);
         players.forEach(Player::reset);
         currentIndex = 0;
+        phase = TurnPhase.ROLL;
+        lastRoll = null;
         startTime = clock.instant();
         endTime = null;
     }
@@ -83,6 +94,57 @@ public class Game {
 
     public int getCurrentIndex() {
         return currentIndex;
+    }
+
+    public TurnPhase getPhase() {
+        return phase;
+    }
+
+    /** Null until the first roll. */
+    public DiceRoll getLastRoll() {
+        return lastRoll;
+    }
+
+    /** Only the player whose turn it is may roll, and only once per move (FR-07). */
+    public boolean canRoll(Player player) {
+        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.ROLL;
+    }
+
+    /** Only the player whose turn it is may pick a piece, and only after rolling (FR-07). */
+    public boolean canMove(Player player) {
+        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.MOVE;
+    }
+
+    /** Rolls the step die for the current player. On the easy level this is the only die (FR-08). */
+    public DiceRoll roll(Player player) {
+        if (!canRoll(player)) {
+            throw new IllegalStateException(player + " can't roll now");
+        }
+        lastRoll = new DiceRoll(stepDie.roll());
+        phase = TurnPhase.MOVE;
+        return lastRoll;
+    }
+
+    /**
+     * Ends the current turn: the next player in entry order who still has pieces to bring home gets to roll.
+     * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
+     */
+    public void endTurn() {
+        if (!isRunning()) {
+            throw new IllegalStateException("game is not running");
+        }
+        for (int i = 1; i <= players.size(); i++) {
+            int next = (currentIndex + i) % players.size();
+            if (!players.get(next).isFinished()) {
+                currentIndex = next;
+                break;
+            }
+        }
+        phase = TurnPhase.ROLL;
+    }
+
+    private boolean isRunning() {
+        return isStarted() && !isOver();
     }
 
     public boolean isStarted() {

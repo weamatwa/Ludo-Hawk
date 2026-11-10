@@ -1,0 +1,13 @@
+import Model.TestKit;
+
+/** Runs every test class. Exit code is the number of failed checks. */
+public class RunTests {
+
+    public static void main(String[] args) {
+        Model.DiceAndTurnsTest.run();
+
+        System.out.println();
+        System.out.println(TestKit.passed() + " passed, " + TestKit.failed() + " failed");
+        System.exit(TestKit.failed());
+    }
+}
