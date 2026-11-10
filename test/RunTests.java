@@ -5,6 +5,8 @@ public class RunTests {
 
     public static void main(String[] args) {
         Model.DiceAndTurnsTest.run();
+        View.BoardScreenTest.run();
+        Controller.GameControllerTest.run();
 
         System.out.println();
         System.out.println(TestKit.passed() + " passed, " + TestKit.failed() + " failed");

@@ -1,0 +1,361 @@
+package View;
+
+import Model.Board;
+import Model.Difficulty;
+import Model.Piece;
+import Model.Player;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.event.ActionListener;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+
+/** The game screen: the board on the left, turn info, die and players on the right. */
+public class GamePanel extends JPanel {
+
+    private static final int SIDE_WIDTH = 290;
+    private static final int PAD = 16;
+    private static final int GAP = 20;
+
+    private final BoardView boardView = new BoardView();
+    private final DieView dieView = new DieView();
+    private final RoundButton rollButton = new RoundButton("Roll", true);
+    private final RoundButton leaveButton = new RoundButton("Leave Game", false);
+    private final JLabel clock = new JLabel("00:00:00");
+    private final JLabel level = new JLabel();
+    private final JLabel turnName = new JLabel(" ");
+    private final JLabel turnStatus = new JLabel(" ");
+    private final JLabel rollInfo = new JLabel(" ");
+    private final ColorStripe turnStripe = new ColorStripe();
+    private final JPanel playerList = new JPanel(new GridLayout(0, 1, 0, 4));
+    private final List<PlayerItem> items = new ArrayList<>();
+
+    private final JPanel side = new JPanel();
+
+    public GamePanel() {
+        super(null);
+        setBackground(Theme.BACKGROUND);
+        add(boardView);
+
+        side.setOpaque(false);
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+
+        side.add(headerCard());
+        side.add(Box.createVerticalStrut(12));
+        side.add(turnCard());
+        side.add(Box.createVerticalStrut(12));
+        side.add(dieCard());
+        side.add(Box.createVerticalStrut(12));
+        side.add(playersCard());
+        side.add(Box.createVerticalGlue());
+        leaveButton.setAlignmentX(LEFT_ALIGNMENT);
+        leaveButton.setMaximumSize(new Dimension(SIDE_WIDTH, 44));
+        side.add(leaveButton);
+        add(side);
+    }
+
+    /**
+     * Board and side panel sit next to each other as one group, centred in the window.
+     * The board takes the biggest square that fits next to the panel.
+     */
+    @Override
+    public void doLayout() {
+        int w = getWidth();
+        int h = getHeight();
+        int boardSize = Math.max(0, Math.min(h - 2 * PAD, w - 2 * PAD - GAP - SIDE_WIDTH));
+        int total = boardSize + GAP + SIDE_WIDTH;
+        int x = Math.max(PAD, (w - total) / 2);
+        int y = Math.max(PAD, (h - boardSize) / 2);
+        boardView.setBounds(x, y, boardSize, boardSize);
+        int sideHeight = Math.min(h - 2 * PAD, Math.max(boardSize, side.getPreferredSize().height));
+        int sideY = Math.max(PAD, Math.min(y, h - PAD - sideHeight));
+        side.setBounds(x + boardSize + GAP, sideY, SIDE_WIDTH, Math.max(0, sideHeight));
+    }
+
+    @Override
+    public Dimension getMinimumSize() {
+        return new Dimension(420 + GAP + SIDE_WIDTH + 2 * PAD, 600);
+    }
+
+    private JComponent headerCard() {
+        JPanel card = card(new BorderLayout());
+        level.setFont(Theme.bold(13));
+        level.setForeground(Theme.ACCENT);
+        clock.setFont(Theme.mono(22));
+        clock.setForeground(Theme.TEXT);
+        clock.getAccessibleContext().setAccessibleName("Game time");
+        JLabel timeLabel = small("TIME");
+        JPanel right = new JPanel(new GridLayout(2, 1));
+        right.setOpaque(false);
+        timeLabel.setHorizontalAlignment(JLabel.RIGHT);
+        clock.setHorizontalAlignment(JLabel.RIGHT);
+        right.add(timeLabel);
+        right.add(clock);
+        JPanel left = new JPanel(new GridLayout(2, 1));
+        left.setOpaque(false);
+        left.add(small("LEVEL"));
+        left.add(level);
+        card.add(left, BorderLayout.WEST);
+        card.add(right, BorderLayout.EAST);
+        return card;
+    }
+
+    private JComponent turnCard() {
+        JPanel card = card(new BorderLayout(12, 0));
+        card.add(turnStripe, BorderLayout.WEST);
+        JPanel text = new JPanel(new GridLayout(3, 1, 0, 2));
+        text.setOpaque(false);
+        text.add(small("TURN"));
+        turnName.setFont(Theme.title(20));
+        turnName.setForeground(Theme.TEXT);
+        turnStatus.setFont(Theme.body(13));
+        turnStatus.setForeground(Theme.MUTED);
+        text.add(turnName);
+        text.add(turnStatus);
+        card.add(text, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JComponent dieCard() {
+        JPanel card = card(new BorderLayout(14, 0));
+        dieView.setPreferredSize(new Dimension(82, 82));
+        card.add(dieView, BorderLayout.WEST);
+        JPanel right = new JPanel();
+        right.setOpaque(false);
+        right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
+        rollInfo.setFont(Theme.body(13));
+        rollInfo.setForeground(Theme.MUTED);
+        rollInfo.setAlignmentX(LEFT_ALIGNMENT);
+        rollButton.setAlignmentX(LEFT_ALIGNMENT);
+        rollButton.setMaximumSize(new Dimension(160, 44));
+        rollButton.setToolTipText("Roll the die");
+        right.add(Box.createVerticalStrut(8));
+        right.add(rollButton);
+        right.add(Box.createVerticalStrut(10));
+        right.add(rollInfo);
+        card.add(right, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JComponent playersCard() {
+        JPanel card = card(new BorderLayout(0, 8));
+        card.add(small("PLAYERS"), BorderLayout.NORTH);
+        playerList.setOpaque(false);
+        card.add(playerList, BorderLayout.CENTER);
+        return card;
+    }
+
+    /** Sets up the screen for a new game. */
+    public void showGame(Board board, List<Player> players, Difficulty difficulty) {
+        boardView.setBoard(board, players);
+        level.setText(difficulty.toString());
+        playerList.removeAll();
+        items.clear();
+        for (Player p : players) {
+            PlayerItem item = new PlayerItem(p);
+            items.add(item);
+            playerList.add(item);
+        }
+        dieView.setValue(0);
+        rollInfo.setText(" ");
+        clock.setText("00:00:00");
+        revalidate();
+        repaint();
+    }
+
+    public void setClock(String text) {
+        clock.setText(text);
+    }
+
+    /** Shows whose turn it is and what they should do. */
+    public void setTurn(Player player, String status) {
+        turnName.setText(player.getName());
+        turnStatus.setText(status);
+        turnStripe.setColor(Theme.of(player.getColor()));
+        items.forEach(i -> i.setCurrent(i.player == player));
+    }
+
+    /** Shows a roll in the color of the player who made it, so it stays clear after the turn moves on. */
+    public void setDie(int value, Player roller) {
+        dieView.setValue(value);
+        dieView.setPipColor(Theme.darker(Theme.of(roller.getColor()), 0.1));
+        rollInfo.setText(roller.getName() + " rolled " + value);
+        rollInfo.setToolTipText(rollInfo.getText());
+    }
+
+    public void setRollEnabled(boolean enabled) {
+        rollButton.setEnabled(enabled);
+    }
+
+    /** Redraws the board and the home counts after pieces moved. */
+    public void refreshPieces() {
+        boardView.repaint();
+        items.forEach(PlayerItem::refresh);
+    }
+
+    public void setSelectablePieces(Set<Piece> pieces) {
+        boardView.setSelectable(pieces);
+    }
+
+    public void onPieceClicked(Consumer<Piece> listener) {
+        boardView.onPieceClicked(listener);
+    }
+
+    public void onRoll(ActionListener listener) {
+        rollButton.addActionListener(listener);
+    }
+
+    public void onLeave(ActionListener listener) {
+        leaveButton.addActionListener(listener);
+    }
+
+    public BoardView getBoardView() {
+        return boardView;
+    }
+
+    public boolean isRollEnabled() {
+        return rollButton.isEnabled();
+    }
+
+    public String getTurnText() {
+        return turnName.getText() + " - " + turnStatus.getText();
+    }
+
+    public int getDieValue() {
+        return dieView.getValue();
+    }
+
+    /** The right hand panel, so its placement can be checked against the board. */
+    public JComponent getSidePanel() {
+        return side;
+    }
+
+    private static JPanel card(java.awt.LayoutManager layout) {
+        JPanel card = new JPanel(layout) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(SIDE_WIDTH, getPreferredSize().height);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.SURFACE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 16, 16));
+                g2.setColor(Theme.BORDER);
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 16, 16));
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        card.setAlignmentX(LEFT_ALIGNMENT);
+        return card;
+    }
+
+    private static JLabel small(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(Theme.bold(11));
+        l.setForeground(Theme.MUTED);
+        return l;
+    }
+
+    /** Thin rounded bar in the current player's color. */
+    private static class ColorStripe extends JComponent {
+        private Color color = Theme.BORDER;
+
+        ColorStripe() {
+            setPreferredSize(new Dimension(6, 10));
+        }
+
+        void setColor(Color color) {
+            this.color = color;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 6, 6));
+            g2.dispose();
+        }
+    }
+
+    /** One row in the players list: color, name and how many pieces are home. */
+    private static class PlayerItem extends JPanel {
+        private final Player player;
+        private final JLabel name = new JLabel();
+        private final JLabel home = new JLabel();
+        private boolean current;
+
+        PlayerItem(Player player) {
+            super(new BorderLayout(10, 0));
+            this.player = player;
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 10));
+            JComponent dot = new JComponent() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(Theme.of(player.getColor()));
+                    int y = (getHeight() - 14) / 2;
+                    g2.fill(new Ellipse2D.Double(1, y, 14, 14));
+                    g2.dispose();
+                }
+            };
+            dot.setPreferredSize(new Dimension(16, 16));
+            name.setText(player.getName());
+            name.setFont(Theme.body(14));
+            name.setForeground(Theme.TEXT);
+            home.setFont(Theme.body(12));
+            home.setForeground(Theme.MUTED);
+            add(dot, BorderLayout.WEST);
+            add(name, BorderLayout.CENTER);
+            add(home, BorderLayout.EAST);
+            refresh();
+        }
+
+        void setCurrent(boolean current) {
+            this.current = current;
+            name.setFont(current ? Theme.bold(14) : Theme.body(14));
+            repaint();
+        }
+
+        void refresh() {
+            home.setText(player.countHome() + "/4 home");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (current) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.lighter(Theme.of(player.getColor()), 0.85));
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 10, 10));
+                g2.dispose();
+            }
+            super.paintComponent(g);
+        }
+    }
+}

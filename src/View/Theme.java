@@ -21,6 +21,9 @@ public final class Theme {
     public static final Color BLUE = new Color(0x2F6FD6);
     public static final Color RED = new Color(0xD23B3B);
 
+    public static final Color BOARD_LINE = new Color(0xC3CBD8);
+    public static final Color STAR = new Color(0xF2B705);
+
     private static final String FAMILY = "Segoe UI";
 
     private Theme() {
@@ -36,6 +39,26 @@ public final class Theme {
 
     public static Font bold(float size) {
         return new Font(FAMILY, Font.BOLD, Math.round(size));
+    }
+
+    public static Font mono(float size) {
+        return new Font("Consolas", Font.BOLD, Math.round(size));
+    }
+
+    /** Blends {@code c} toward white. 0 keeps the color, 1 gives white. */
+    public static Color lighter(Color c, double amount) {
+        return mix(c, Color.WHITE, amount);
+    }
+
+    public static Color darker(Color c, double amount) {
+        return mix(c, Color.BLACK, amount);
+    }
+
+    private static Color mix(Color a, Color b, double t) {
+        return new Color(
+                (int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+                (int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                (int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
     }
 
     public static Color of(PlayerColor color) {
