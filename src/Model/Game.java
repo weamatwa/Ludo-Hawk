@@ -26,6 +26,12 @@ public class Game {
     }
 
     public Game(Difficulty difficulty, List<Player> players, Clock clock) {
+        if (difficulty == null) {
+            throw new IllegalArgumentException("difficulty is required");
+        }
+        if (players.size() < GameSetup.MIN_PLAYERS || players.size() > GameSetup.MAX_PLAYERS) {
+            throw new IllegalArgumentException("a game needs 2 to 4 players, got " + players.size());
+        }
         this.difficulty = difficulty;
         this.players = new ArrayList<>(players);
         this.clock = clock;
