@@ -125,6 +125,24 @@ public class Game {
         return lastRoll;
     }
 
+    /**
+     * Ends the current turn: the next player in entry order who still has pieces to bring home gets to roll.
+     * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
+     */
+    public void endTurn() {
+        if (!isRunning()) {
+            throw new IllegalStateException("game is not running");
+        }
+        for (int i = 1; i <= players.size(); i++) {
+            int next = (currentIndex + i) % players.size();
+            if (!players.get(next).isFinished()) {
+                currentIndex = next;
+                break;
+            }
+        }
+        phase = TurnPhase.ROLL;
+    }
+
     private boolean isRunning() {
         return isStarted() && !isOver();
     }
