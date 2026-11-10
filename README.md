@@ -19,6 +19,15 @@ Mac / Linux:
 java -jar LudoHawk.jar
 ```
 
+## Tests
+
+The game rules are tested without the UI. No extra libraries needed.
+
+```
+test.bat        (Windows)
+./test.sh       (Mac / Linux)
+```
+
 ## Project layout
 
 The code follows MVC, as the course requires:
@@ -26,3 +35,4 @@ The code follows MVC, as the course requires:
 - `src/Model` - game data and rules
 - `src/View` - Swing screens, no game logic in here
 - `src/Controller` - takes the user's actions, calls the model, updates the screens
+- `test` - rule tests, run with `test.bat` / `test.sh`
