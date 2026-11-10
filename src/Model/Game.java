@@ -6,17 +6,20 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /**
  * One game session. Turn order is the order the players were entered in (FR-03).
- * The clock is injectable so tests can control time.
+ * The clock and the random source are injectable so tests can control time and the board.
  */
 public class Game {
 
     private final Difficulty difficulty;
     private final List<Player> players;
     private final Clock clock;
+    private final Random random;
 
+    private Board board;
     private int currentIndex;
     private Instant startTime;
     private Instant endTime;
@@ -26,6 +29,10 @@ public class Game {
     }
 
     public Game(Difficulty difficulty, List<Player> players, Clock clock) {
+        this(difficulty, players, clock, new Random());
+    }
+
+    public Game(Difficulty difficulty, List<Player> players, Clock clock, Random random) {
         if (difficulty == null) {
             throw new IllegalArgumentException("difficulty is required");
         }
@@ -35,10 +42,15 @@ public class Game {
         this.difficulty = difficulty;
         this.players = new ArrayList<>(players);
         this.clock = clock;
+        this.random = random;
     }
 
-    /** Puts every piece in its castle, gives the first turn to the first player and starts the clock. */
+    /**
+     * Builds a new board (protected squares are drawn again every game), puts every piece in its castle,
+     * gives the first turn to the first player and starts the clock.
+     */
     public void start() {
+        board = BoardFactory.create(difficulty, random);
         players.forEach(Player::reset);
         currentIndex = 0;
         startTime = clock.instant();
@@ -54,6 +66,11 @@ public class Game {
 
     public Difficulty getDifficulty() {
         return difficulty;
+    }
+
+    /** Null until the game is started. */
+    public Board getBoard() {
+        return board;
     }
 
     public List<Player> getPlayers() {
