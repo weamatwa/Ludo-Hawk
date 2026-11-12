@@ -1,0 +1,18 @@
+--- BoardGenCheck (2000 Easy boards from the jar)
+boards ok 2000, bad 0
+start positions seen [0,13,26,39,]  arrow positions seen [50,11,24,37,]
+different protected layouts in 2000 boards: 1981
+exit 0
+
+--- Offscreen1920
+  Mor: Castle 1 | Track 1 | Home lane 1 | Finished 1
+  Safa: Castle 2 | Track 0 | Home lane 2 | Finished 0
+  Noy: Castle 0 | Track 0 | Home lane 1 | Finished 3
+  Muhammed the Great: Castle 4 | Track 0 | Home lane 0 | Finished 0
+1920x1080 offscreen: ok side=java.awt.Rectangle[x=1349,y=16,width=290,height=1048] board=java.awt.Rectangle[x=281,y=16,width=1048,height=1048] leave=java.awt.Rectangle[x=1349,y=1018,width=290,height=46]
+  Mor: Castle 1 | Track 1 | Home lane 1 | Finished 1
+  Safa: Castle 2 | Track 0 | Home lane 2 | Finished 0
+  Noy: Castle 0 | Track 0 | Home lane 1 | Finished 3
+  Muhammed the Great: Castle 4 | Track 0 | Home lane 0 | Finished 0
+1904x1041 offscreen: ok side=java.awt.Rectangle[x=1321,y=16,width=290,height=1009] board=java.awt.Rectangle[x=292,y=16,width=1009,height=1009] leave=java.awt.Rectangle[x=1321,y=979,width=290,height=46]
+exit 0
