@@ -13,4 +13,9 @@ public record Move(Piece piece, int from, int to) {
     public boolean leavesCastle() {
         return from < 0;
     }
+
+    /** How many squares the piece walks. 0 for leaving the castle, which isn't a walk. */
+    public int steps() {
+        return leavesCastle() ? 0 : to - from;
+    }
 }

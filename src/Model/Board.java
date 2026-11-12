@@ -91,6 +91,20 @@ public class Board {
         return getSquare(startIndex.get(color) + steps);
     }
 
+    /** Every square a piece passes through going from {@code from} to {@code to}, ending on the target. */
+    public List<Cell> path(PlayerColor color, int from, int to) {
+        List<Cell> cells = new java.util.ArrayList<>();
+        for (int s = Math.max(from + 1, 0); s <= to; s++) {
+            cells.add(cellAt(color, s));
+        }
+        return cells;
+    }
+
+    /** Last step a piece can stand on before the finish: the end of its lane. */
+    public int lastLaneStep(PlayerColor color) {
+        return stepsToFinish(color) - 1;
+    }
+
     /** Where to draw a piece that has walked {@code steps}. */
     public Cell cellAt(PlayerColor color, int steps) {
         int arrow = stepsToArrow(color);

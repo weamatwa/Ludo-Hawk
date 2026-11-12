@@ -75,16 +75,16 @@ public final class CastleAndSixesTest {
         Game g = started(2, 6, 6, 6, 3, 6, 6);
         Player first = g.getPlayers().get(0);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
         g.roll(g.getCurrentPlayer());
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
-        check(g.getLegalMoves().size() == 1, "with one piece left in the castle only that piece is offered");
-        g.move(first, g.getLegalMoves().get(0));
+        check(castleMoves(g) == 1, "with one piece left in the castle only that piece can come out");
+        leave(g, first);
         check(first.countInCastle() == 0, "all four pieces can leave the castle");
     }
 
@@ -92,7 +92,7 @@ public final class CastleAndSixesTest {
         Game g = started(2, 6);
         Player first = g.getPlayers().get(0);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         check(g.getOutcome() == TurnOutcome.ROLL_AGAIN, "after moving on a 6 the player rolls again");
         check(g.getCurrentPlayer() == first && g.canRoll(first), "same player, waiting for the next roll");
         check(g.getLegalMoves().isEmpty(), "no move is pending");
@@ -112,9 +112,9 @@ public final class CastleAndSixesTest {
         Player first = g.getPlayers().get(0);
         Player second = g.getPlayers().get(1);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
         check(g.getOutcome() == TurnOutcome.THIRD_SIX, "the third 6 in a row is cancelled");
         check(g.getLegalMoves().isEmpty() && first.countInCastle() == 2, "nothing moves on the third 6");
@@ -138,12 +138,12 @@ public final class CastleAndSixesTest {
         Player first = g.getPlayers().get(0);
         Player second = g.getPlayers().get(1);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
         g.roll(second);
-        g.move(second, g.getLegalMoves().get(0));
+        leave(g, second);
         g.roll(second);
         check(g.getOutcome() == TurnOutcome.MUST_MOVE, "the next player's second 6 counts normally");
         check(second.countInCastle() == 3, "and lets another piece out");
@@ -153,7 +153,7 @@ public final class CastleAndSixesTest {
         Game g = started(2, 6, 3);
         Player first = g.getPlayers().get(0);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
         if (g.getPhase() == TurnPhase.MOVE) {
             g.move(first, g.getLegalMoves().get(0));
@@ -192,7 +192,7 @@ public final class CastleAndSixesTest {
         check(refused(() -> g.move(first, Move.leaveCastle(second.getPiece(1)))), "moving someone else's piece is refused");
         check(refused(() -> g.move(first, new Move(first.getPiece(1), -1, 5))), "a move that isn't on the list is refused");
         check(first.countInCastle() == 4 && second.countInCastle() == 4, "refused moves change nothing");
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         check(refused(() -> g.move(first, Move.leaveCastle(first.getPiece(2)))), "a second move for the same roll is refused");
     }
 
@@ -207,12 +207,21 @@ public final class CastleAndSixesTest {
         Game g = started(2, 6, 6, 6);
         Player first = g.getPlayers().get(0);
         g.roll(first);
-        g.move(first, g.getLegalMoves().get(0));
+        leave(g, first);
         g.roll(first);
         g.start();
         g.roll(first);
         check(g.getOutcome() == TurnOutcome.MUST_MOVE, "after a restart the first 6 doesn't count as the third");
         check(first.countInCastle() == 4, "and all pieces were back in the castle");
+    }
+
+    /** Brings a piece out of the castle. Board pieces can also move on a 6, so pick the castle move. */
+    private static void leave(Game g, Player p) {
+        g.move(p, g.getLegalMoves().stream().filter(Move::leavesCastle).findFirst().orElseThrow());
+    }
+
+    private static long castleMoves(Game g) {
+        return g.getLegalMoves().stream().filter(Move::leavesCastle).count();
     }
 
     private static boolean refused(Runnable action) {
