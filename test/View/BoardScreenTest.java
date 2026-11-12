@@ -44,6 +44,21 @@ public final class BoardScreenTest {
         finishedPiecesStayClear();
         clickPicksOnlySelectablePieces();
 
+        section("finish area: each color in its own triangle");
+        for (PlayerColor c : PlayerColor.values()) {
+            for (int home = 1; home <= 4; home++) {
+                finishedPiecesInOwnTriangle(c, home);
+            }
+        }
+        allColorsFinishedAtOnce();
+        int[][] boards = {{668, 668}, {736, 736}, {1048, 1048}};
+        for (int[] b : boards) {
+            finishAreaAtSize(b[0], b[1]);
+        }
+        landingHintPointsAtTheTriangle();
+        walkEndsInTheTriangle();
+        centerCircleIsGone();
+
         section("game screen layout");
         int[][] windows = {{1000, 700}, {1366, 768}, {1920, 1080}, {1100, 950}, {1280, 1024}};
         for (int[] w : windows) {
@@ -127,8 +142,8 @@ public final class BoardScreenTest {
             }
         }
         check(noOverlapCircles(distinct), "finished pieces don't cover pieces on the last lane square");
-        boolean inOwn = ps.stream().allMatch(p -> v.finishTriangle(p.getColor()).contains(center(shapes.get(p.getPiece(1))))
-                && v.finishTriangle(p.getColor()).contains(center(shapes.get(p.getPiece(2)))));
+        boolean inOwn = ps.stream().allMatch(p -> insideTriangle(v, p.getColor(), shapes.get(p.getPiece(1)))
+                && insideTriangle(v, p.getColor(), shapes.get(p.getPiece(2))));
         check(inOwn, "finished pieces are drawn in their own color's triangle");
     }
 
@@ -169,6 +184,171 @@ public final class BoardScreenTest {
             }
         }
         check(childrenInside, "nothing in the panel is cut off" + size);
+    }
+
+    private static void finishedPiecesInOwnTriangle(PlayerColor color, int home) {
+        List<Player> ps = players(4);
+        Player p = ps.stream().filter(x -> x.getColor() == color).findFirst().orElseThrow();
+        for (int i = 1; i <= home; i++) {
+            p.getPiece(i).enterBoard();
+            p.getPiece(i).moveTo(57);
+            p.getPiece(i).reachHome();
+        }
+        if (home < 4) {
+            p.getPiece(4).enterBoard();
+            p.getPiece(4).moveTo(56);
+        }
+        BoardView v = view(700, 700, ps);
+        Map<Piece, Ellipse2D> shapes = v.pieceShapes();
+        List<Ellipse2D> finished = new ArrayList<>();
+        boolean inside = true;
+        for (Piece x : p.getPieces()) {
+            if (x.isHome()) {
+                finished.add(shapes.get(x));
+                if (!insideTriangle(v, color, shapes.get(x))) {
+                    inside = false;
+                }
+            }
+        }
+        List<Ellipse2D> withLane = new ArrayList<>(finished);
+        if (home < 4) {
+            withLane.add(shapes.get(p.getPiece(4)));
+        }
+        String what = color + " with " + home + " home";
+        check(finished.size() == home && inside, what + ": every finished piece sits fully inside its own triangle");
+        check(noOverlapCircles(withLane), what + ": no overlap with each other or the piece on the last lane square");
+        boolean clearOfOthers = true;
+        for (PlayerColor other : PlayerColor.values()) {
+            if (other != color) {
+                for (Ellipse2D e : finished) {
+                    if (v.finishTriangle(other).contains(e.getCenterX(), e.getCenterY())) {
+                        clearOfOthers = false;
+                    }
+                }
+            }
+        }
+        check(clearOfOthers, what + ": nothing lands in another color's triangle");
+    }
+
+    private static void allColorsFinishedAtOnce() {
+        List<Player> ps = players(4);
+        for (Player p : ps) {
+            for (int i = 1; i <= 3; i++) {
+                p.getPiece(i).enterBoard();
+                p.getPiece(i).moveTo(57);
+                p.getPiece(i).reachHome();
+            }
+            p.getPiece(4).enterBoard();
+            p.getPiece(4).moveTo(56);
+        }
+        BoardView v = view(700, 700, ps);
+        List<Ellipse2D> all = new ArrayList<>(v.pieceShapes().values());
+        check(all.size() == 16 && noOverlapCircles(all), "3 finished + 1 on the last lane square for all 4 colors: nothing overlaps");
+        List<Player> full = players(4);
+        for (Player p : full) {
+            for (Piece x : p.getPieces()) {
+                x.enterBoard();
+                x.moveTo(57);
+                x.reachHome();
+            }
+        }
+        BoardView w = view(700, 700, full);
+        boolean ok = noOverlapCircles(new ArrayList<>(w.pieceShapes().values()));
+        for (Player p : full) {
+            for (Piece x : p.getPieces()) {
+                ok &= insideTriangle(w, p.getColor(), w.pieceShapes().get(x));
+            }
+        }
+        check(ok, "all 16 pieces finished: four per triangle, each in its own, none overlapping");
+    }
+
+    private static void finishAreaAtSize(int w, int h) {
+        List<Player> ps = players(4);
+        for (Player p : ps) {
+            for (Piece x : p.getPieces()) {
+                x.enterBoard();
+                x.moveTo(57);
+                x.reachHome();
+            }
+        }
+        BoardView v = view(w, h, ps);
+        boolean ok = noOverlapCircles(new ArrayList<>(v.pieceShapes().values()));
+        for (Player p : ps) {
+            for (Piece x : p.getPieces()) {
+                ok &= insideTriangle(v, p.getColor(), v.pieceShapes().get(x));
+            }
+        }
+        check(ok, "board " + w + "x" + h + ": finished pieces stay inside their triangles");
+    }
+
+    private static void landingHintPointsAtTheTriangle() {
+        List<Player> ps = players(2);
+        Player green = ps.get(0);
+        green.getPiece(1).enterBoard();
+        green.getPiece(1).moveTo(57);
+        green.getPiece(1).reachHome();
+        Piece next = green.getPiece(2);
+        next.enterBoard();
+        next.moveTo(54);
+        BoardView v = view(700, 700, ps);
+        v.setSelectable(java.util.Set.of(next));
+        v.setTargets(Map.of(next, v.getBoard().getFinish()));
+        v.setHovered(next);
+        Point2D ring = v.getShownTargetCenter();
+        check(ring != null && ring.distance(v.finishSlot(PlayerColor.GREEN, 1)) < 0.01,
+                "the landing hint for the finish points at the next free spot in the green triangle");
+        check(ring != null && v.finishTriangle(PlayerColor.GREEN).contains(ring), "inside the green triangle");
+    }
+
+    private static void walkEndsInTheTriangle() {
+        List<Player> ps = players(2);
+        Player yellow = ps.get(1);
+        Piece piece = yellow.getPiece(3);
+        piece.enterBoard();
+        piece.moveTo(57);
+        piece.reachHome();
+        BoardView v = view(700, 700, ps);
+        Board b = v.getBoard();
+        v.animateMove(piece, List.of(b.cellAt(PlayerColor.YELLOW, 56), b.getFinish()), 60_000, () -> { });
+        Ellipse2D first = v.pieceShapes().get(piece);
+        Rectangle2D laneEnd = v.cellBounds(b.cellAt(PlayerColor.YELLOW, 56));
+        check(laneEnd.contains(first.getCenterX(), first.getCenterY()), "the walk starts on the last lane square");
+        v.animateMove(piece, List.of(b.getFinish(), b.getFinish()), 60_000, () -> { });
+        Ellipse2D last = v.pieceShapes().get(piece);
+        check(insideTriangle(v, PlayerColor.YELLOW, last), "and its last step lands in the yellow triangle, not the middle");
+        v.animateMove(piece, List.of(), 0, () -> { });
+    }
+
+    private static void centerCircleIsGone() {
+        BoardView v = view(700, 700, players(4));
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(700, 700, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        v.paint(g);
+        g.dispose();
+        Rectangle2D finish = v.cellBounds(v.getBoard().getFinish());
+        int x = (int) (finish.getCenterX() + finish.getWidth() * 0.3);
+        int y = (int) finish.getCenterY();
+        java.awt.Color seen = new java.awt.Color(img.getRGB(x, y));
+        check(!seen.equals(java.awt.Color.WHITE), "the big white circle is gone, the triangles show right up to the middle");
+    }
+
+    /** Fully inside: the centre is in the triangle and the circle doesn't cross any of its sides. */
+    private static boolean insideTriangle(BoardView v, PlayerColor color, Ellipse2D e) {
+        if (e == null) {
+            return false;
+        }
+        java.awt.geom.Path2D t = v.finishTriangle(color);
+        if (!t.contains(e.getCenterX(), e.getCenterY())) {
+            return false;
+        }
+        double r = e.getWidth() / 2;
+        for (int i = 0; i < 16; i++) {
+            double a = i * Math.PI / 8;
+            if (!t.contains(e.getCenterX() + Math.cos(a) * r * 0.999, e.getCenterY() + Math.sin(a) * r * 0.999)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static BoardView view(int w, int h, List<Player> players) {
