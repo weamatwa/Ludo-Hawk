@@ -60,7 +60,7 @@ public final class BoardScreenTest {
         centerCircleIsGone();
 
         section("game screen layout");
-        int[][] windows = {{1000, 700}, {1366, 768}, {1920, 1080}, {1100, 950}, {1280, 1024}};
+        int[][] windows = {{984, 661}, {1000, 700}, {1366, 768}, {1920, 1080}, {1100, 950}, {1280, 1024}};
         for (int[] w : windows) {
             screenFits(w[0], w[1]);
         }

@@ -3,6 +3,7 @@ package View;
 import Model.Board;
 import Model.Difficulty;
 import Model.Piece;
+import Model.PieceCounts;
 import Model.Player;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -58,11 +59,11 @@ public class GamePanel extends JPanel {
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
 
         side.add(headerCard());
-        side.add(Box.createVerticalStrut(12));
+        side.add(Box.createVerticalStrut(10));
         side.add(turnCard());
-        side.add(Box.createVerticalStrut(12));
+        side.add(Box.createVerticalStrut(10));
         side.add(dieCard());
-        side.add(Box.createVerticalStrut(12));
+        side.add(Box.createVerticalStrut(10));
         side.add(playersCard());
         side.add(Box.createVerticalGlue());
         leaveButton.setAlignmentX(LEFT_ALIGNMENT);
@@ -120,14 +121,21 @@ public class GamePanel extends JPanel {
     private JComponent turnCard() {
         JPanel card = card(new BorderLayout(12, 0));
         card.add(turnStripe, BorderLayout.WEST);
-        JPanel text = new JPanel(new GridLayout(3, 1, 0, 2));
+        JPanel text = new JPanel();
         text.setOpaque(false);
-        text.add(small("TURN"));
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        JLabel turnLabel = small("TURN");
         turnName.setFont(Theme.title(20));
         turnName.setForeground(Theme.TEXT);
         turnStatus.setFont(Theme.body(13));
         turnStatus.setForeground(Theme.MUTED);
+        for (JComponent c : new JComponent[] {turnLabel, turnName, turnStatus}) {
+            c.setAlignmentX(LEFT_ALIGNMENT);
+        }
+        text.add(turnLabel);
+        text.add(Box.createVerticalStrut(2));
         text.add(turnName);
+        text.add(Box.createVerticalStrut(2));
         text.add(turnStatus);
         card.add(text, BorderLayout.CENTER);
         return card;
@@ -169,7 +177,7 @@ public class GamePanel extends JPanel {
         playerList.removeAll();
         items.clear();
         for (Player p : players) {
-            PlayerItem item = new PlayerItem(p);
+            PlayerItem item = new PlayerItem(p, board);
             items.add(item);
             playerList.add(item);
         }
@@ -252,13 +260,24 @@ public class GamePanel extends JPanel {
     }
 
     /** The "n/4 home" text shown next to a player in the list. */
-    public String getHomeText(Player player) {
+    /** The four counters next to a player, as text: "Castle 3 | Track 1 | Home lane 0 | Finished 0". */
+    public String getCountsText(Player player) {
         for (PlayerItem item : items) {
             if (item.player == player) {
-                return item.home.getText();
+                return item.countsText();
             }
         }
         return "";
+    }
+
+    /** The row for a player in the list, so its layout can be checked. */
+    public JComponent getPlayerRow(Player player) {
+        for (PlayerItem item : items) {
+            if (item.player == player) {
+                return item;
+            }
+        }
+        return null;
     }
 
     /** The right hand panel, so its placement can be checked against the board. */
@@ -285,7 +304,7 @@ public class GamePanel extends JPanel {
             }
         };
         card.setOpaque(false);
-        card.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        card.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
         card.setAlignmentX(LEFT_ALIGNMENT);
         return card;
     }
@@ -321,17 +340,26 @@ public class GamePanel extends JPanel {
     }
 
     /** One row in the players list: color, name and how many pieces are home. */
+    /**
+     * One row in the players list: color and name, then where that player's four pieces are
+     * (castle, track, home lane, finished). The numbers come from the model every time the row refreshes.
+     */
     private static class PlayerItem extends JPanel {
+        private static final String[] LABELS = {"Castle", "Track", "Home lane", "Finished"};
+
         private final Player player;
+        private final Board board;
         private final JLabel name = new JLabel();
-        private final JLabel home = new JLabel();
+        private final JLabel[] values = new JLabel[4];
         private boolean current;
 
-        PlayerItem(Player player) {
-            super(new BorderLayout(10, 0));
+        PlayerItem(Player player, Board board) {
+            super(new BorderLayout(0, 1));
             this.player = player;
+            this.board = board;
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 10));
+            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+
             JComponent dot = new JComponent() {
                 @Override
                 protected void paintComponent(Graphics g) {
@@ -347,11 +375,36 @@ public class GamePanel extends JPanel {
             name.setText(player.getName());
             name.setFont(Theme.body(14));
             name.setForeground(Theme.TEXT);
-            home.setFont(Theme.body(12));
-            home.setForeground(Theme.MUTED);
-            add(dot, BorderLayout.WEST);
-            add(name, BorderLayout.CENTER);
-            add(home, BorderLayout.EAST);
+            JPanel top = new JPanel(new BorderLayout(10, 0));
+            top.setOpaque(false);
+            top.add(dot, BorderLayout.WEST);
+            top.add(name, BorderLayout.CENTER);
+
+            JPanel counts = new JPanel();
+            counts.setLayout(new BoxLayout(counts, BoxLayout.X_AXIS));
+            counts.setOpaque(false);
+            counts.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+            for (int i = 0; i < 4; i++) {
+                if (i > 0) {
+                    counts.add(Box.createHorizontalGlue());
+                }
+                values[i] = new JLabel("0");
+                values[i].setFont(Theme.bold(13));
+                JLabel label = new JLabel(LABELS[i]);
+                label.setFont(Theme.body(10));
+                label.setForeground(Theme.MUTED);
+                JPanel cell = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                cell.setOpaque(false);
+                cell.add(values[i]);
+                cell.add(Box.createHorizontalStrut(4));
+                cell.add(label);
+                cell.getAccessibleContext().setAccessibleName(LABELS[i]);
+                cell.setMaximumSize(cell.getPreferredSize());
+                counts.add(cell);
+            }
+
+            add(top, BorderLayout.NORTH);
+            add(counts, BorderLayout.CENTER);
             refresh();
         }
 
@@ -361,8 +414,26 @@ public class GamePanel extends JPanel {
             repaint();
         }
 
+        /** Reads the counts from the model again. Zeros are dimmed so the eye goes to where the pieces are. */
         void refresh() {
-            home.setText(player.countHome() + "/4 home");
+            PieceCounts c = PieceCounts.of(player, board);
+            int[] n = {c.castle(), c.track(), c.lane(), c.finished()};
+            for (int i = 0; i < 4; i++) {
+                values[i].setText(String.valueOf(n[i]));
+                values[i].setForeground(n[i] == 0 ? Theme.BORDER : (i == 3 ? Theme.of(player.getColor()) : Theme.TEXT));
+            }
+            setToolTipText(countsText());
+        }
+
+        String countsText() {
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < 4; i++) {
+                if (i > 0) {
+                    text.append(" | ");
+                }
+                text.append(LABELS[i]).append(' ').append(values[i].getText());
+            }
+            return text.toString();
         }
 
         @Override

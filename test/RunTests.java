@@ -14,10 +14,12 @@ public class RunTests {
             Model.MovementTest.run();
             Model.FinishHomeTest.run();
             Model.GameEndTest.run();
+            Model.PieceCountsTest.run();
             Model.HistoryFileTest.run();
             View.BoardScreenTest.run();
             View.ResultsScreenTest.run();
             View.HistoryScreenTest.run();
+            View.PlayerCountersTest.run();
             Controller.GameControllerTest.run();
             Controller.HistoryControllerTest.run();
             Controller.AppHistoryFlowTest.run();
