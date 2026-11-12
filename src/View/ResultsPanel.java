@@ -35,6 +35,7 @@ public class ResultsPanel extends JPanel {
     private final JLabel title = new JLabel(" ");
     private final JPanel chips = new JPanel();
     private final JPanel rows = new JPanel(new GridLayout(0, 1, 0, 8));
+    private final JLabel saveStatus = new JLabel(" ");
     private final RoundButton menuButton = new RoundButton("Main Menu", false);
     private final RoundButton newGameButton = new RoundButton("New Game", true);
     private final List<String> rowTexts = new ArrayList<>();
@@ -70,7 +71,11 @@ public class ResultsPanel extends JPanel {
         card.add(left(title));
         card.add(Box.createVerticalStrut(14));
         card.add(left(chips));
-        card.add(Box.createVerticalStrut(22));
+        card.add(Box.createVerticalStrut(10));
+        saveStatus.setFont(Theme.body(12));
+        saveStatus.setForeground(Theme.MUTED);
+        card.add(left(saveStatus));
+        card.add(Box.createVerticalStrut(12));
         card.add(left(rows));
         card.add(Box.createVerticalStrut(26));
 
@@ -93,6 +98,7 @@ public class ResultsPanel extends JPanel {
         addChip(timeText);
         addChip(result.standings().size() + " players");
 
+        setSaveStatus(" ", true);
         rows.removeAll();
         rowTexts.clear();
         for (Player p : result.standings()) {
@@ -101,6 +107,17 @@ public class ResultsPanel extends JPanel {
         }
         revalidate();
         repaint();
+    }
+
+    /** One line under the chips saying whether the game went into the history file. */
+    public void setSaveStatus(String text, boolean ok) {
+        saveStatus.setText(text == null || text.isEmpty() ? " " : text);
+        saveStatus.setForeground(ok ? Theme.MUTED : Theme.ERROR);
+        saveStatus.setToolTipText(ok ? null : text);
+    }
+
+    public String getSaveStatus() {
+        return saveStatus.getText();
     }
 
     public void onMainMenu(ActionListener listener) {
