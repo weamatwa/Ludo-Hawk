@@ -30,3 +30,8 @@ build/
 *.iml
 .vscode/
 out-test/
+
+# game history written when playing locally
+history.csv
+history.csv.bak
+history*.tmp

@@ -2,6 +2,7 @@ package Controller;
 
 import Model.Game;
 import Model.GameResult;
+import Model.HistoryFile;
 import View.GamePanel;
 import View.MainFrame;
 import View.MainMenuPanel;
@@ -23,6 +24,7 @@ public class AppController {
     private final GamePanel gamePanel = new GamePanel();
     private final ResultsPanel results = new ResultsPanel();
     private final GameController gameController;
+    private final HistoryController history = new HistoryController(new HistoryFile(HistoryFile.defaultPath()));
 
     public AppController() {
         frame.addScreen(MENU, menu);
@@ -54,9 +56,11 @@ public class AppController {
         frame.showScreen(GAME);
     }
 
-    /** The game is over: show the places. */
+    /** The game is over: save it to the history and show the places. */
     private void showResults(GameResult result) {
         results.showResult(result, GameController.format(result.duration()));
+        HistoryController.Saved saved = history.save(result);
+        results.setSaveStatus(saved.message(), saved.ok());
         frame.showScreen(RESULTS);
     }
 
