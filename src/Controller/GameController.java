@@ -1,5 +1,6 @@
 package Controller;
 
+import Model.Cell;
 import Model.DiceRoll;
 import Model.Game;
 import Model.Move;
@@ -8,6 +9,9 @@ import Model.Player;
 import Model.TurnOutcome;
 import View.GamePanel;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
@@ -21,12 +25,14 @@ import javax.swing.Timer;
 public class GameController {
 
     static final int PASS_DELAY_MS = 1200;
+    static final int STEP_MS = 110;
 
     private final GamePanel view;
     private final Runnable onLeave;
     private final Timer clockTimer;
     private final Timer passTimer;
     private Game game;
+    private int stepMs = STEP_MS;
 
     public GameController(GamePanel view, Runnable onLeave) {
         this.view = view;
@@ -53,6 +59,11 @@ public class GameController {
         return game;
     }
 
+    /** 0 makes moves jump straight to their square (used by the tests). */
+    void setStepDelay(int ms) {
+        this.stepMs = ms;
+    }
+
     void roll() {
         Player player = game.getCurrentPlayer();
         if (!game.canRoll(player) || passTimer.isRunning()) {
@@ -70,9 +81,11 @@ public class GameController {
         }
         for (Move move : game.getLegalMoves()) {
             if (move.piece() == piece) {
+                List<Cell> path = game.getBoard().path(piece.getColor(), move.from(), move.to());
                 game.move(player, move);
                 view.setSelectablePieces(Set.of());
-                showOutcome(player);
+                view.setMoveTargets(Map.of());
+                view.animateMove(piece, path, stepMs, () -> showOutcome(player));
                 return;
             }
         }
@@ -85,6 +98,11 @@ public class GameController {
         switch (outcome) {
             case MUST_MOVE -> {
                 Set<Piece> pieces = game.getLegalMoves().stream().map(Move::piece).collect(Collectors.toSet());
+                Map<Piece, Cell> targets = new HashMap<>();
+                for (Move m : game.getLegalMoves()) {
+                    targets.put(m.piece(), game.getBoard().cellAt(m.piece().getColor(), m.to()));
+                }
+                view.setMoveTargets(targets);
                 view.setSelectablePieces(pieces);
                 view.setRollEnabled(false);
                 view.setTurn(player, pieces.stream().allMatch(Piece::isInCastle)
