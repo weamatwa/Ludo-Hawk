@@ -36,11 +36,14 @@ public final class HistoryControllerTest {
 
             GameResult first = result("Mor", "Safa");
             HistoryController.Saved s1 = c.save(first);
-            check(s1.ok() && s1.message().equals("Saved to history as game 1"), "a finished game is saved and the message says which game");
+            check(s1.ok() && s1.message().startsWith("Saved to history as game 1"), "a finished game is saved and the message says which game");
+            String where = dir.getFileName() + java.io.File.separator + "history.csv";
+            check(s1.message().endsWith("(" + where + ")"), "the message names the folder and file it went into");
+            check(s1.file().equals(file.toAbsolutePath().toString()), "and carries the full path");
             HistoryController.Saved again = c.save(first);
             check(again.ok() && lines(file) == 2, "the same game asked twice is still one row");
             HistoryController.Saved s2 = c.save(result("Noy", "Mor", "Safa"));
-            check(s2.message().equals("Saved to history as game 2") && lines(file) == 3, "the next game is added below it");
+            check(s2.message().startsWith("Saved to history as game 2") && lines(file) == 3, "the next game is added below it");
 
             HistoryController.Saved none = c.save(null);
             check(!none.ok() && lines(file) == 3, "nothing is saved for a game that didn't finish");
@@ -53,8 +56,9 @@ public final class HistoryControllerTest {
 
             ResultsPanel panel = new ResultsPanel();
             panel.showResult(first, "00:01:00");
-            panel.setSaveStatus(s1.message(), s1.ok());
-            check(panel.getSaveStatus().equals("Saved to history as game 1"), "the results screen shows the save message");
+            panel.setSaveStatus(s1.message(), s1.ok(), s1.file());
+            check(panel.getSaveStatus().equals(s1.message()), "the results screen shows the save message");
+            check(file.toAbsolutePath().toString().equals(panel.getSaveTooltip()), "with the full path when the mouse is over it");
             panel.showResult(first, "00:01:00");
             check(panel.getSaveStatus().isBlank(), "showing a result clears the old message first");
         } catch (IOException e) {

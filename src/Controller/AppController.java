@@ -24,9 +24,15 @@ public class AppController {
     private final GamePanel gamePanel = new GamePanel();
     private final ResultsPanel results = new ResultsPanel();
     private final GameController gameController;
-    private final HistoryController history = new HistoryController(new HistoryFile(HistoryFile.defaultPath()));
+    private final HistoryController history;
 
     public AppController() {
+        this(new HistoryFile(HistoryFile.defaultPath()));
+    }
+
+    /** The app writing its history to {@code historyFile}; the tests use a file in a temp folder. */
+    AppController(HistoryFile historyFile) {
+        history = new HistoryController(historyFile);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
         frame.addScreen(GAME, gamePanel);
@@ -60,8 +66,20 @@ public class AppController {
     private void showResults(GameResult result) {
         results.showResult(result, GameController.format(result.duration()));
         HistoryController.Saved saved = history.save(result);
-        results.setSaveStatus(saved.message(), saved.ok());
+        results.setSaveStatus(saved.message(), saved.ok(), saved.file());
         frame.showScreen(RESULTS);
+    }
+
+    GameController gameController() {
+        return gameController;
+    }
+
+    ResultsPanel resultsPanel() {
+        return results;
+    }
+
+    boolean isShowingResults() {
+        return frame.isCurrent(RESULTS);
     }
 
     private void notReadyYet() {

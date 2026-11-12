@@ -10,6 +10,7 @@ public class MainFrame extends JFrame {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
+    private String current;
 
     public MainFrame() {
         super("Ludo");
@@ -26,6 +27,12 @@ public class MainFrame extends JFrame {
     }
 
     public void showScreen(String name) {
+        current = name;
         cards.show(content, name);
+    }
+
+    /** Name of the screen showing now. */
+    public boolean isCurrent(String name) {
+        return name.equals(current);
     }
 }

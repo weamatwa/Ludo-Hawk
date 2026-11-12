@@ -111,9 +111,19 @@ public class ResultsPanel extends JPanel {
 
     /** One line under the chips saying whether the game went into the history file. */
     public void setSaveStatus(String text, boolean ok) {
+        setSaveStatus(text, ok, null);
+    }
+
+    /** Same, with the full path of the history file shown when the mouse is over the line. */
+    public void setSaveStatus(String text, boolean ok, String file) {
         saveStatus.setText(text == null || text.isEmpty() ? " " : text);
         saveStatus.setForeground(ok ? Theme.MUTED : Theme.ERROR);
-        saveStatus.setToolTipText(ok ? null : text);
+        String tip = file == null ? (ok ? null : text) : (ok ? file : text + " " + file);
+        saveStatus.setToolTipText(tip);
+    }
+
+    public String getSaveTooltip() {
+        return saveStatus.getToolTipText();
     }
 
     public String getSaveStatus() {
