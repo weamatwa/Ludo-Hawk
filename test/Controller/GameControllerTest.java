@@ -66,6 +66,7 @@ public final class GameControllerTest {
 
         c.stop();
         movingOnScreen();
+        finishingOnScreen();
         check(GameController.format(Duration.ofSeconds(3725)).equals("01:02:05"), "clock shows HH:MM:SS");
         check(GameController.format(Duration.ZERO).equals("00:00:00"), "clock starts at 00:00:00");
     }
@@ -107,6 +108,50 @@ public final class GameControllerTest {
         sleep(600);
         check(!view.getBoardView().isAnimating(), "the walk finishes");
         check(view.getTurnText().equals("Mor - Rolled a 6, roll again") && view.isRollEnabled(), "then the 6 gives another roll");
+        c.stop();
+    }
+
+    private static void finishingOnScreen() {
+        section("reaching the finish on screen");
+        Game game = newGame(3, 1, 2, 6);
+        GamePanel view = new GamePanel();
+        view.setSize(1366, 768);
+        view.doLayout();
+        GameController c = new GameController(view, () -> { });
+        c.setStepDelay(0);
+        c.start(game);
+        Player mor = game.getPlayers().get(0);
+        Piece piece = mor.getPiece(1);
+        piece.enterBoard();
+        piece.moveTo(54);
+        Piece other = mor.getPiece(2);
+        other.enterBoard();
+        other.moveTo(51);
+        c.roll();
+        view.getBoardView().setHovered(piece);
+        check(game.getBoard().getFinish().equals(view.getBoardView().getShownTarget()), "hovering shows the finish as the landing square");
+        c.pieceChosen(piece);
+        check(piece.isHome(), "the piece goes into the finish");
+        check(view.getTurnText().equals("Mor - Piece home, 1/4"), "the turn card says a piece got home");
+        check(view.getHomeText(mor).equals("1/4 home"), "the players list shows 1/4 home");
+        check(view.getBoardView().pieceShapes().get(piece) != null
+                && view.getBoardView().cellBounds(game.getBoard().getFinish())
+                        .contains(view.getBoardView().pieceShapes().get(piece).getCenterX(),
+                                view.getBoardView().pieceShapes().get(piece).getCenterY()),
+                "the finished piece is drawn in the centre");
+        c.showTurn();
+        c.roll();
+        c.showTurn();
+        c.roll();
+        c.showTurn();
+        check(game.getCurrentPlayer() == mor, "Safa and Noy can't move, back to Mor");
+        c.roll();
+        Piece next = other;
+        check(view.getBoardView().getSelectable().contains(next), "a 6 from the first lane square can take the next piece home");
+        c.pieceChosen(next);
+        check(next.isHome() && view.getTurnText().equals("Mor - Piece home, roll again") && view.isRollEnabled(),
+                "a piece home on a 6 still gives another roll");
+        check(view.getHomeText(mor).equals("2/4 home"), "the count goes to 2/4");
         c.stop();
     }
 

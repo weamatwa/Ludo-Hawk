@@ -82,10 +82,17 @@ public class GameController {
         for (Move move : game.getLegalMoves()) {
             if (move.piece() == piece) {
                 List<Cell> path = game.getBoard().path(piece.getColor(), move.from(), move.to());
+                boolean home = game.reachesFinish(move);
                 game.move(player, move);
                 view.setSelectablePieces(Set.of());
                 view.setMoveTargets(Map.of());
-                view.animateMove(piece, path, stepMs, () -> showOutcome(player));
+                view.animateMove(piece, path, stepMs, () -> {
+                    if (home) {
+                        showPieceHome(player);
+                    } else {
+                        showOutcome(player);
+                    }
+                });
                 return;
             }
         }
@@ -116,6 +123,18 @@ public class GameController {
             case NO_MOVE -> pause(player, "No move, turn passes");
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
             case MOVED -> showTurn();
+        }
+    }
+
+    /** A piece just reached the finish: say so, then carry on with the roll again or the next player. */
+    private void showPieceHome(Player player) {
+        view.refreshPieces();
+        if (game.getOutcome() == TurnOutcome.ROLL_AGAIN) {
+            view.setSelectablePieces(Set.of());
+            view.setRollEnabled(true);
+            view.setTurn(player, "Piece home, roll again");
+        } else {
+            pause(player, "Piece home, " + player.countHome() + "/4");
         }
     }
 
