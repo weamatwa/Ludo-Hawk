@@ -8,6 +8,7 @@ public class RunTests {
         Model.CastleAndSixesTest.run();
         Model.MovementTest.run();
         Model.FinishHomeTest.run();
+        Model.GameEndTest.run();
         View.BoardScreenTest.run();
         Controller.GameControllerTest.run();
 
