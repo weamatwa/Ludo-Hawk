@@ -19,6 +19,7 @@ public class RunTests {
             View.BoardScreenTest.run();
             View.ResultsScreenTest.run();
             View.HistoryScreenTest.run();
+            View.PlayerCountersTest.run();
             Controller.GameControllerTest.run();
             Controller.HistoryControllerTest.run();
             Controller.AppHistoryFlowTest.run();
