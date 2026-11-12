@@ -249,7 +249,7 @@ public class BoardView extends JComponent {
             List<Piece> group = entry.getValue();
             Point2D c = centers.get(entry.getKey());
             if (entry.getKey().startsWith("home")) {
-                double r = s * 0.17;
+                double r = s * 0.2;
                 Ellipse2D one = new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r);
                 group.forEach(p -> shapes.put(p, one));
                 continue;
@@ -290,8 +290,8 @@ public class BoardView extends JComponent {
         Cell last = board.getLane(color).get(board.getLane(color).size() - 1);
         Rectangle2D f = cellBounds(finish);
         double s = cellSize();
-        return new Point2D.Double(f.getCenterX() + (last.col() - finish.col()) * s * 0.25,
-                f.getCenterY() + (last.row() - finish.row()) * s * 0.25);
+        return new Point2D.Double(f.getCenterX() + (last.col() - finish.col()) * s * 0.32,
+                f.getCenterY() + (last.row() - finish.row()) * s * 0.32);
     }
 
     @Override
@@ -486,7 +486,7 @@ public class BoardView extends JComponent {
         g2.draw(new java.awt.geom.Line2D.Double(x0, y0, x1, y1));
         g2.draw(new java.awt.geom.Line2D.Double(x1, y0, x0, y1));
 
-        double d = cellSize() * 1.05;
+        double d = cellSize() * 1.3;
         g2.setColor(Color.WHITE);
         g2.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
         g2.setColor(Theme.BOARD_LINE);

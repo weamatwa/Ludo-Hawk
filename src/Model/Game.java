@@ -162,7 +162,16 @@ public class Game {
         return lastRoll;
     }
 
-    /** Makes one of the moves from {@link #getLegalMoves()}. Only a 6 gives another roll (FR-11, FR-12). */
+    /** True if this move takes the piece into the finish. */
+    public boolean reachesFinish(Move move) {
+        return !move.leavesCastle() && move.to() == board.stepsToFinish(move.piece().getColor());
+    }
+
+    /**
+     * Makes one of the moves from {@link #getLegalMoves()}. A piece that reaches the finish stays there for
+     * good (FR-24). Only a 6 gives another roll, not reaching the finish (FR-11, FR-12), and a player whose
+     * last piece just got home doesn't roll again.
+     */
     public void move(Player player, Move move) {
         if (!canMove(player)) {
             throw new IllegalStateException(player + " can't move now");
@@ -174,9 +183,12 @@ public class Game {
             move.piece().enterBoard();
         } else {
             move.piece().moveTo(move.to());
+            if (reachesFinish(move)) {
+                move.piece().reachHome();
+            }
         }
         legalMoves = List.of();
-        if (lastRoll.isSix()) {
+        if (lastRoll.isSix() && !player.isFinished()) {
             outcome = TurnOutcome.ROLL_AGAIN;
             phase = TurnPhase.ROLL;
         } else {
@@ -207,12 +219,13 @@ public class Game {
     /**
      * Clockwise along the track; at its own arrow the piece turns into its lane and keeps going with the
      * steps it has left (FR-17). The board's step numbering already does the turn. Every square on the way
-     * is checked before the move is offered, and a move can't go past the end of the lane (FR-16).
+     * is checked before the move is offered (FR-16). The finish takes the exact number; a roll that would
+     * go past it is no move for this piece (FR-23).
      */
     private Move walk(Piece piece, int steps) {
         int from = piece.getSteps();
         int to = from + steps;
-        if (steps <= 0 || to > board.lastLaneStep(piece.getColor())) {
+        if (steps <= 0 || to > board.stepsToFinish(piece.getColor())) {
             return null;
         }
         for (Cell cell : board.path(piece.getColor(), from, to)) {
