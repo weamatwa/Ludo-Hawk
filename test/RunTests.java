@@ -14,6 +14,7 @@ public class RunTests {
             Model.MovementTest.run();
             Model.FinishHomeTest.run();
             Model.GameEndTest.run();
+            Model.PieceCountsTest.run();
             Model.HistoryFileTest.run();
             View.BoardScreenTest.run();
             View.ResultsScreenTest.run();
