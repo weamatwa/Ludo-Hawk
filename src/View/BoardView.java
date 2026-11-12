@@ -44,6 +44,8 @@ public class BoardView extends JComponent {
 
     public static final int GRID = 15;
     private static final int MARGIN = 12;
+    /** Size of a finished piece, as a share of a square. Small enough that four fit in a triangle. */
+    static final double FINISH_RADIUS = 0.17;
 
     /** Top left cell of each castle, matching the corners of the sample board. */
     private static final Map<PlayerColor, Cell> CASTLES = new EnumMap<>(Map.of(
@@ -127,6 +129,31 @@ public class BoardView extends JComponent {
 
     public Cell getShownTarget() {
         return hovered == null ? null : targets.get(hovered);
+    }
+
+    /**
+     * Middle of the landing ring for the hovered piece. A move into the finish points at the spot the
+     * piece will take in its own triangle, not at the middle of the board.
+     */
+    public Point2D getShownTargetCenter() {
+        Cell target = getShownTarget();
+        if (target == null) {
+            return null;
+        }
+        if (target.equals(board.getFinish())) {
+            return finishSlot(hovered.getColor(), countHome(hovered.getColor()));
+        }
+        Rectangle2D r = cellBounds(target);
+        return new Point2D.Double(r.getCenterX(), r.getCenterY());
+    }
+
+    private int countHome(PlayerColor color) {
+        for (Player p : players) {
+            if (p.getColor() == color) {
+                return p.countHome();
+            }
+        }
+        return 0;
     }
 
     /**
@@ -224,16 +251,16 @@ public class BoardView extends JComponent {
             for (Piece piece : player.getPieces()) {
                 String key;
                 Point2D center;
-                if (piece == moving && movingAt != null) {
+                if (piece == moving && movingAt != null && !movingAt.equals(board.getFinish())) {
                     key = "moving";
                     Rectangle2D r = cellBounds(movingAt);
                     center = new Point2D.Double(r.getCenterX(), r.getCenterY());
                 } else if (piece.isInCastle()) {
                     key = "castle" + piece.getColor() + piece.getNumber();
                     center = castleSlot(piece.getColor(), piece.getNumber() - 1);
-                } else if (piece.isHome()) {
-                    key = "home" + piece.getColor();
-                    center = homeSpot(piece.getColor());
+                } else if (piece.isHome() || piece == moving) {
+                    key = "home" + piece.getColor() + piece.getNumber();
+                    center = finishSlot(piece.getColor(), homeIndex(player, piece));
                 } else {
                     Cell cell = board.cellAt(piece.getColor(), piece.getSteps());
                     key = "cell" + cell;
@@ -249,9 +276,8 @@ public class BoardView extends JComponent {
             List<Piece> group = entry.getValue();
             Point2D c = centers.get(entry.getKey());
             if (entry.getKey().startsWith("home")) {
-                double r = s * 0.2;
-                Ellipse2D one = new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r);
-                group.forEach(p -> shapes.put(p, one));
+                double r = s * FINISH_RADIUS;
+                shapes.put(group.get(0), new Ellipse2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r));
                 continue;
             }
             if (group.size() == 1) {
@@ -282,16 +308,61 @@ public class BoardView extends JComponent {
     }
 
     /**
-     * Finished pieces of a color share one small token inside the center circle, on that color's side,
-     * so they never cover a piece still on its last lane square.
+     * The colored triangle in the middle that belongs to {@code color}: its outer side faces the color's
+     * lane and its tip is the middle of the board.
      */
-    private Point2D homeSpot(PlayerColor color) {
+    public Path2D finishTriangle(PlayerColor color) {
+        Rectangle2D area = cellBounds(6, 6, 3, 3);
+        double[] u = outward(color);
+        double half = area.getWidth() / 2;
+        double cx = area.getCenterX();
+        double cy = area.getCenterY();
+        double bx = cx + u[0] * half;
+        double by = cy + u[1] * half;
+        Path2D t = new Path2D.Double();
+        t.moveTo(bx - u[1] * half, by + u[0] * half);
+        t.lineTo(bx + u[1] * half, by - u[0] * half);
+        t.lineTo(cx, cy);
+        t.closePath();
+        return t;
+    }
+
+    /**
+     * Centre of a finished piece's spot (0 to 3) in its own triangle. Measured from the triangle's outer
+     * side: two spots near the outer corners, two further in, all beside the middle of the triangle so a
+     * piece on the color's last lane square (drawn in that middle) is never covered.
+     */
+    public Point2D finishSlot(PlayerColor color, int slot) {
+        double[][] spots = {{0.22, -0.95}, {0.22, 0.95}, {0.60, -0.62}, {0.60, 0.62}};
+        double[] spot = spots[Math.max(0, Math.min(3, slot))];
+        double s = cellSize();
+        double[] u = outward(color);
+        Rectangle2D f = cellBounds(board.getFinish());
+        double baseX = f.getCenterX() + u[0] * 1.5 * s;
+        double baseY = f.getCenterY() + u[1] * 1.5 * s;
+        return new Point2D.Double(baseX - u[0] * spot[0] * s - u[1] * spot[1] * s,
+                baseY - u[1] * spot[0] * s + u[0] * spot[1] * s);
+    }
+
+    /** Which finish spot a finished piece takes: pieces fill the spots in the order of their number. */
+    private int homeIndex(Player player, Piece piece) {
+        int index = 0;
+        for (Piece p : player.getPieces()) {
+            if (p == piece) {
+                return index;
+            }
+            if (p.isHome() || p == moving) {
+                index++;
+            }
+        }
+        return index;
+    }
+
+    /** Unit step from the middle of the board towards this color's lane. */
+    private double[] outward(PlayerColor color) {
         Cell finish = board.getFinish();
         Cell last = board.getLane(color).get(board.getLane(color).size() - 1);
-        Rectangle2D f = cellBounds(finish);
-        double s = cellSize();
-        return new Point2D.Double(f.getCenterX() + (last.col() - finish.col()) * s * 0.32,
-                f.getCenterY() + (last.row() - finish.row()) * s * 0.32);
+        return new double[] {Integer.signum(last.col() - finish.col()), Integer.signum(last.row() - finish.row())};
     }
 
     @Override
@@ -316,40 +387,28 @@ public class BoardView extends JComponent {
         }
         paintCenter(g2);
         paintTarget(g2);
-        Map<Ellipse2D, Integer> drawn = new LinkedHashMap<>();
         for (var e : pieceShapes().entrySet()) {
-            if (drawn.merge(e.getValue(), 1, Integer::sum) == 1) {
-                paintPiece(g2, e.getKey(), e.getValue());
-            }
+            paintPiece(g2, e.getKey(), e.getValue());
         }
-        drawn.forEach((shape, count) -> {
-            if (count > 1) {
-                g2.setFont(Theme.bold((float) (shape.getWidth() * 0.75)));
-                FontMetrics fm = g2.getFontMetrics();
-                String t = String.valueOf(count);
-                g2.setColor(Color.WHITE);
-                g2.drawString(t, (float) (shape.getCenterX() - fm.stringWidth(t) / 2.0),
-                        (float) (shape.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0));
-            }
-        });
         g2.dispose();
     }
 
     /** Dashed ring on the square the hovered piece would land on. */
     private void paintTarget(Graphics2D g2) {
-        Cell target = getShownTarget();
-        if (target == null) {
+        Point2D center = getShownTargetCenter();
+        if (center == null) {
             return;
         }
-        Rectangle2D r = cellBounds(target);
-        double inset = r.getWidth() * 0.1;
+        boolean finish = getShownTarget().equals(board.getFinish());
+        double radius = cellSize() * (finish ? FINISH_RADIUS * 1.35 : 0.4);
+        Ellipse2D ring = new Ellipse2D.Double(center.getX() - radius, center.getY() - radius, 2 * radius, 2 * radius);
         Color c = Theme.of(hovered.getColor());
-        g2.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 60));
-        g2.fill(new Ellipse2D.Double(r.getX() + inset, r.getY() + inset, r.getWidth() - 2 * inset, r.getHeight() - 2 * inset));
-        g2.setColor(Theme.darker(c, 0.15));
-        float w = (float) Math.max(1.5, cellSize() * 0.07);
+        g2.setColor(finish ? new Color(255, 255, 255, 150) : new Color(c.getRed(), c.getGreen(), c.getBlue(), 60));
+        g2.fill(ring);
+        g2.setColor(finish ? Color.WHITE : Theme.darker(c, 0.15));
+        float w = (float) Math.max(1.5, cellSize() * (finish ? 0.05 : 0.07));
         g2.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {w * 1.6f, w * 1.6f}, 0f));
-        g2.draw(new Ellipse2D.Double(r.getX() + inset, r.getY() + inset, r.getWidth() - 2 * inset, r.getHeight() - 2 * inset));
+        g2.draw(ring);
     }
 
     private void paintPiece(Graphics2D g2, Piece piece, Ellipse2D shape) {
@@ -486,12 +545,9 @@ public class BoardView extends JComponent {
         g2.draw(new java.awt.geom.Line2D.Double(x0, y0, x1, y1));
         g2.draw(new java.awt.geom.Line2D.Double(x1, y0, x0, y1));
 
-        double d = cellSize() * 1.3;
+        double d = cellSize() * 0.22;
         g2.setColor(Color.WHITE);
         g2.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
-        g2.setColor(Theme.BOARD_LINE);
-        g2.setStroke(new BasicStroke((float) Math.max(1, cellSize() * 0.04)));
-        g2.draw(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
     }
 
     private void outline(Graphics2D g2, Rectangle2D r) {

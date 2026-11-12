@@ -139,10 +139,10 @@ public final class GameControllerTest {
         check(view.getTurnText().equals("Mor - Piece home, 1/4"), "the turn card says a piece got home");
         check(view.getHomeText(mor).equals("1/4 home"), "the players list shows 1/4 home");
         check(view.getBoardView().pieceShapes().get(piece) != null
-                && view.getBoardView().cellBounds(game.getBoard().getFinish())
+                && view.getBoardView().finishTriangle(mor.getColor())
                         .contains(view.getBoardView().pieceShapes().get(piece).getCenterX(),
                                 view.getBoardView().pieceShapes().get(piece).getCenterY()),
-                "the finished piece is drawn in the centre");
+                "the finished piece is drawn in its own color's triangle");
         c.showTurn();
         c.roll();
         c.showTurn();

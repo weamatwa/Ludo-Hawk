@@ -127,9 +127,9 @@ public final class BoardScreenTest {
             }
         }
         check(noOverlapCircles(distinct), "finished pieces don't cover pieces on the last lane square");
-        Rectangle2D finish = v.cellBounds(boardOf(v).getFinish());
-        boolean inCenter = ps.stream().allMatch(p -> finish.contains(center(shapes.get(p.getPiece(1)))));
-        check(inCenter, "finished pieces are drawn in the centre");
+        boolean inOwn = ps.stream().allMatch(p -> v.finishTriangle(p.getColor()).contains(center(shapes.get(p.getPiece(1))))
+                && v.finishTriangle(p.getColor()).contains(center(shapes.get(p.getPiece(2)))));
+        check(inOwn, "finished pieces are drawn in their own color's triangle");
     }
 
     private static void clickPicksOnlySelectablePieces() {
