@@ -172,6 +172,8 @@ public class Game {
         }
         if (move.leavesCastle()) {
             move.piece().enterBoard();
+        } else {
+            move.piece().moveTo(move.to());
         }
         legalMoves = List.of();
         if (lastRoll.isSix()) {
@@ -183,17 +185,42 @@ public class Game {
         }
     }
 
-    /** A piece leaves its castle only on a 6 from the step die, onto its start square (FR-10). */
+    /**
+     * Every legal move for this roll, and only those (FR-16). A piece in the castle can come out on a 6
+     * (FR-10); a piece on the board walks the whole roll, one piece per roll (FR-15).
+     */
     private List<Move> findMoves(Player player, DiceRoll roll) {
         List<Move> moves = new ArrayList<>();
-        if (roll.isSix()) {
-            for (Piece piece : player.getPieces()) {
-                if (piece.isInCastle()) {
-                    moves.add(Move.leaveCastle(piece));
+        for (Piece piece : player.getPieces()) {
+            if (piece.isInCastle() && roll.isSix()) {
+                moves.add(Move.leaveCastle(piece));
+            } else if (piece.isOnBoard()) {
+                Move walk = walk(piece, roll.steps());
+                if (walk != null) {
+                    moves.add(walk);
                 }
             }
         }
         return moves;
+    }
+
+    /**
+     * Clockwise along the track; at its own arrow the piece turns into its lane and keeps going with the
+     * steps it has left (FR-17). The board's step numbering already does the turn. Every square on the way
+     * is checked before the move is offered, and a move can't go past the end of the lane (FR-16).
+     */
+    private Move walk(Piece piece, int steps) {
+        int from = piece.getSteps();
+        int to = from + steps;
+        if (steps <= 0 || to > board.lastLaneStep(piece.getColor())) {
+            return null;
+        }
+        for (Cell cell : board.path(piece.getColor(), from, to)) {
+            if (cell == null) {
+                return null;
+            }
+        }
+        return new Move(piece, from, to);
     }
 
     /**

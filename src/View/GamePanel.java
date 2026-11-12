@@ -218,6 +218,15 @@ public class GamePanel extends JPanel {
         boardView.onPieceClicked(listener);
     }
 
+    /** Landing square for each piece the player can pick, shown on hover. */
+    public void setMoveTargets(java.util.Map<Piece, Model.Cell> targets) {
+        boardView.setTargets(targets);
+    }
+
+    public void animateMove(Piece piece, List<Model.Cell> path, int stepMs, Runnable done) {
+        boardView.animateMove(piece, path, stepMs, done);
+    }
+
     public void onRoll(ActionListener listener) {
         rollButton.addActionListener(listener);
     }

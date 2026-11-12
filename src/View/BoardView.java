@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
+import javax.swing.Timer;
 
 /**
  * Draws the board from the model's {@link Board}. The board is a 15x15 grid that always stays square
@@ -55,7 +56,13 @@ public class BoardView extends JComponent {
     private Set<PlayerColor> playing = EnumSet.allOf(PlayerColor.class);
     private List<Player> players = List.of();
     private Set<Piece> selectable = Set.of();
+    private Map<Piece, Cell> targets = Map.of();
+    private Piece hovered;
     private final List<Consumer<Piece>> clickListeners = new ArrayList<>();
+
+    private Piece moving;
+    private Cell movingAt;
+    private Timer moveTimer;
 
     public BoardView() {
         setPreferredSize(new Dimension(640, 640));
@@ -74,6 +81,12 @@ public class BoardView extends JComponent {
                 Piece p = pieceAt(e.getPoint());
                 boolean hand = p != null && selectable.contains(p);
                 setCursor(Cursor.getPredefinedCursor(hand ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                setHovered(hand ? p : null);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                setHovered(null);
             }
         };
         addMouseListener(mouse);
@@ -92,6 +105,68 @@ public class BoardView extends JComponent {
     /** Pieces the current player may pick get a ring and react to clicks. */
     public void setSelectable(Set<Piece> pieces) {
         this.selectable = new HashSet<>(pieces);
+        if (!selectable.contains(hovered)) {
+            hovered = null;
+        }
+        repaint();
+    }
+
+    /** Where each selectable piece would land, shown while the mouse is over it. */
+    public void setTargets(Map<Piece, Cell> targets) {
+        this.targets = Map.copyOf(targets);
+        repaint();
+    }
+
+    /** Marks a piece as if the mouse were over it, so its landing square shows. */
+    public void setHovered(Piece piece) {
+        if (piece != hovered) {
+            hovered = piece;
+            repaint();
+        }
+    }
+
+    public Cell getShownTarget() {
+        return hovered == null ? null : targets.get(hovered);
+    }
+
+    /**
+     * Walks a piece along {@code path} one square at a time, then calls {@code done}.
+     * The model has already moved the piece; this only shows the way it went.
+     */
+    public void animateMove(Piece piece, List<Cell> path, int stepMs, Runnable done) {
+        stopAnimation();
+        if (stepMs <= 0 || path.size() < 2) {
+            done.run();
+            return;
+        }
+        int[] index = {0};
+        moving = piece;
+        movingAt = path.get(0);
+        repaint();
+        moveTimer = new Timer(stepMs, e -> {
+            index[0]++;
+            if (index[0] < path.size()) {
+                movingAt = path.get(index[0]);
+                repaint();
+            } else {
+                stopAnimation();
+                done.run();
+            }
+        });
+        moveTimer.start();
+    }
+
+    public boolean isAnimating() {
+        return moving != null;
+    }
+
+    private void stopAnimation() {
+        if (moveTimer != null) {
+            moveTimer.stop();
+            moveTimer = null;
+        }
+        moving = null;
+        movingAt = null;
         repaint();
     }
 
@@ -149,7 +224,11 @@ public class BoardView extends JComponent {
             for (Piece piece : player.getPieces()) {
                 String key;
                 Point2D center;
-                if (piece.isInCastle()) {
+                if (piece == moving && movingAt != null) {
+                    key = "moving";
+                    Rectangle2D r = cellBounds(movingAt);
+                    center = new Point2D.Double(r.getCenterX(), r.getCenterY());
+                } else if (piece.isInCastle()) {
                     key = "castle" + piece.getColor() + piece.getNumber();
                     center = castleSlot(piece.getColor(), piece.getNumber() - 1);
                 } else if (piece.isHome()) {
@@ -236,6 +315,7 @@ public class BoardView extends JComponent {
             paintLane(g2, c);
         }
         paintCenter(g2);
+        paintTarget(g2);
         Map<Ellipse2D, Integer> drawn = new LinkedHashMap<>();
         for (var e : pieceShapes().entrySet()) {
             if (drawn.merge(e.getValue(), 1, Integer::sum) == 1) {
@@ -253,6 +333,23 @@ public class BoardView extends JComponent {
             }
         });
         g2.dispose();
+    }
+
+    /** Dashed ring on the square the hovered piece would land on. */
+    private void paintTarget(Graphics2D g2) {
+        Cell target = getShownTarget();
+        if (target == null) {
+            return;
+        }
+        Rectangle2D r = cellBounds(target);
+        double inset = r.getWidth() * 0.1;
+        Color c = Theme.of(hovered.getColor());
+        g2.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 60));
+        g2.fill(new Ellipse2D.Double(r.getX() + inset, r.getY() + inset, r.getWidth() - 2 * inset, r.getHeight() - 2 * inset));
+        g2.setColor(Theme.darker(c, 0.15));
+        float w = (float) Math.max(1.5, cellSize() * 0.07);
+        g2.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {w * 1.6f, w * 1.6f}, 0f));
+        g2.draw(new Ellipse2D.Double(r.getX() + inset, r.getY() + inset, r.getWidth() - 2 * inset, r.getHeight() - 2 * inset));
     }
 
     private void paintPiece(Graphics2D g2, Piece piece, Ellipse2D shape) {
