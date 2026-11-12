@@ -29,6 +29,16 @@ public class HistoryController {
         return file;
     }
 
+    /** Reads every saved game from the same file games are saved to (FR-41). */
+    public HistoryFile.Loaded load() {
+        return file.load();
+    }
+
+    /** Full path of the history file. */
+    public String fullPath() {
+        return file.getPath().toAbsolutePath().toString();
+    }
+
     /** Writes the game to the history (FR-40). Asking again for the same game doesn't add a second row. */
     public Saved save(GameResult result) {
         String where = file.getPath().toAbsolutePath().toString();
