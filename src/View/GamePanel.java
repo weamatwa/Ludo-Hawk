@@ -251,6 +251,16 @@ public class GamePanel extends JPanel {
         return dieView.getValue();
     }
 
+    /** The "n/4 home" text shown next to a player in the list. */
+    public String getHomeText(Player player) {
+        for (PlayerItem item : items) {
+            if (item.player == player) {
+                return item.home.getText();
+            }
+        }
+        return "";
+    }
+
     /** The right hand panel, so its placement can be checked against the board. */
     public JComponent getSidePanel() {
         return side;
