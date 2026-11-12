@@ -2,18 +2,21 @@ package Controller;
 
 import Model.DiceRoll;
 import Model.Game;
+import Model.Move;
+import Model.Piece;
 import Model.Player;
+import Model.TurnOutcome;
 import View.GamePanel;
 import java.time.Duration;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
- * Runs the game screen: the clock, the roll button and the turn info.
- * Moving pieces is added by the movement tasks (T1.7, T1.8); until then a roll can't move anything
- * and the turn goes on to the next player.
+ * Runs the game screen: the clock, the roll button, picking a piece and the turn info.
+ * The rules live in the model; this class only passes the player's action on and shows the result.
  */
 public class GameController {
 
@@ -29,15 +32,17 @@ public class GameController {
         this.view = view;
         this.onLeave = onLeave;
         this.clockTimer = new Timer(500, e -> showClock());
-        this.passTimer = new Timer(PASS_DELAY_MS, e -> nextTurn());
+        this.passTimer = new Timer(PASS_DELAY_MS, e -> showTurn());
         passTimer.setRepeats(false);
         view.onRoll(e -> roll());
+        view.onPieceClicked(this::pieceChosen);
         view.onLeave(e -> confirmLeave());
     }
 
     /** Shows a freshly started game. */
     public void start(Game game) {
         this.game = game;
+        passTimer.stop();
         view.showGame(game.getBoard(), game.getPlayers(), game.getDifficulty());
         showTurn();
         showClock();
@@ -50,29 +55,69 @@ public class GameController {
 
     void roll() {
         Player player = game.getCurrentPlayer();
-        if (!game.canRoll(player)) {
+        if (!game.canRoll(player) || passTimer.isRunning()) {
             return;
         }
         DiceRoll roll = game.roll(player);
         view.setDie(roll.step(), player);
-        view.setRollEnabled(false);
+        showOutcome(player);
+    }
+
+    void pieceChosen(Piece piece) {
+        Player player = game.getCurrentPlayer();
+        if (!game.canMove(player)) {
+            return;
+        }
+        for (Move move : game.getLegalMoves()) {
+            if (move.piece() == piece) {
+                game.move(player, move);
+                view.setSelectablePieces(Set.of());
+                showOutcome(player);
+                return;
+            }
+        }
+    }
+
+    /** Tells the player what their roll or move led to. */
+    private void showOutcome(Player player) {
+        TurnOutcome outcome = game.getOutcome();
+        view.refreshPieces();
+        switch (outcome) {
+            case MUST_MOVE -> {
+                Set<Piece> pieces = game.getLegalMoves().stream().map(Move::piece).collect(Collectors.toSet());
+                view.setSelectablePieces(pieces);
+                view.setRollEnabled(false);
+                view.setTurn(player, pieces.stream().allMatch(Piece::isInCastle)
+                        ? "Pick a piece to bring out" : "Pick a piece to move");
+            }
+            case ROLL_AGAIN -> {
+                view.setSelectablePieces(Set.of());
+                view.setRollEnabled(true);
+                view.setTurn(player, "Rolled a 6, roll again");
+            }
+            case NO_MOVE -> pause(player, "No move, turn passes");
+            case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
+            case MOVED -> showTurn();
+        }
+    }
+
+    /** Leaves the message on screen for a moment before showing the next player. */
+    private void pause(Player player, String message) {
         view.setSelectablePieces(Set.of());
-        view.setTurn(player, "No piece can move yet");
+        view.setRollEnabled(false);
+        view.setTurn(player, message);
         passTimer.restart();
     }
 
-    void nextTurn() {
+    void showTurn() {
+        passTimer.stop();
         if (game.isOver()) {
             return;
         }
-        showTurn();
-    }
-
-    private void showTurn() {
         Player player = game.getCurrentPlayer();
-        boolean canRoll = game.canRoll(player);
-        view.setTurn(player, canRoll ? "Roll the die" : "Pick a piece");
-        view.setRollEnabled(canRoll);
+        view.setSelectablePieces(Set.of());
+        view.setTurn(player, "Roll the die");
+        view.setRollEnabled(game.canRoll(player));
         view.refreshPieces();
     }
 

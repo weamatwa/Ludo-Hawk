@@ -103,6 +103,10 @@ public class BoardView extends JComponent {
         return board;
     }
 
+    public Set<Piece> getSelectable() {
+        return Set.copyOf(selectable);
+    }
+
     /** Side length of one grid cell in pixels for the current size. */
     public double cellSize() {
         return Math.max(0, Math.min(getWidth(), getHeight()) - 2 * MARGIN) / (double) GRID;
