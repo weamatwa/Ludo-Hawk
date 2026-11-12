@@ -26,6 +26,7 @@ public class Game {
     private DiceRoll lastRoll;
     private List<Move> legalMoves = List.of();
     private TurnOutcome outcome;
+    private int sixesInRow;
     private Instant startTime;
     private Instant endTime;
 
@@ -68,6 +69,7 @@ public class Game {
         lastRoll = null;
         legalMoves = List.of();
         outcome = null;
+        sixesInRow = 0;
         startTime = clock.instant();
         endTime = null;
     }
@@ -130,18 +132,29 @@ public class Game {
     }
 
     /**
-     * Rolls the step die for the current player (FR-08). If the roll gives a legal move the player has to
-     * make one (FR-14); otherwise the turn goes to the next player (FR-13).
+     * Rolls the step die for the current player (FR-08). A third 6 in a row doesn't count and ends the turn
+     * (FR-11). If the roll gives a legal move the player has to make one (FR-14). With no legal move the turn
+     * goes on (FR-13), except after a 6, which always gives another roll (FR-11).
      */
     public DiceRoll roll(Player player) {
         if (!canRoll(player)) {
             throw new IllegalStateException(player + " can't roll now");
         }
         lastRoll = new DiceRoll(stepDie.roll());
+        if (lastRoll.isSix() && ++sixesInRow == 3) {
+            outcome = TurnOutcome.THIRD_SIX;
+            passTurn();
+            return lastRoll;
+        }
         legalMoves = List.copyOf(findMoves(player, lastRoll));
         if (legalMoves.isEmpty()) {
-            outcome = TurnOutcome.NO_MOVE;
-            passTurn();
+            if (lastRoll.isSix()) {
+                outcome = TurnOutcome.ROLL_AGAIN;
+                phase = TurnPhase.ROLL;
+            } else {
+                outcome = TurnOutcome.NO_MOVE;
+                passTurn();
+            }
         } else {
             outcome = TurnOutcome.MUST_MOVE;
             phase = TurnPhase.MOVE;
@@ -149,7 +162,7 @@ public class Game {
         return lastRoll;
     }
 
-    /** Makes one of the moves from {@link #getLegalMoves()}. */
+    /** Makes one of the moves from {@link #getLegalMoves()}. Only a 6 gives another roll (FR-11, FR-12). */
     public void move(Player player, Move move) {
         if (!canMove(player)) {
             throw new IllegalStateException(player + " can't move now");
@@ -160,8 +173,14 @@ public class Game {
         if (move.leavesCastle()) {
             move.piece().enterBoard();
         }
-        outcome = TurnOutcome.MOVED;
-        passTurn();
+        legalMoves = List.of();
+        if (lastRoll.isSix()) {
+            outcome = TurnOutcome.ROLL_AGAIN;
+            phase = TurnPhase.ROLL;
+        } else {
+            outcome = TurnOutcome.MOVED;
+            passTurn();
+        }
     }
 
     /** A piece leaves its castle only on a 6 from the step die, onto its start square (FR-10). */
@@ -191,6 +210,7 @@ public class Game {
         }
         phase = TurnPhase.ROLL;
         legalMoves = List.of();
+        sixesInRow = 0;
     }
 
     private boolean isRunning() {
