@@ -27,6 +27,7 @@ public class Game {
     private List<Move> legalMoves = List.of();
     private TurnOutcome outcome;
     private int sixesInRow;
+    private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
     private Instant endTime;
 
@@ -64,6 +65,7 @@ public class Game {
     public void start() {
         board = BoardFactory.create(difficulty, random);
         players.forEach(Player::reset);
+        standings.clear();
         currentIndex = 0;
         phase = TurnPhase.ROLL;
         lastRoll = null;
@@ -188,13 +190,52 @@ public class Game {
             }
         }
         legalMoves = List.of();
-        if (lastRoll.isSix() && !player.isFinished()) {
+        if (player.isFinished() && player.getPlace() == 0) {
+            finish(player);
+            return;
+        }
+        if (lastRoll.isSix()) {
             outcome = TurnOutcome.ROLL_AGAIN;
             phase = TurnPhase.ROLL;
         } else {
             outcome = TurnOutcome.MOVED;
             passTurn();
         }
+    }
+
+    /**
+     * The player's fourth piece just got home: they take the next free place and get no more turns (FR-38).
+     * Once only one player is left, that player takes the last place and the game ends (FR-39).
+     */
+    private void finish(Player player) {
+        place(player);
+        List<Player> left = players.stream().filter(p -> p.getPlace() == 0).toList();
+        if (left.size() <= 1) {
+            left.forEach(this::place);
+            stop();
+            outcome = TurnOutcome.GAME_OVER;
+        } else {
+            outcome = TurnOutcome.PLAYER_FINISHED;
+            passTurn();
+        }
+    }
+
+    private void place(Player player) {
+        standings.add(player);
+        player.setPlace(standings.size());
+    }
+
+    /** Players who have a place so far, best first. Everyone is in it once the game is over. */
+    public List<Player> getStandings() {
+        return Collections.unmodifiableList(standings);
+    }
+
+    /** The final result, or null while the game is still going. */
+    public GameResult getResult() {
+        if (!isOver() || standings.size() != players.size()) {
+            return null;
+        }
+        return new GameResult(difficulty, endTime, getElapsed(), standings);
     }
 
     /**
