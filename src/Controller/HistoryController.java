@@ -1,0 +1,59 @@
+package Controller;
+
+import Model.GameResult;
+import Model.HistoryException;
+import Model.HistoryFile;
+import Model.HistoryRecord;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
+/** Saves finished games to the history file, each one once, and says how it went. */
+public class HistoryController {
+
+    /**
+     * What happened when a game was saved, ready to show on the results screen.
+     * {@code file} is the full path of the history file, so players can find it.
+     */
+    public record Saved(boolean ok, String message, String file) { }
+
+    private final HistoryFile file;
+    private final Set<GameResult> saved = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    public HistoryController(HistoryFile file) {
+        this.file = file;
+    }
+
+    public HistoryFile getFile() {
+        return file;
+    }
+
+    /** Writes the game to the history (FR-40). Asking again for the same game doesn't add a second row. */
+    public Saved save(GameResult result) {
+        String where = file.getPath().toAbsolutePath().toString();
+        if (result == null) {
+            return new Saved(false, "Only finished games are saved.", where);
+        }
+        if (saved.contains(result)) {
+            return new Saved(true, "Already saved to history (" + shortName() + ")", where);
+        }
+        try {
+            HistoryRecord row = file.save(result);
+            saved.add(result);
+            return new Saved(true, "Saved to history as game " + row.gameId() + " (" + shortName() + ")", where);
+        } catch (HistoryException e) {
+            return new Saved(false, e.getMessage(), where);
+        }
+    }
+
+    /**
+     * The file's folder and name, like "ludo-review\history.csv". The file sits next to the jar that was
+     * started, so with more than one copy of the game this is how players tell which file got the game.
+     */
+    String shortName() {
+        Path full = file.getPath().toAbsolutePath();
+        Path folder = full.getParent() == null ? null : full.getParent().getFileName();
+        return folder == null ? full.getFileName().toString() : folder.resolve(full.getFileName()).toString();
+    }
+}

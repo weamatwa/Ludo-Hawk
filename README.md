@@ -19,6 +19,12 @@ Mac / Linux:
 java -jar LudoHawk.jar
 ```
 
+## Game history
+
+Every finished game is added to `history.csv`, in the course's CSV format. The file is created next to
+`LudoHawk.jar`, so each copy of the game keeps its own history. The results screen says which file the
+game went into (hover for the full path). A game that is left before the end isn't saved.
+
 ## Tests
 
 The game rules are tested without the UI. No extra libraries needed.

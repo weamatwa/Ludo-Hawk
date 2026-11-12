@@ -14,9 +14,12 @@ public class RunTests {
             Model.MovementTest.run();
             Model.FinishHomeTest.run();
             Model.GameEndTest.run();
+            Model.HistoryFileTest.run();
             View.BoardScreenTest.run();
             View.ResultsScreenTest.run();
             Controller.GameControllerTest.run();
+            Controller.HistoryControllerTest.run();
+            Controller.AppHistoryFlowTest.run();
         } catch (RuntimeException | Error e) {
             crashed = 1;
             System.out.println();
