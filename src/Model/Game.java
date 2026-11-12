@@ -24,6 +24,8 @@ public class Game {
     private int currentIndex;
     private TurnPhase phase = TurnPhase.ROLL;
     private DiceRoll lastRoll;
+    private List<Move> legalMoves = List.of();
+    private TurnOutcome outcome;
     private Instant startTime;
     private Instant endTime;
 
@@ -49,8 +51,8 @@ public class Game {
         this.stepDie = new StepDie(random);
     }
 
-    /** Lets tests decide what the die shows. */
-    void setStepDie(Die die) {
+    /** Lets tests decide what the die shows (NFR-10). */
+    public void setStepDie(Die die) {
         this.stepDie = die;
     }
 
@@ -64,6 +66,8 @@ public class Game {
         currentIndex = 0;
         phase = TurnPhase.ROLL;
         lastRoll = null;
+        legalMoves = List.of();
+        outcome = null;
         startTime = clock.instant();
         endTime = null;
     }
@@ -115,24 +119,69 @@ public class Game {
         return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.MOVE;
     }
 
-    /** Rolls the step die for the current player. On the easy level this is the only die (FR-08). */
+    /** What the last roll or move led to. Null before the first roll. */
+    public TurnOutcome getOutcome() {
+        return outcome;
+    }
+
+    /** Moves the current player can choose from after rolling. Empty while waiting for a roll. */
+    public List<Move> getLegalMoves() {
+        return legalMoves;
+    }
+
+    /**
+     * Rolls the step die for the current player (FR-08). If the roll gives a legal move the player has to
+     * make one (FR-14); otherwise the turn goes to the next player (FR-13).
+     */
     public DiceRoll roll(Player player) {
         if (!canRoll(player)) {
             throw new IllegalStateException(player + " can't roll now");
         }
         lastRoll = new DiceRoll(stepDie.roll());
-        phase = TurnPhase.MOVE;
+        legalMoves = List.copyOf(findMoves(player, lastRoll));
+        if (legalMoves.isEmpty()) {
+            outcome = TurnOutcome.NO_MOVE;
+            passTurn();
+        } else {
+            outcome = TurnOutcome.MUST_MOVE;
+            phase = TurnPhase.MOVE;
+        }
         return lastRoll;
     }
 
+    /** Makes one of the moves from {@link #getLegalMoves()}. */
+    public void move(Player player, Move move) {
+        if (!canMove(player)) {
+            throw new IllegalStateException(player + " can't move now");
+        }
+        if (!legalMoves.contains(move)) {
+            throw new IllegalArgumentException(move + " is not a legal move for this roll");
+        }
+        if (move.leavesCastle()) {
+            move.piece().enterBoard();
+        }
+        outcome = TurnOutcome.MOVED;
+        passTurn();
+    }
+
+    /** A piece leaves its castle only on a 6 from the step die, onto its start square (FR-10). */
+    private List<Move> findMoves(Player player, DiceRoll roll) {
+        List<Move> moves = new ArrayList<>();
+        if (roll.isSix()) {
+            for (Piece piece : player.getPieces()) {
+                if (piece.isInCastle()) {
+                    moves.add(Move.leaveCastle(piece));
+                }
+            }
+        }
+        return moves;
+    }
+
     /**
-     * Ends the current turn: the next player in entry order who still has pieces to bring home gets to roll.
+     * The next player in entry order who still has pieces to bring home gets to roll.
      * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
      */
-    public void endTurn() {
-        if (!isRunning()) {
-            throw new IllegalStateException("game is not running");
-        }
+    private void passTurn() {
         for (int i = 1; i <= players.size(); i++) {
             int next = (currentIndex + i) % players.size();
             if (!players.get(next).isFinished()) {
@@ -141,6 +190,7 @@ public class Game {
             }
         }
         phase = TurnPhase.ROLL;
+        legalMoves = List.of();
     }
 
     private boolean isRunning() {

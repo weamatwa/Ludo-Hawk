@@ -102,23 +102,23 @@ public final class DiceAndTurnsTest {
     }
 
     private static void rollThenMove() {
-        Game g = started(2, 5);
+        Game g = started(2, 6);
         Player first = g.getPlayers().get(0);
         Player second = g.getPlayers().get(1);
         check(!g.canMove(first), "can't pick a piece before rolling");
         DiceRoll r = g.roll(first);
-        check(r.step() == 5 && g.getLastRoll() == r, "roll shows the die result");
-        check(g.getPhase() == TurnPhase.MOVE, "after rolling the player has to move");
+        check(r.step() == 6 && g.getLastRoll() == r, "roll shows the die result");
+        check(g.getPhase() == TurnPhase.MOVE, "after a roll with a legal move the player has to move");
         check(g.canMove(first) && !g.canMove(second), "only the roller may pick a piece");
     }
 
     private static void noSecondRollBeforeMove() {
-        Game g = started(2, 3, 4);
+        Game g = started(2, 6, 4);
         Player first = g.getPlayers().get(0);
         g.roll(first);
         check(!g.canRoll(first), "no new roll while a move is pending");
         throwsIllegalState(() -> g.roll(first), "second roll is refused");
-        check(g.getLastRoll().step() == 3, "first result is kept");
+        check(g.getLastRoll().step() == 6, "first result is kept");
     }
 
     private static void turnFollowsEntryOrder() {
@@ -131,7 +131,6 @@ public final class DiceAndTurnsTest {
                 order = false;
             }
             g.roll(expected);
-            g.endTurn();
         }
         check(order, "4 players take turns in entry order and wrap around");
         check(g.getPhase() == TurnPhase.ROLL, "next player starts by rolling");
@@ -141,7 +140,6 @@ public final class DiceAndTurnsTest {
         Game g = started(4, 2);
         finish(g.getPlayers().get(1));
         g.roll(g.getPlayers().get(0));
-        g.endTurn();
         check(g.getCurrentPlayer() == g.getPlayers().get(2), "player who finished gets no more turns (FR-38)");
     }
 
@@ -149,7 +147,7 @@ public final class DiceAndTurnsTest {
         Game g = started(3, 2);
         finish(g.getPlayers().get(1));
         finish(g.getPlayers().get(2));
-        g.endTurn();
+        g.roll(g.getPlayers().get(0));
         check(g.getCurrentPlayer() == g.getPlayers().get(0), "if nobody else is left the turn stays");
     }
 
@@ -159,13 +157,12 @@ public final class DiceAndTurnsTest {
         g.stop();
         check(!g.canRoll(first) && !g.canMove(first), "no rolling or moving after the game ends");
         throwsIllegalState(() -> g.roll(first), "roll after the end is refused");
-        throwsIllegalState(g::endTurn, "ending a turn after the end is refused");
+        throwsIllegalState(() -> g.move(first, Move.leaveCastle(first.getPiece(1))), "move after the end is refused");
     }
 
     private static void restartResetsTurn() {
-        Game g = started(3, 4, 4);
+        Game g = started(3, 4, 6);
         g.roll(g.getCurrentPlayer());
-        g.endTurn();
         g.roll(g.getCurrentPlayer());
         g.start();
         check(g.getCurrentIndex() == 0 && g.getPhase() == TurnPhase.ROLL && g.getLastRoll() == null,
@@ -181,7 +178,9 @@ public final class DiceAndTurnsTest {
             if (r.steps() != r.step() || r.step() < 1 || r.step() > 6) {
                 ok = false;
             }
-            g.endTurn();
+            if (g.getPhase() == TurnPhase.MOVE) {
+                g.move(g.getCurrentPlayer(), g.getLegalMoves().get(0));
+            }
         }
         check(ok, "500 easy rolls: steps always equal the step die");
     }

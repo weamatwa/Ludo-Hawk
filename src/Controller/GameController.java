@@ -65,7 +65,6 @@ public class GameController {
         if (game.isOver()) {
             return;
         }
-        game.endTurn();
         showTurn();
     }
 
