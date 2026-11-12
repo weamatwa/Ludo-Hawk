@@ -1,0 +1,20 @@
+package Model;
+
+/** What happened after the last roll or move, so the screen can tell the players. */
+public enum TurnOutcome {
+    /** There is at least one legal move and the player has to make one (FR-14). */
+    MUST_MOVE,
+    /** The roll was a 6: same player rolls again (FR-11). */
+    ROLL_AGAIN,
+    /** No legal move for this roll, the turn went to the next player (FR-13). */
+    NO_MOVE,
+    /** Third 6 in a row: that roll doesn't count and the turn went to the next player (FR-11). */
+    THIRD_SIX,
+    /** The player moved and the turn went to the next player. */
+    MOVED;
+
+    /** True when the turn is now someone else's. */
+    public boolean passedTurn() {
+        return this == NO_MOVE || this == THIRD_SIX || this == MOVED;
+    }
+}
