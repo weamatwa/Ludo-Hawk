@@ -6,6 +6,7 @@ public class RunTests {
     public static void main(String[] args) {
         Model.DiceAndTurnsTest.run();
         Model.CastleAndSixesTest.run();
+        Model.MovementTest.run();
         View.BoardScreenTest.run();
         Controller.GameControllerTest.run();
 
