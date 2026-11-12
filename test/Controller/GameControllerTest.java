@@ -71,6 +71,7 @@ public final class GameControllerTest {
         movingOnScreen();
         finishingOnScreen();
         gameOverOnScreen();
+        countersFollowTheGame();
         check(GameController.format(Duration.ofSeconds(3725)).equals("01:02:05"), "clock shows HH:MM:SS");
         check(GameController.format(Duration.ZERO).equals("00:00:00"), "clock starts at 00:00:00");
     }
@@ -137,7 +138,8 @@ public final class GameControllerTest {
         c.pieceChosen(piece);
         check(piece.isHome(), "the piece goes into the finish");
         check(view.getTurnText().equals("Mor - Piece home, 1/4"), "the turn card says a piece got home");
-        check(view.getHomeText(mor).equals("1/4 home"), "the players list shows 1/4 home");
+        check(view.getCountsText(mor).equals("Castle 2 | Track 0 | Home lane 1 | Finished 1"),
+                "the players list shows castle 2, home lane 1, finished 1");
         check(view.getBoardView().pieceShapes().get(piece) != null
                 && view.getBoardView().finishTriangle(mor.getColor())
                         .contains(view.getBoardView().pieceShapes().get(piece).getCenterX(),
@@ -155,7 +157,8 @@ public final class GameControllerTest {
         c.pieceChosen(next);
         check(next.isHome() && view.getTurnText().equals("Mor - Piece home, roll again") && view.isRollEnabled(),
                 "a piece home on a 6 still gives another roll");
-        check(view.getHomeText(mor).equals("2/4 home"), "the count goes to 2/4");
+        check(view.getCountsText(mor).equals("Castle 2 | Track 0 | Home lane 0 | Finished 2"),
+                "the lane piece moves to finished: finished 2");
         c.stop();
     }
 
@@ -195,6 +198,50 @@ public final class GameControllerTest {
         check(r.standings().equals(List.of(mor, safa, noy)), "with Mor 1st, Safa 2nd and Noy 3rd");
         c.afterPause();
         check(shown.size() == 1, "and not a second time");
+        c.stop();
+    }
+
+    private static void countersFollowTheGame() {
+        section("player counters follow the game");
+        Game game = newGame(6, 6, 4, 1, 2, 3);
+        GamePanel view = new GamePanel();
+        GameController c = new GameController(view, () -> { }, r -> { });
+        c.setStepDelay(0);
+        c.start(game);
+        Player mor = game.getPlayers().get(0);
+        check(view.getCountsText(mor).equals("Castle 4 | Track 0 | Home lane 0 | Finished 0"), "start: castle 4");
+        c.roll();
+        c.pieceChosen(mor.getPiece(1));
+        check(view.getCountsText(mor).equals("Castle 3 | Track 1 | Home lane 0 | Finished 0"), "after leaving the castle: track 1");
+        c.roll();
+        c.pieceChosen(mor.getPiece(1));
+        check(mor.getPiece(1).getSteps() == 6 && view.getCountsText(mor).equals("Castle 3 | Track 1 | Home lane 0 | Finished 0"),
+                "after a move along the track: still track 1");
+        mor.getPiece(1).moveTo(48);
+        c.roll();
+        c.pieceChosen(mor.getPiece(1));
+        check(mor.getPiece(1).getSteps() == 52 && view.getCountsText(mor).equals("Castle 3 | Track 0 | Home lane 1 | Finished 0"),
+                "after passing the arrow: home lane 1, not finished");
+        c.afterPause();
+        c.roll();
+        c.afterPause();
+        c.roll();
+        c.afterPause();
+        check(game.getCurrentPlayer() == mor, "back to Mor");
+        mor.getPiece(1).moveTo(54);
+        c.roll();
+        c.pieceChosen(mor.getPiece(1));
+        check(mor.getPiece(1).isHome() && view.getCountsText(mor).equals("Castle 3 | Track 0 | Home lane 0 | Finished 1"),
+                "after the exact roll into the finish: finished 1");
+        c.stop();
+
+        Game next = newGame(3);
+        c.start(next);
+        check(view.getCountsText(next.getPlayers().get(0)).equals("Castle 4 | Track 0 | Home lane 0 | Finished 0"),
+                "a new game starts the counters again from castle 4");
+        game.start();
+        c.start(game);
+        check(view.getCountsText(mor).equals("Castle 4 | Track 0 | Home lane 0 | Finished 0"), "restarting a game resets them too");
         c.stop();
     }
 
