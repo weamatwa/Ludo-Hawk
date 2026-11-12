@@ -1,9 +1,11 @@
 package Controller;
 
 import Model.Game;
+import Model.GameResult;
 import View.GamePanel;
 import View.MainFrame;
 import View.MainMenuPanel;
+import View.ResultsPanel;
 import View.SetupPanel;
 import javax.swing.JOptionPane;
 
@@ -13,19 +15,24 @@ public class AppController {
     static final String MENU = "menu";
     static final String SETUP = "setup";
     static final String GAME = "game";
+    static final String RESULTS = "results";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuPanel menu = new MainMenuPanel();
     private final SetupPanel setup = new SetupPanel();
     private final GamePanel gamePanel = new GamePanel();
+    private final ResultsPanel results = new ResultsPanel();
     private final GameController gameController;
 
     public AppController() {
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
         frame.addScreen(GAME, gamePanel);
+        frame.addScreen(RESULTS, results);
         new SetupController(setup, this::gameReady, this::showMenu);
-        gameController = new GameController(gamePanel, this::showMenu);
+        gameController = new GameController(gamePanel, this::showMenu, this::showResults);
+        results.onMainMenu(e -> showMenu());
+        results.onNewGame(e -> frame.showScreen(SETUP));
 
         menu.onNewGame(e -> frame.showScreen(SETUP));
         menu.onHistory(e -> notReadyYet());
@@ -45,6 +52,12 @@ public class AppController {
     private void gameReady(Game game) {
         gameController.start(game);
         frame.showScreen(GAME);
+    }
+
+    /** The game is over: show the places. */
+    private void showResults(GameResult result) {
+        results.showResult(result, GameController.format(result.duration()));
+        frame.showScreen(RESULTS);
     }
 
     private void notReadyYet() {

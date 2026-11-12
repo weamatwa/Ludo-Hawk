@@ -4,6 +4,7 @@ import static Model.TestKit.check;
 import static Model.TestKit.section;
 
 import Model.Game;
+import Model.GameResult;
 import Model.GameSetup;
 import Model.Piece;
 import Model.Player;
@@ -12,6 +13,8 @@ import Model.TestKit;
 import Model.TurnOutcome;
 import View.GamePanel;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /** What the game screen shows as the controller runs turns. */
@@ -25,7 +28,7 @@ public final class GameControllerTest {
 
         Game game = newGame(3, 6, 6, 6);
         GamePanel view = new GamePanel();
-        GameController c = new GameController(view, () -> { });
+        GameController c = new GameController(view, () -> { }, r -> { });
         c.start(game);
         Player mor = game.getPlayers().get(0);
         Player safa = game.getPlayers().get(1);
@@ -67,6 +70,7 @@ public final class GameControllerTest {
         c.stop();
         movingOnScreen();
         finishingOnScreen();
+        gameOverOnScreen();
         check(GameController.format(Duration.ofSeconds(3725)).equals("01:02:05"), "clock shows HH:MM:SS");
         check(GameController.format(Duration.ZERO).equals("00:00:00"), "clock starts at 00:00:00");
     }
@@ -75,7 +79,7 @@ public final class GameControllerTest {
         section("moving pieces on screen");
         Game game = newGame(6, 4, 2, 3, 6);
         GamePanel view = new GamePanel();
-        GameController c = new GameController(view, () -> { });
+        GameController c = new GameController(view, () -> { }, r -> { });
         c.setStepDelay(0);
         c.start(game);
         Player mor = game.getPlayers().get(0);
@@ -117,7 +121,7 @@ public final class GameControllerTest {
         GamePanel view = new GamePanel();
         view.setSize(1366, 768);
         view.doLayout();
-        GameController c = new GameController(view, () -> { });
+        GameController c = new GameController(view, () -> { }, r -> { });
         c.setStepDelay(0);
         c.start(game);
         Player mor = game.getPlayers().get(0);
@@ -153,6 +157,56 @@ public final class GameControllerTest {
                 "a piece home on a 6 still gives another roll");
         check(view.getHomeText(mor).equals("2/4 home"), "the count goes to 2/4");
         c.stop();
+    }
+
+    private static void gameOverOnScreen() {
+        section("end of the game on screen");
+        Game game = newGame(1, 2, 3, 1);
+        GamePanel view = new GamePanel();
+        List<GameResult> shown = new ArrayList<>();
+        GameController c = new GameController(view, () -> { }, shown::add);
+        c.setStepDelay(0);
+        c.start(game);
+        Player mor = game.getPlayers().get(0);
+        Player safa = game.getPlayers().get(1);
+        nearlyDone(mor);
+        nearlyDone(safa);
+        c.roll();
+        c.pieceChosen(mor.getPiece(4));
+        check(view.getTurnText().equals("Mor - Finished, 1st place"), "a player who finishes is told their place");
+        check(shown.isEmpty() && !game.isOver(), "with 3 players the game goes on");
+        c.afterPause();
+        check(game.getCurrentPlayer() == safa && view.getTurnText().equals("Safa - Roll the die"), "then the next player rolls");
+        Player noy = game.getPlayers().get(2);
+        c.roll();
+        c.afterPause();
+        check(game.getCurrentPlayer() == noy, "a 2 is no move for Safa's last piece, Noy is next");
+        c.roll();
+        c.afterPause();
+        check(game.getCurrentPlayer() == safa, "Noy can't move either, back to Safa (Mor is skipped)");
+        c.roll();
+        c.pieceChosen(safa.getPiece(4));
+        check(view.getTurnText().equals("Safa - Finished, 2nd place. Game over"), "the second finisher ends a 3 player game");
+        check(!view.isRollEnabled(), "nothing can be rolled any more");
+        check(shown.isEmpty(), "the message shows before the results");
+        c.afterPause();
+        check(shown.size() == 1, "then the results are handed over once");
+        GameResult r = shown.get(0);
+        check(r.standings().equals(List.of(mor, safa, noy)), "with Mor 1st, Safa 2nd and Noy 3rd");
+        c.afterPause();
+        check(shown.size() == 1, "and not a second time");
+        c.stop();
+    }
+
+    private static void nearlyDone(Player p) {
+        for (int i = 1; i <= 3; i++) {
+            Piece x = p.getPiece(i);
+            x.enterBoard();
+            x.moveTo(57);
+            x.reachHome();
+        }
+        p.getPiece(4).enterBoard();
+        p.getPiece(4).moveTo(56);
     }
 
     private static void sleep(int ms) {

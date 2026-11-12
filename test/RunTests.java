@@ -1,18 +1,31 @@
 import Model.TestKit;
 
-/** Runs every test class. Exit code is the number of failed checks. */
+/**
+ * Runs every test class. Exit code is the number of failed checks.
+ * A test that crashes counts as a failure, and the run always exits, even if a Swing timer is still going.
+ */
 public class RunTests {
 
     public static void main(String[] args) {
-        Model.DiceAndTurnsTest.run();
-        Model.CastleAndSixesTest.run();
-        Model.MovementTest.run();
-        Model.FinishHomeTest.run();
-        View.BoardScreenTest.run();
-        Controller.GameControllerTest.run();
+        int crashed = 0;
+        try {
+            Model.DiceAndTurnsTest.run();
+            Model.CastleAndSixesTest.run();
+            Model.MovementTest.run();
+            Model.FinishHomeTest.run();
+            Model.GameEndTest.run();
+            View.BoardScreenTest.run();
+            View.ResultsScreenTest.run();
+            Controller.GameControllerTest.run();
+        } catch (RuntimeException | Error e) {
+            crashed = 1;
+            System.out.println();
+            System.out.println("CRASH  " + e);
+            e.printStackTrace(System.out);
+        }
 
         System.out.println();
-        System.out.println(TestKit.passed() + " passed, " + TestKit.failed() + " failed");
-        System.exit(TestKit.failed());
+        System.out.println(TestKit.passed() + " passed, " + (TestKit.failed() + crashed) + " failed");
+        System.exit(TestKit.failed() + crashed);
     }
 }

@@ -173,7 +173,7 @@ public final class DiceAndTurnsTest {
         Game g = new Game(Difficulty.EASY, players(2), Clock.systemDefaultZone(), new Random(9));
         g.start();
         boolean ok = true;
-        for (int i = 0; i < 500; i++) {
+        for (int i = 0; i < 500 && !g.isOver(); i++) {
             DiceRoll r = g.roll(g.getCurrentPlayer());
             if (r.steps() != r.step() || r.step() < 1 || r.step() > 6) {
                 ok = false;

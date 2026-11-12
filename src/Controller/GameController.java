@@ -3,16 +3,19 @@ package Controller;
 import Model.Cell;
 import Model.DiceRoll;
 import Model.Game;
+import Model.GameResult;
 import Model.Move;
 import Model.Piece;
 import Model.Player;
 import Model.TurnOutcome;
 import View.GamePanel;
+import View.ResultsPanel;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -29,16 +32,19 @@ public class GameController {
 
     private final GamePanel view;
     private final Runnable onLeave;
+    private final Consumer<GameResult> onGameOver;
     private final Timer clockTimer;
     private final Timer passTimer;
     private Game game;
     private int stepMs = STEP_MS;
+    private boolean resultSent;
 
-    public GameController(GamePanel view, Runnable onLeave) {
+    public GameController(GamePanel view, Runnable onLeave, Consumer<GameResult> onGameOver) {
         this.view = view;
         this.onLeave = onLeave;
+        this.onGameOver = onGameOver;
         this.clockTimer = new Timer(500, e -> showClock());
-        this.passTimer = new Timer(PASS_DELAY_MS, e -> showTurn());
+        this.passTimer = new Timer(PASS_DELAY_MS, e -> afterPause());
         passTimer.setRepeats(false);
         view.onRoll(e -> roll());
         view.onPieceClicked(this::pieceChosen);
@@ -48,6 +54,7 @@ public class GameController {
     /** Shows a freshly started game. */
     public void start(Game game) {
         this.game = game;
+        resultSent = false;
         passTimer.stop();
         view.showGame(game.getBoard(), game.getPlayers(), game.getDifficulty());
         showTurn();
@@ -129,12 +136,33 @@ public class GameController {
     /** A piece just reached the finish: say so, then carry on with the roll again or the next player. */
     private void showPieceHome(Player player) {
         view.refreshPieces();
-        if (game.getOutcome() == TurnOutcome.ROLL_AGAIN) {
-            view.setSelectablePieces(Set.of());
-            view.setRollEnabled(true);
-            view.setTurn(player, "Piece home, roll again");
+        switch (game.getOutcome()) {
+            case ROLL_AGAIN -> {
+                view.setSelectablePieces(Set.of());
+                view.setRollEnabled(true);
+                view.setTurn(player, "Piece home, roll again");
+            }
+            case PLAYER_FINISHED -> pause(player, "Finished, " + ResultsPanel.ordinal(player.getPlace()) + " place");
+            case GAME_OVER -> {
+                clockTimer.stop();
+                showClock();
+                pause(player, "Finished, " + ResultsPanel.ordinal(player.getPlace()) + " place. Game over");
+            }
+            default -> pause(player, "Piece home, " + player.countHome() + "/4");
+        }
+    }
+
+    /** After a message: the results once the game is over, otherwise the next player's turn. */
+    void afterPause() {
+        passTimer.stop();
+        if (game.isOver()) {
+            GameResult result = game.getResult();
+            if (result != null && !resultSent) {
+                resultSent = true;
+                onGameOver.accept(result);
+            }
         } else {
-            pause(player, "Piece home, " + player.countHome() + "/4");
+            showTurn();
         }
     }
 

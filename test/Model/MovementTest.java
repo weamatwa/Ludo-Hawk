@@ -327,7 +327,7 @@ public final class MovementTest {
             Game g = new Game(Difficulty.EASY, ps, Clock.systemDefaultZone(), new Random(seed));
             g.start();
             Random pick = new Random(seed + 100);
-            for (int i = 0; i < 1500; i++) {
+            for (int i = 0; i < 1500 && !g.isOver(); i++) {
                 Player p = g.getCurrentPlayer();
                 g.roll(p);
                 if (g.getPhase() == TurnPhase.MOVE) {
@@ -349,7 +349,7 @@ public final class MovementTest {
                 }
             }
         }
-        check(ok, "20 games, 30,000 rolls (" + moves + " moves): every move uses the whole roll and stays on the path");
+        check(ok, "20 games, up to 1,500 rolls each (" + moves + " moves): every move uses the whole roll and stays on the path");
     }
 
     private static void leave(Game g, Player p) {

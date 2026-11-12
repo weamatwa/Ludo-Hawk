@@ -11,10 +11,14 @@ public enum TurnOutcome {
     /** Third 6 in a row: that roll doesn't count and the turn went to the next player (FR-11). */
     THIRD_SIX,
     /** The player moved and the turn went to the next player. */
-    MOVED;
+    MOVED,
+    /** The player's last piece got home: they have a place and no more turns (FR-38). */
+    PLAYER_FINISHED,
+    /** Everyone but one player finished, the game is over (FR-39). */
+    GAME_OVER;
 
     /** True when the turn is now someone else's. */
     public boolean passedTurn() {
-        return this == NO_MOVE || this == THIRD_SIX || this == MOVED;
+        return this == NO_MOVE || this == THIRD_SIX || this == MOVED || this == PLAYER_FINISHED;
     }
 }
