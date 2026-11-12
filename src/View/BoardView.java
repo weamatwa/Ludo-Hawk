@@ -271,6 +271,9 @@ public class BoardView extends JComponent {
         }
         g2.setColor(new Color(0, 0, 0, 45));
         g2.fill(new Ellipse2D.Double(x + d * 0.06, y + d * 0.1, d, d));
+        double edge = d * 0.09;
+        g2.setColor(Color.WHITE);
+        g2.fill(new Ellipse2D.Double(x - edge, y - edge, d + 2 * edge, d + 2 * edge));
         g2.setColor(base);
         g2.fill(shape);
         g2.setColor(Theme.darker(base, 0.3));
