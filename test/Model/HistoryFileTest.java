@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 public final class HistoryFileTest {
 
     /** The course template, byte for byte: CRLF after the header, a space before the comma, no newline at the end. */
-    static final String TEMPLATE = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,"
+    public static final String TEMPLATE = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,"
             + "3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)\r\n"
             + "1,hard,19/10/2026;12:01:00 ,Mor,Noy,Safa,Muhammed,01:05:04";
 

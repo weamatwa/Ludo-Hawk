@@ -19,6 +19,7 @@ public class RunTests {
             View.ResultsScreenTest.run();
             Controller.GameControllerTest.run();
             Controller.HistoryControllerTest.run();
+            Controller.AppHistoryFlowTest.run();
         } catch (RuntimeException | Error e) {
             crashed = 1;
             System.out.println();
