@@ -1,0 +1,44 @@
+GUI acceptance run, 12.11.2026, main at 18b862c, LudoHawk.jar run from C:\Users\Public\LudoAT\run
+
+--- play (first JVM)
+AT-A02 PASS  main menu shows New Game, Game History, Manage Questions
+AT-A03 PASS  choosing 2, 3 and 4 players shows 2, 3 and 4 name rows
+AT-A04 PASS  Easy selected; Medium and Hard are greyed out and can't be picked (iteration 2)
+AT-A05 PASS  empty names: no game, each row says "Enter a name or nickname."
+AT-A06 PASS  same name twice (any case) is refused
+AT-A07 PASS  a 31 character name is refused
+AT-A08 PASS  two players with the same color are refused
+AT-A09 PASS  4 player Easy game: G/Y/B/R, every row Castle 4, Mor to roll, clock running
+AT-B01 PASS  clicking a pawn before rolling does nothing
+AT-B02 PASS  a 3 with all pawns in the castle: "No move, turn passes", then Safa
+AT-B06 PASS  turns follow entry order and wrap round: [Safa, Noy, Muhammed, Mor]
+AT-B05 PASS  after a 6 the Roll button is off until a pawn is picked (no skipping)
+AT-B03 PASS  a 6 brings a pawn to the # start square and gives another roll
+AT-B04 PASS  third 6 in a row: nothing moves and the turn passes
+AT-C01 PASS  Yellow, Blue and Red each bring a pawn to their own # and step clockwise from it
+AT-C02 PASS  Green walks the whole 5, clockwise along the track
+AT-C03 PASS  every color turns into its own colored lane at its arrow; counters show Home lane 1
+AT-C04a PASS  54 + 4 would pass the finish: that pawn isn't offered and clicking it does nothing
+AT-C04b PASS  exact 3 from 54 finishes; pawn drawn in the green triangle; counters Finished 1
+AT-C05 PASS  a finished pawn is never offered again and clicking it does nothing
+AT-D01 PASS  finished pawns (1, 2, 3 and 4 per color) sit in their own colored triangle, none overlapping
+AT-D02 PASS  counters in mixed states always add up to 4: [Castle 2 | Track 1 | Home lane 0 | Finished 1, Castle 2 | Track 0 | Home lane 0 | Finished 2, Castle 1 | Track 0 | Home lane 0 | Finished 3, Castle 0 | Track 0 | Home lane 0 | Finished 4]
+AT-D03-1000 PASS  1000x700 real window: ok: content 986x663
+AT-D03-1366 PASS  1366x768 real window: ok: content 1352x731
+AT-H03 PASS  Leave Game asks first; Yes returns to the menu without saving
+AT-F01 PASS  Safa finishes first ("Finished, 1st place") and gets no more turns: after Mor comes Noy
+AT-F02 PASS  game ends with one player left; results: Safa wins, 1st Safa / 2nd Noy / 3rd Mor, Easy, 00:00:13, 3 players
+AT-G01 PASS  saved as game 2 in the template format, template row kept: 2,easy,12/11/2026;17:43:08,Safa,Noy,Mor,,00:00:13
+AT-F03 PASS  New Game from the results screen starts a clean game (every row back to Castle 4)
+AT-G02 PASS  five finished games saved as 2 to 6 after the template's game 1, nothing overwritten: ids [1, 2, 3, 4, 5, 6]
+AT-H04 PASS  six game sessions in one run (1 left part way, 5 finished) without an error
+AT-G03 PASS  History lists all 6 games, newest first, with places
+AT-G04 PASS  clicking the TIME header sorts the games by game time
+AT-H01 PASS  missing history file: "No games yet" and no file is created
+AT-G05 PASS  2 broken rows are skipped with a notice, good rows listed, file unchanged
+AT-H02 PASS  unreadable history path: History shows an error, a finished game still reaches results with "Couldn't read the history file before saving (C:\Users\Public\LudoAT\run\history-folder.csv)."
+TOTAL 36 PASS, 0 FAIL
+
+--- restart (second JVM, same folder)
+AT-G06 PASS  after restarting the app, History still lists the 6 games
+TOTAL 1 PASS, 0 FAIL
