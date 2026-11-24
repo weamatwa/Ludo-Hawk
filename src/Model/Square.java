@@ -1,19 +1,34 @@
 package Model;
 
-/** One square of the shared track. {@code owner} is set only for start and arrow squares. */
+/**
+ * One square of a track. {@code owner} is set only for start and arrow squares.
+ * The Easy board has one track (ring 0). Medium adds ring 1 around it, Hard adds ring 2 around that.
+ */
 public class Square {
 
+    private final int ring;
     private final int index;
     private final Cell cell;
     private SquareType type = SquareType.NORMAL;
     private PlayerColor owner;
 
+    /** A square on the shared track, ring 0. */
     public Square(int index, Cell cell) {
+        this(0, index, cell);
+    }
+
+    public Square(int ring, int index, Cell cell) {
+        this.ring = ring;
         this.index = index;
         this.cell = cell;
     }
 
-    /** Position on the track, counted clockwise from the green start square. */
+    /** Which track the square is on: 0 is the shared track in the middle, higher numbers are further out. */
+    public int getRing() {
+        return ring;
+    }
+
+    /** Position on its track, counted clockwise. On ring 0 it starts from the green start square. */
     public int getIndex() {
         return index;
     }
@@ -41,6 +56,6 @@ public class Square {
 
     @Override
     public String toString() {
-        return index + ":" + type + (owner != null ? "(" + owner + ")" : "");
+        return (ring > 0 ? "r" + ring + "/" : "") + index + ":" + type + (owner != null ? "(" + owner + ")" : "");
     }
 }
