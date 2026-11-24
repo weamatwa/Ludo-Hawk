@@ -9,6 +9,7 @@ import java.util.Random;
 public final class BoardFactory {
 
     static final int EASY_PROTECTED = 4;
+    static final int EASY_GRID = 15;
 
     private BoardFactory() {
     }
@@ -67,13 +68,12 @@ public final class BoardFactory {
         walk(track, 7, 0, 0, 0, 1);
         walk(track, 6, 0, 0, 0, 1);
 
-        Board board = new Board(Difficulty.EASY, track, new Cell(7, 7));
+        Board board = new Board(Difficulty.EASY, List.of(track), new Cell(7, 7), EASY_GRID);
         int quarter = track.size() / 4;
         PlayerColor[] colors = PlayerColor.values();
         for (int i = 0; i < colors.length; i++) {
             int start = i * quarter;
-            board.setStart(colors[i], start);
-            board.setArrow(colors[i], Math.floorMod(start - 2, track.size()));
+            board.setRoute(colors[i], new Board.Leg(0, start, Math.floorMod(start - 2, track.size())));
         }
         board.setLane(PlayerColor.GREEN, line(7, 1, 0, 1));
         board.setLane(PlayerColor.YELLOW, line(1, 7, 1, 0));

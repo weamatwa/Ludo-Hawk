@@ -13,6 +13,7 @@ public class RunTests {
             Model.CastleAndSixesTest.run();
             Model.MovementTest.run();
             Model.FinishHomeTest.run();
+            Model.BoardRouteTest.run();
             Model.GameEndTest.run();
             Model.PieceCountsTest.run();
             Model.HistoryFileTest.run();
