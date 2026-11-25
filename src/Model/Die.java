@@ -1,7 +1,7 @@
 package Model;
 
 /**
- * A die. The step die is the only one in iteration 1; Boost and UltraBoost come with the other levels.
+ * One die. The step die is rolled on every level; Medium adds the Boost die and Hard the UltraBoost die (FR-09).
  * Tests swap in their own die to get the results they need (NFR-10).
  */
 public interface Die {

@@ -27,7 +27,9 @@ game went into (hover for the full path). A game that is left before the end isn
 
 ## Tests
 
-The game rules are tested without the UI. No extra libraries needed.
+The game rules are tested without the UI. The script runs two sets of tests: the TestKit checks from
+iteration 1 (`test/RunTests.java`) and the JUnit 5 tests added in iteration 2 (`test/junit`). JUnit comes with
+the project in `lib/`, so nothing has to be installed. It is only used for testing, not in `LudoHawk.jar`.
 
 ```
 test.bat        (Windows)
