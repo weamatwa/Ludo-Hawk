@@ -3,7 +3,7 @@ package Model;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Tiny helpers for the tests until we move to JUnit in iteration 2. */
+/** Tiny helpers for the iteration 1 checks. New tests from iteration 2 on are written in JUnit 5 (test/junit). */
 public final class TestKit {
 
     private static int passed;

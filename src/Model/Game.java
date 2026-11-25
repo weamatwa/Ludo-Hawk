@@ -19,7 +19,7 @@ public class Game {
     private final Clock clock;
     private final Random random;
 
-    private Die stepDie;
+    private DiceStrategy dice;
     private Board board;
     private int currentIndex;
     private TurnPhase phase = TurnPhase.ROLL;
@@ -50,12 +50,25 @@ public class Game {
         this.players = new ArrayList<>(players);
         this.clock = clock;
         this.random = random;
-        this.stepDie = new StepDie(random);
+        this.dice = DiceStrategy.forDifficulty(difficulty, new StepDie(random), random);
     }
 
-    /** Lets tests decide what the die shows (NFR-10). */
+    /**
+     * Lets tests decide what the step die shows (NFR-10). The level's dice rule stays the same: on Medium and Hard
+     * the multiplier die is still rolled at random. Use {@link #setDice} to fix both dice.
+     */
     public void setStepDie(Die die) {
-        this.stepDie = die;
+        this.dice = DiceStrategy.forDifficulty(difficulty, die, random);
+    }
+
+    /** Replaces the dice rule, e.g. with fixed dice in a test. */
+    public void setDice(DiceStrategy dice) {
+        this.dice = dice;
+    }
+
+    /** The dice rule for this game's level. */
+    public DiceStrategy getDice() {
+        return dice;
     }
 
     /**
@@ -63,7 +76,12 @@ public class Game {
      * gives the first turn to the first player and starts the clock.
      */
     public void start() {
-        board = BoardFactory.create(difficulty, random);
+        start(BoardFactory.create(difficulty, random));
+    }
+
+    /** Same as {@link #start()} on a given board. Tests use it to try the Medium and Hard dice on a known board. */
+    void start(Board board) {
+        this.board = board;
         players.forEach(Player::reset);
         standings.clear();
         currentIndex = 0;
@@ -134,15 +152,16 @@ public class Game {
     }
 
     /**
-     * Rolls the step die for the current player (FR-08). A third 6 in a row doesn't count and ends the turn
-     * (FR-11). If the roll gives a legal move the player has to make one (FR-14). With no legal move the turn
-     * goes on (FR-13), except after a 6, which always gives another roll (FR-11).
+     * Rolls the level's dice for the current player (FR-08, FR-09). A third 6 in a row on the step die doesn't
+     * count and ends the turn, whatever the multiplier die shows (FR-11). If the roll gives a legal move the player
+     * has to make one (FR-14). With no legal move the turn goes on (FR-13), except after a 6, which always gives
+     * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk.
      */
     public DiceRoll roll(Player player) {
         if (!canRoll(player)) {
             throw new IllegalStateException(player + " can't roll now");
         }
-        lastRoll = new DiceRoll(stepDie.roll());
+        lastRoll = dice.roll();
         if (lastRoll.isSix() && ++sixesInRow == 3) {
             outcome = TurnOutcome.THIRD_SIX;
             passTurn();

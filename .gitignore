@@ -12,6 +12,8 @@
 
 # Package Files #
 *.jar
+# JUnit 5 runner for the tests (test.bat / test.sh). Not part of LudoHawk.jar.
+!lib/junit-platform-console-standalone-*.jar
 *.war
 *.nar
 *.ear
