@@ -11,6 +11,7 @@ public class Square {
     private final Cell cell;
     private SquareType type = SquareType.NORMAL;
     private PlayerColor owner;
+    private Difficulty questionLevel;
 
     /** A square on the shared track, ring 0. */
     public Square(int index, Cell cell) {
@@ -45,6 +46,11 @@ public class Square {
         return owner;
     }
 
+    /** The level of the question asked on a question square (FR-05), or null on any other square. */
+    public Difficulty getQuestionLevel() {
+        return questionLevel;
+    }
+
     public boolean isNormal() {
         return type == SquareType.NORMAL;
     }
@@ -52,10 +58,21 @@ public class Square {
     void mark(SquareType type, PlayerColor owner) {
         this.type = type;
         this.owner = owner;
+        this.questionLevel = null;
+    }
+
+    /** Turns this square into a question square that asks a question of the given level. */
+    void markQuestion(Difficulty level) {
+        if (level == null) {
+            throw new IllegalArgumentException("a question square needs a level");
+        }
+        mark(SquareType.QUESTION, null);
+        this.questionLevel = level;
     }
 
     @Override
     public String toString() {
-        return (ring > 0 ? "r" + ring + "/" : "") + index + ":" + type + (owner != null ? "(" + owner + ")" : "");
+        return (ring > 0 ? "r" + ring + "/" : "") + index + ":" + type + (owner != null ? "(" + owner + ")" : "")
+                + (questionLevel != null ? "(" + questionLevel + ")" : "");
     }
 }

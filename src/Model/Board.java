@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * The board of one game: one or more tracks (rings) plus a home lane for every color.
@@ -15,6 +16,11 @@ import java.util.Map;
  * On Easy that is part of ring 0. On the bigger boards the route starts on the outermost ring and steps one ring
  * inward at each of the color's arrows (FR-17). A piece's steps (see {@link Piece}) map onto the route like this:
  * 0 is its start square, then the route up to its last arrow, then the 6 lane squares, then the finish.
+ * <p>
+ * Board is the product of the Factory Method (T2.2): every level has its own kind of board, {@link EasyBoard},
+ * {@link MediumBoard} and {@link HardBoard}, each built by its {@link BoardCreator}. A level's board lays out its own
+ * tracks and says how many special squares it draws (FR-04 to FR-06). A plain Board, as the route tests use, has
+ * only what it is given and draws no special squares.
  */
 public class Board {
 
@@ -33,6 +39,7 @@ public class Board {
     private final Map<PlayerColor, List<Square>> arrows = new EnumMap<>(PlayerColor.class);
     private final Map<PlayerColor, List<Cell>> lanes = new EnumMap<>(PlayerColor.class);
     private final Cell finish;
+    private boolean specialSquaresDrawn;
 
     /**
      * {@code rings} is innermost first; ring i must hold the squares whose {@link Square#getRing()} is i.
@@ -61,7 +68,7 @@ public class Board {
      * Sets a color's route from one leg per ring, outermost first. The first square of the first leg becomes the
      * color's start square, and the last square of every leg becomes one of its arrows.
      */
-    void setRoute(PlayerColor color, Leg... legs) {
+    final void setRoute(PlayerColor color, Leg... legs) {
         if (legs.length == 0) {
             throw new IllegalArgumentException("a route needs at least one leg");
         }
@@ -81,8 +88,73 @@ public class Board {
         arrows.put(color, List.copyOf(colorArrows));
     }
 
-    void setLane(PlayerColor color, List<Cell> cells) {
+    final void setLane(PlayerColor color, List<Cell> cells) {
         lanes.put(color, List.copyOf(cells));
+    }
+
+    /** How many protected squares this board draws every game (FR-06). Each level's board gives its own number. */
+    public int getProtectedCount() {
+        return 0;
+    }
+
+    /** How many question squares of each question level (easy, medium, hard) this board draws every game (FR-05). */
+    public int getQuestionsPerLevel() {
+        return 0;
+    }
+
+    /** How many surprise squares this board draws every game (FR-06). */
+    public int getSurpriseCount() {
+        return 0;
+    }
+
+    /**
+     * Draws this board's special squares at random, as many of each as the board asks for: protected squares, then
+     * question squares of every level, then surprise squares. They go on normal track squares only, never on a start
+     * or arrow square (the lanes aren't track squares), and never two on one square, so the board always gets the
+     * full amount (FR-05, FR-06, answers 25 and 92). A board draws its special squares once.
+     */
+    final void drawSpecialSquares(Random random) {
+        if (specialSquaresDrawn) {
+            throw new IllegalStateException("the special squares of this board are drawn already");
+        }
+        Difficulty[] levels = Difficulty.values();
+        int total = getProtectedCount() + getQuestionsPerLevel() * levels.length + getSurpriseCount();
+        List<Square> free = shuffledFreeSquares(total, random);
+        int next = 0;
+        for (int i = 0; i < getProtectedCount(); i++) {
+            free.get(next++).mark(SquareType.PROTECTED, null);
+        }
+        for (Difficulty level : levels) {
+            for (int i = 0; i < getQuestionsPerLevel(); i++) {
+                free.get(next++).markQuestion(level);
+            }
+        }
+        for (int i = 0; i < getSurpriseCount(); i++) {
+            free.get(next++).mark(SquareType.SURPRISE, null);
+        }
+        specialSquaresDrawn = true;
+    }
+
+    /** Marks {@code count} random normal track squares as {@code type}. Used to try out boards in tests. */
+    final void placeAtRandom(SquareType type, int count, Random random) {
+        List<Square> free = shuffledFreeSquares(count, random);
+        for (int i = 0; i < count; i++) {
+            free.get(i).mark(type, null);
+        }
+    }
+
+    private List<Square> shuffledFreeSquares(int needed, Random random) {
+        List<Square> free = new ArrayList<>();
+        for (Square s : getTrack()) {
+            if (s.isNormal()) {
+                free.add(s);
+            }
+        }
+        if (free.size() < needed) {
+            throw new IllegalStateException("not enough free squares for " + needed + " special squares");
+        }
+        Collections.shuffle(free, random);
+        return free;
     }
 
     public Difficulty getDifficulty() {
