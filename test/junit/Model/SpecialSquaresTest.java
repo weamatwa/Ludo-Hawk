@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -34,7 +35,7 @@ class SpecialSquaresTest {
 
     @ParameterizedTest(name = "{0}: {1} protected, {2} questions of each level, {3} surprises")
     @CsvSource({"EASY, 4, 0, 0", "MEDIUM, 8, 2, 2", "HARD, 12, 3, 3"})
-    @DisplayName("every board gets the full number of each special square, whatever the draw (answer 124)")
+    @DisplayName("every board gets the full number of each special square, whatever the draw (answer 92)")
     void fullCounts(Difficulty level, int protectedCount, int perLevel, int surprises) {
         for (int seed = 0; seed < SEEDS; seed++) {
             Board b = BoardFactory.create(level, new Random(seed));
@@ -145,7 +146,16 @@ class SpecialSquaresTest {
     @Test
     @DisplayName("a board without room for all its specials is refused rather than built short")
     void tooFewSquaresIsRefused() {
-        Board b = BoardFactory.create(Difficulty.EASY, new Random(1));
-        assertThrows(IllegalStateException.class, () -> BoardCreator.placeSpecialSquares(b, new Random(1), 100, 0, 0));
+        List<Square> ring = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ring.add(new Square(i, new Cell(0, i)));
+        }
+        Board tiny = new Board(Difficulty.EASY, List.of(ring), new Cell(5, 5), 9) {
+            @Override
+            public int getProtectedCount() {
+                return 9;
+            }
+        };
+        assertThrows(IllegalStateException.class, () -> tiny.drawSpecialSquares(new Random(1)));
     }
 }

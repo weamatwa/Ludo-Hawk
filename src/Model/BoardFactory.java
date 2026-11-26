@@ -31,6 +31,6 @@ public final class BoardFactory {
 
     /** Marks {@code count} random normal track squares. Start and arrow squares are never picked, nor one square twice. */
     static void placeAtRandom(Board board, SquareType type, int count, Random random) {
-        BoardCreator.placeAtRandom(board, type, count, random);
+        board.placeAtRandom(type, count, random);
     }
 }

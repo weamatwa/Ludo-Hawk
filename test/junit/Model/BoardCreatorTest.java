@@ -50,6 +50,45 @@ class BoardCreatorTest {
         assertInstanceOf(HardBoardCreator.class, BoardFactory.creatorFor(Difficulty.HARD));
     }
 
+    @Test
+    @DisplayName("each creator's factory method makes its own kind of board")
+    void eachCreatorMakesItsOwnBoardClass() {
+        assertInstanceOf(EasyBoard.class, new EasyBoardCreator().createBoard());
+        assertInstanceOf(MediumBoard.class, new MediumBoardCreator().createBoard());
+        assertInstanceOf(HardBoard.class, new HardBoardCreator().createBoard());
+    }
+
+    @ParameterizedTest(name = "{0} gives a {1}")
+    @CsvSource({"EASY, EasyBoard", "MEDIUM, MediumBoard", "HARD, HardBoard"})
+    @DisplayName("the game gets the level's board class through BoardFactory, seen only as a Board")
+    void factoryGivesTheLevelsBoardClass(Difficulty level, String boardClass) {
+        Board viaCreator = BoardFactory.creatorFor(level).newBoard(new Random(1));
+        Board viaFactory = BoardFactory.create(level, new Random(1));
+        assertEquals(boardClass, viaCreator.getClass().getSimpleName());
+        assertEquals(boardClass, viaFactory.getClass().getSimpleName());
+    }
+
+    @ParameterizedTest(name = "{0}: {1} protected, {2} questions of each level, {3} surprises")
+    @CsvSource({"EASY, 4, 0, 0", "MEDIUM, 8, 2, 2", "HARD, 12, 3, 3"})
+    @DisplayName("each board class gives its level's special-square quota from the SRS table")
+    void boardsKnowTheirQuota(Difficulty level, int protectedCount, int perLevel, int surprises) {
+        Board b = BoardFactory.creatorFor(level).createBoard();
+        assertEquals(protectedCount, b.getProtectedCount());
+        assertEquals(perLevel, b.getQuestionsPerLevel());
+        assertEquals(surprises, b.getSurpriseCount());
+    }
+
+    @Test
+    @DisplayName("the factory method makes a board without special squares; newBoard draws them once")
+    void specialsAreDrawnByNewBoardOnly() {
+        Board fresh = new MediumBoardCreator().createBoard();
+        assertTrue(fresh.getTrack().stream()
+                .allMatch(s -> s.isNormal() || s.getType() == SquareType.START || s.getType() == SquareType.ARROW));
+        fresh.drawSpecialSquares(new Random(1));
+        assertThrows(IllegalStateException.class, () -> fresh.drawSpecialSquares(new Random(2)),
+                "a board can't draw its special squares twice");
+    }
+
     @ParameterizedTest
     @EnumSource(Difficulty.class)
     @DisplayName("a creator builds boards of its own level, a new board every time")
@@ -67,8 +106,8 @@ class BoardCreatorTest {
     void wrongCreatorsAreCaught() {
         BoardCreator wrong = new BoardCreator() {
             @Override
-            protected Board createBoard(Random random) {
-                return new EasyBoardCreator().createBoard(random);
+            protected Board createBoard() {
+                return new EasyBoard();
             }
 
             @Override
@@ -286,7 +325,7 @@ class BoardCreatorTest {
     }
 
     @Test
-    @DisplayName("a piece crossing the outer arrow goes on to the next ring in the same move (answer 57)")
+    @DisplayName("a piece crossing the outer arrow goes on to the next ring in the same move (answer 39)")
     void pathCrossesTheArrow() {
         Board b = board(Difficulty.MEDIUM);
         List<Cell> path = b.path(PlayerColor.GREEN, 55, 59);
