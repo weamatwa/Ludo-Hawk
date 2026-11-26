@@ -1,0 +1,88 @@
+package Model;
+
+import static Model.DiceRulesTest.fixed;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** T2.2: games on the Medium and Hard boards use the bigger board from start to finish. */
+@DisplayName("Playing on the Medium and Hard boards")
+class BigBoardGameTest {
+
+    private final Player mor = new Player("Mor", PlayerColor.GREEN);
+    private final Player noy = new Player("Noy", PlayerColor.YELLOW);
+
+    private Game started(Difficulty level, DiceStrategy dice) {
+        Game g = new Game(level, List.of(mor, noy), Clock.systemUTC(), new Random(3));
+        g.start();
+        g.setDice(dice);
+        return g;
+    }
+
+    private void onlyPieceOut(int steps) {
+        mor.getPiece(1).enterBoard();
+        mor.getPiece(1).moveTo(steps);
+        for (int n = 2; n <= Player.PIECES; n++) {
+            mor.getPiece(n).reachHome();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    @DisplayName("starting a game builds that level's board")
+    void gameGetsItsLevelsBoard(Difficulty level) {
+        Game g = new Game(level, List.of(mor, noy));
+        g.start();
+        assertEquals(level, g.getBoard().getDifficulty());
+        assertEquals(level == Difficulty.MEDIUM ? 2 : 3, g.getBoard().getRingCount());
+    }
+
+    @Test
+    @DisplayName("Medium: a 6 brings a piece out onto the player's corner start square")
+    void pieceComesOutOnTheCorner() {
+        Game g = started(Difficulty.MEDIUM, new BoostDice(fixed(6, 6), fixed(3, 2)));
+        g.roll(mor);
+        Move out = g.getLegalMoves().stream().filter(Move::leavesCastle).findFirst().orElseThrow();
+        g.move(mor, out);
+        Piece piece = out.piece();
+        assertTrue(piece.isOnBoard());
+        assertEquals(0, piece.getSteps());
+        assertEquals(new Cell(0, 0), g.getBoard().cellAt(PlayerColor.GREEN, piece.getSteps()));
+    }
+
+    @Test
+    @DisplayName("Medium: a move that passes the outer arrow carries on along the cross")
+    void moveCrossesToTheNextRing() {
+        Game g = started(Difficulty.MEDIUM, new BoostDice(fixed(6, 4), fixed(3, 2)));
+        onlyPieceOut(55);
+        g.roll(mor);
+        Move move = g.getLegalMoves().get(0);
+        assertEquals(59, move.to(), "55 + 4 x (2 - 1)");
+        g.move(mor, move);
+        assertEquals(0, g.getBoard().squareAt(PlayerColor.GREEN, 59).getRing(), "the piece is on the cross now");
+        assertEquals(new Cell(7, 2), g.getBoard().cellAt(PlayerColor.GREEN, 59));
+    }
+
+    @Test
+    @DisplayName("Hard: a piece needs the exact roll to reach the finish at 188 (FR-23)")
+    void hardFinishNeedsTheExactRoll() {
+        Game g = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 4)));
+        onlyPieceOut(184);
+        g.roll(mor);
+        assertTrue(g.getLegalMoves().isEmpty(), "184 + 2 x (4 - 1) = 190 is past the finish");
+        assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
+        Game again = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 3)));
+        onlyPieceOut(184);
+        again.roll(mor);
+        Move last = again.getLegalMoves().get(0);
+        assertEquals(188, last.to());
+        assertTrue(again.reachesFinish(last));
+    }
+}
