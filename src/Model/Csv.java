@@ -28,62 +28,125 @@ public final class Csv {
         return field;
     }
 
-    /** One row of a file: its text as it is in the file, and its fields, or null fields if a quote is never closed. */
-    public record Row(String text, List<String> fields) {
+    /**
+     * One row of a file: the line it starts on (the first line of the file is 1), its text as it is in the file,
+     * and its fields, or null fields if the row is malformed.
+     */
+    public record Row(int line, String text, List<String> fields) {
+
+        /** How many lines of the file the row takes: more than 1 when a quoted field holds line breaks. */
+        public int lineCount() {
+            return text.split("\r?\n", -1).length;
+        }
     }
 
     /**
-     * Splits a whole file into rows. Rows end at a line break ("\n" or "\r\n"). If {@code quotedLineBreaks} is true,
-     * a line break inside a quoted field belongs to that field, so one row can take more than one line. A quote that
-     * is still open at the end of the file can't be trusted: then only its first line is taken as a broken row and
-     * reading carries on with the next line, so a single bad row never hides the rows after it.
+     * Splits a whole file into rows. Rows end at a line break ("\n" or "\r\n").
+     * <p>
+     * With {@code quotedLineBreaks} false, every line is one row, split by {@link #split(String)}. The history file
+     * is read this way, exactly as in iteration 1.
+     * <p>
+     * With {@code quotedLineBreaks} true, the file is read by the strict rules of RFC 4180, so a quoted field may hold
+     * commas, doubled quotes ("") and line breaks:
+     * <ul>
+     *   <li>a quote starts a quoted field only as the field's first character; anywhere else in an unquoted field it
+     *       is an ordinary character, so {@code A 5" pipe} reads as it is written;</li>
+     *   <li>a quoted field ends at a quote that is followed by a comma, a line break or the end of the file;</li>
+     *   <li>anything else after a closing quote, or a quote that is never closed, makes the row malformed. Then only
+     *       the first line of that row is a (broken) row and reading starts again on the next line, so a malformed
+     *       row never takes the rows after it with it.</li>
+     * </ul>
      */
     public static List<Row> rows(String text, boolean quotedLineBreaks) {
         List<Row> rows = new ArrayList<>();
         if (!quotedLineBreaks) {
-            for (String line : text.split("\r?\n", -1)) {
-                rows.add(new Row(line, split(line)));
+            String[] lines = text.split("\r?\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                rows.add(new Row(i + 1, lines[i], split(lines[i])));
             }
             return rows;
         }
-        int start = 0;
-        while (start <= text.length()) {
-            int end = rowEnd(text, start);
-            String rowText;
-            int next;
-            if (end >= 0) {
-                rowText = text.substring(start, end);
-                next = end < text.length() && text.charAt(end) == '\r' ? end + 2 : end + 1;
+        int pos = 0;
+        int line = 1;
+        while (pos <= text.length()) {
+            Record record = record(text, pos);
+            if (record != null) {
+                String rowText = text.substring(pos, record.end());
+                rows.add(new Row(line, rowText, record.fields()));
+                line += rowText.split("\r?\n", -1).length;
+                pos = record.next();
             } else {
-                int lineBreak = text.indexOf('\n', start);
+                int lineBreak = text.indexOf('\n', pos);
                 int lineEnd = lineBreak < 0 ? text.length() : lineBreak;
-                if (lineBreak >= 0 && lineEnd > start && text.charAt(lineEnd - 1) == '\r') {
+                if (lineBreak >= 0 && lineEnd > pos && text.charAt(lineEnd - 1) == '\r') {
                     lineEnd--;
                 }
-                rowText = text.substring(start, lineEnd);
-                next = lineBreak < 0 ? text.length() + 1 : lineBreak + 1;
+                rows.add(new Row(line, text.substring(pos, lineEnd), null));
+                line++;
+                pos = lineBreak < 0 ? text.length() + 1 : lineBreak + 1;
             }
-            rows.add(new Row(rowText, split(rowText)));
-            start = next;
         }
         return rows;
     }
 
-    /**
-     * Where the row starting at {@code start} ends: the index of its line break ("\r" of "\r\n", or "\n"), or the
-     * end of the text. -1 if a quote opened in the row is never closed.
-     */
-    private static int rowEnd(String text, int start) {
-        boolean quoted = false;
-        for (int i = start; i < text.length(); i++) {
+    /** A row read by the strict rules: its fields, where its text ends, and where the next row starts. */
+    private record Record(List<String> fields, int end, int next) {
+    }
+
+    /** Reads the row that starts at {@code start} by the strict rules, or returns null if it is malformed. */
+    private static Record record(String text, int start) {
+        List<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        int length = text.length();
+        int i = start;
+        while (true) {
+            if (i < length && text.charAt(i) == '"') {
+                i++;
+                while (true) {
+                    if (i >= length) {
+                        return null;
+                    }
+                    char c = text.charAt(i);
+                    if (c == '"') {
+                        if (i + 1 < length && text.charAt(i + 1) == '"') {
+                            field.append('"');
+                            i += 2;
+                            continue;
+                        }
+                        i++;
+                        break;
+                    }
+                    field.append(c);
+                    i++;
+                }
+                if (i < length && text.charAt(i) != ',' && text.charAt(i) != '\n'
+                        && !(text.charAt(i) == '\r' && i + 1 < length && text.charAt(i + 1) == '\n')) {
+                    return null;
+                }
+            } else {
+                while (i < length) {
+                    char c = text.charAt(i);
+                    if (c == ',' || c == '\n' || (c == '\r' && i + 1 < length && text.charAt(i + 1) == '\n')) {
+                        break;
+                    }
+                    field.append(c);
+                    i++;
+                }
+            }
+            fields.add(field.toString());
+            field.setLength(0);
+            if (i >= length) {
+                return new Record(fields, length, length + 1);
+            }
             char c = text.charAt(i);
-            if (c == '"') {
-                quoted = !quoted;
-            } else if (!quoted && c == '\n') {
-                return i > start && text.charAt(i - 1) == '\r' ? i - 1 : i;
+            if (c == ',') {
+                i++;
+            } else if (c == '\n') {
+                return new Record(fields, i, i + 1);
+            } else {
+                return new Record(fields, i, i + 2);
             }
         }
-        return quoted ? -1 : text.length();
     }
 
     /** Splits one line into fields. Returns null if a quote is never closed. */

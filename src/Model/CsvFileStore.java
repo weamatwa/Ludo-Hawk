@@ -7,6 +7,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,11 +17,13 @@ import java.util.List;
  * and the record's number in the first column. The game history and the question bank are kept this way
  * (SRS 3.6.1, DATA-01 to DATA-04).
  * <p>
- * The template methods {@link #read()}, {@link #append(Object)} and {@link #replaceAll(List)} are final: every file
- * is read, protected and written by the same steps. A file whose header isn't the expected one is never read into
- * the game and never written over (DATA-03). A broken row is skipped, and the rows around it are kept. Ids are never
- * reused. A file is written in full to a temporary file first, the previous file is kept as {@code <name>.bak}, and
- * only then is the new file moved into place, so a failed save can't leave a half written file (NFR-04, SDP risk R7).
+ * The template methods {@link #read()}, {@link #append(Object)}, {@link #replaceAll(List)} and
+ * {@link #replaceAllDroppingUnreadableRows(List)} are final: every file is read, protected and written by the same
+ * steps. A file whose header isn't the expected one is never read into the game and never written over (DATA-03).
+ * A broken row is skipped and reported with its line, and the rows around it are kept. A row is never dropped from
+ * the file unless the caller asks for that by name. Ids are never reused. A file is written in full to a temporary
+ * file first, the previous file is kept as {@code <name>.bak}, and only then is the new file moved into place, so a
+ * failed save can't leave a half written file (NFR-04, SDP risk R7).
  * <p>
  * Each kind of file fills in its own steps: its header, how a row turns into a record and back, what makes a record
  * valid, how a new record gets its id, and the exception it reports problems with. Two hooks may be overridden:
@@ -37,15 +41,32 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
     private final String fileName;
     private final String recordName;
 
-    /** What reading the file gave: the good records, how many broken rows were skipped, and any error. */
-    public record Rows<R>(List<R> records, int skippedRows, String error) {
+    /**
+     * What reading the file gave: the good records, the lines of the rows that were skipped because they couldn't be
+     * read (the header is line 1), and any error that stopped the file from being read at all.
+     */
+    public record Rows<R>(List<R> records, List<Integer> skippedLines, String error) {
 
         public Rows {
             records = List.copyOf(records);
+            skippedLines = List.copyOf(skippedLines);
+        }
+
+        /** How many rows were skipped. */
+        public int skippedRows() {
+            return skippedLines.size();
         }
 
         public boolean ok() {
             return error == null;
+        }
+    }
+
+    /** One pass over the file's text: the good records, the rows that couldn't be read, and any error. */
+    private record Scan<R>(List<R> records, List<Csv.Row> skipped, String error) {
+
+        Rows<R> rows() {
+            return new Rows<>(records, skipped.stream().map(Csv.Row::line).toList(), error);
         }
     }
 
@@ -107,29 +128,9 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         try {
             text = withoutBom(readText());
         } catch (IOException e) {
-            return new Rows<>(List.of(), 0, "Couldn't read the " + fileName + " (" + e.getMessage() + ").");
+            return new Rows<>(List.of(), List.of(), "Couldn't read the " + fileName + " (" + e.getMessage() + ").");
         }
-        if (text.isBlank()) {
-            return new Rows<>(List.of(), 0, null);
-        }
-        List<Csv.Row> rows = Csv.rows(text, fieldsMaySpanLines());
-        if (!headerMatches(rows.get(0).fields())) {
-            return new Rows<>(List.of(), 0, "The " + fileName + "'s first line isn't the expected header, so it wasn't read.");
-        }
-        List<R> records = new ArrayList<>();
-        int skipped = 0;
-        for (Csv.Row row : rows.subList(1, rows.size())) {
-            if (row.text().isBlank()) {
-                continue;
-            }
-            R record = row.fields() == null ? null : parse(row.fields());
-            if (record != null && conflict(record, records) == null) {
-                records.add(record);
-            } else {
-                skipped++;
-            }
-        }
-        return new Rows<>(records, skipped, null);
+        return scan(text).rows();
     }
 
     /**
@@ -161,10 +162,36 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
 
     /**
      * Writes the file again with exactly these records, under the header. Every record is checked first, and records
-     * that conflict (see {@link #conflict(Object, List)}) are refused; if anything is wrong the file isn't changed.
+     * that conflict (see {@link #conflict(Object, List)}) are refused. The file as it is now is read again first: if
+     * any of its rows can't be read, the change is refused and those lines are named, because writing the file again
+     * would lose them. If anything is wrong, the file isn't changed at all.
      */
     protected final void replaceAll(List<R> records) throws E {
-        textBeforeChange();
+        replace(records, false);
+    }
+
+    /**
+     * Same as {@link #replaceAll(List)}, except that rows of the current file that can't be read are dropped on
+     * purpose. They aren't thrown away: their text is first added to {@code <name>.dropped.txt} next to the file,
+     * which is only ever added to. A file that can't be read safely at all is still refused.
+     */
+    protected final void replaceAllDroppingUnreadableRows(List<R> records) throws E {
+        replace(records, true);
+    }
+
+    // ---- shared steps ----
+
+    private void replace(List<R> records, boolean dropUnreadableRows) throws E {
+        Scan<R> current = scan(withoutBom(textBeforeChange()));
+        if (current.error() != null) {
+            throw failure("The " + fileName + " wasn't changed. " + current.error(), null);
+        }
+        List<Csv.Row> unreadable = current.skipped();
+        if (!unreadable.isEmpty() && !dropUnreadableRows) {
+            String them = unreadable.size() == 1 ? "it" : "them";
+            throw failure("The " + fileName + " wasn't changed: " + describe(unreadable) + " couldn't be read. Fix " + them
+                    + " in the file, or drop " + them + " on purpose first.", null);
+        }
         List<R> kept = new ArrayList<>();
         for (R record : records) {
             String problem = record == null ? "a " + recordName + " is missing" : problemWith(record);
@@ -176,6 +203,9 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
             }
             kept.add(record);
         }
+        if (!unreadable.isEmpty()) {
+            keepDroppedRows(unreadable);
+        }
         StringBuilder out = new StringBuilder(Csv.join(header())).append(NEWLINE);
         for (R record : kept) {
             out.append(Csv.join(toFields(record))).append(NEWLINE);
@@ -183,7 +213,77 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         write(out.toString());
     }
 
-    // ---- shared steps ----
+    /** Reads the records out of the file's text (without a byte order mark). */
+    private Scan<R> scan(String text) {
+        if (text.isBlank()) {
+            return new Scan<>(List.of(), List.of(), null);
+        }
+        List<Csv.Row> rows = Csv.rows(text, fieldsMaySpanLines());
+        if (!headerMatches(rows.get(0).fields())) {
+            return new Scan<>(List.of(), List.of(), "The " + fileName + "'s first line isn't the expected header, so it wasn't read.");
+        }
+        List<R> records = new ArrayList<>();
+        List<Csv.Row> skipped = new ArrayList<>();
+        for (Csv.Row row : rows.subList(1, rows.size())) {
+            if (row.text().isBlank()) {
+                continue;
+            }
+            int hidden = hiddenRecordLine(row);
+            if (hidden > 0) {
+                return new Scan<>(List.of(), List.of(), "The " + fileName + " couldn't be read safely: the quoted text that"
+                        + " starts on line " + row.line() + " runs on to line " + hidden + ", which looks like a " + recordName
+                        + " of its own. Check the quotes on line " + row.line() + ".");
+            }
+            R record = row.fields() == null ? null : parse(row.fields());
+            if (record != null && conflict(record, records) == null) {
+                records.add(record);
+            } else {
+                skipped.add(row);
+            }
+        }
+        return new Scan<>(records, skipped, null);
+    }
+
+    /**
+     * A quoted field that runs over several lines is normal in a file whose fields may span lines. But if one of the
+     * lines it runs over would be a valid record by itself, a quote was most likely left open by mistake, and the
+     * file can't be read without guessing which rows were meant. Returns that line, or 0 if there's none.
+     */
+    private int hiddenRecordLine(Csv.Row row) {
+        if (row.fields() == null || row.lineCount() < 2) {
+            return 0;
+        }
+        String[] lines = row.text().split("\\r?\\n", -1);
+        for (int i = 1; i < lines.length; i++) {
+            List<Csv.Row> alone = Csv.rows(lines[i], true);
+            if (alone.size() == 1 && alone.get(0).fields() != null && parse(alone.get(0).fields()) != null) {
+                return row.line() + i;
+            }
+        }
+        return 0;
+    }
+
+    /** Like "1 row (line 4)" or "2 rows (lines 4, 7)". */
+    private static String describe(List<Csv.Row> rows) {
+        String lines = String.join(", ", rows.stream().map(r -> String.valueOf(r.line())).toList());
+        return rows.size() == 1 ? "1 row (line " + lines + ")" : rows.size() + " rows (lines " + lines + ")";
+    }
+
+    /** Adds the text of dropped rows to {@code <name>.dropped.txt}, so dropping a row never destroys it. */
+    private void keepDroppedRows(List<Csv.Row> rows) throws E {
+        Path kept = path.toAbsolutePath().resolveSibling(path.getFileName() + ".dropped.txt");
+        StringBuilder text = new StringBuilder("# rows dropped from " + path.getFileName() + " on "
+                + LocalDateTime.now().withNano(0) + " because they couldn't be read" + NEWLINE);
+        for (Csv.Row row : rows) {
+            text.append(row.text()).append(NEWLINE);
+        }
+        try {
+            Files.writeString(kept, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException | SecurityException e) {
+            throw failure("The " + fileName + " wasn't changed: the rows to drop couldn't be kept in " + kept.getFileName()
+                    + " (" + e.getMessage() + ").", e);
+        }
+    }
 
     /** The current text of the file before a change, after checking that it is ours to change. */
     private String textBeforeChange() throws E {
@@ -215,11 +315,20 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         return true;
     }
 
-    /** Highest number in the first column, broken rows included. 0 if there is none. */
-    private static int highestId(List<Csv.Row> rows) {
+    /**
+     * Highest number in the first column, broken rows included. 0 if there is none. In a file whose fields may span
+     * lines, a row too broken to split into fields still counts with the number before its first comma, so a new
+     * record never takes the id of a row that is waiting to be fixed.
+     */
+    private int highestId(List<Csv.Row> rows) {
         int max = 0;
         for (int i = 1; i < rows.size(); i++) {
             List<String> fields = rows.get(i).fields();
+            if (fields == null && fieldsMaySpanLines()) {
+                String text = rows.get(i).text();
+                int comma = text.indexOf(',');
+                fields = List.of(comma < 0 ? text : text.substring(0, comma));
+            }
             if (fields == null || fields.isEmpty()) {
                 continue;
             }

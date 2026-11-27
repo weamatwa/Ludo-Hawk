@@ -86,7 +86,7 @@ class CsvFileStoreTest {
     @DisplayName("the template methods are final and the steps are left to each file")
     void templateShape() throws Exception {
         assertTrue(Modifier.isAbstract(CsvFileStore.class.getModifiers()));
-        for (String template : List.of("read", "append", "replaceAll")) {
+        for (String template : List.of("read", "append", "replaceAll", "replaceAllDroppingUnreadableRows")) {
             Method m = method(template);
             assertTrue(Modifier.isFinal(m.getModifiers()), template + " is final");
         }
@@ -195,7 +195,7 @@ class CsvFileStoreTest {
     }
 
     @Test
-    @DisplayName("Csv.rows: line by line it splits exactly as before; with quoted line breaks it keeps them in the field")
+    @DisplayName("Csv.rows: line by line it splits exactly as before; the strict mode keeps quoted line breaks and counts lines")
     void csvRows() {
         String text = "a,\"b\nc\",d\r\ne,f\r\n";
         List<Csv.Row> lines = Csv.rows(text, false);
@@ -205,6 +205,8 @@ class CsvFileStoreTest {
         assertEquals(List.of(List.of("a", "b\nc", "d"), List.of("e", "f"), List.of("")),
                 records.stream().map(Csv.Row::fields).toList());
         assertEquals(List.of(List.of("x", "y")), Csv.rows("x,y", true).stream().map(Csv.Row::fields).toList());
+        assertEquals(List.of(1, 2, 3, 4), lines.stream().map(Csv.Row::line).toList(), "line by line, one row per line");
+        assertEquals(List.of(1, 3, 4), records.stream().map(Csv.Row::line).toList(), "the first row takes lines 1 and 2");
     }
 
     private static Method method(String name) {

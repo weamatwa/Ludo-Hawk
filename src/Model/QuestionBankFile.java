@@ -13,8 +13,13 @@ import java.util.List;
  * </pre>
  * {@code level} is easy, medium or hard, as in the history file, and {@code correct_answer} is the number (1 to 4)
  * of the correct answer. A field with a comma, a quote or a line break is put in quotes, so question and answer texts
- * may hold any of them. Rows that aren't a valid question, and a second row with an id already read, are skipped
- * when reading (FR-27, FR-45).
+ * may hold any of them. The file is read by the strict CSV rules of {@link Csv#rows(String, boolean)}: a quote only
+ * starts a quoted field as the field's first character, and a quote inside plain text is just a character.
+ * <p>
+ * Rows that aren't a valid question, and a second row with an id already read, are skipped when reading and reported
+ * with their line (FR-27, FR-45). If a quote left open would make one row swallow rows that look like questions of
+ * their own, the file isn't read at all and the error names the line, rather than guessing. Rewriting the file never
+ * drops a row silently: see {@link #saveAll(List)}.
  * <p>
  * The file is read and written by the shared steps of {@link CsvFileStore}; this class supplies the question format.
  */
@@ -49,10 +54,21 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
 
     /**
      * Writes the file again with exactly these questions, for example after one was edited or deleted (FR-46 to FR-48).
-     * If any of them is invalid, or two have the same id, nothing is written and the file stays as it was.
+     * Nothing is written, and the file stays exactly as it was, if any of the questions is invalid, if two have the
+     * same id, or if the file now holds rows that can't be read: writing it again would lose those rows, so the
+     * message names their lines and they must be fixed in the file, or dropped with
+     * {@link #saveAllDroppingUnreadableRows(List)}.
      */
     public void saveAll(List<Question> questions) throws QuestionBankException {
         replaceAll(questions);
+    }
+
+    /**
+     * Same as {@link #saveAll(List)}, but rows of the file that can't be read are dropped on purpose. Only call this
+     * after the admin chose to drop them. Their text is kept in questions.csv.dropped.txt, which is only added to.
+     */
+    public void saveAllDroppingUnreadableRows(List<Question> questions) throws QuestionBankException {
+        replaceAllDroppingUnreadableRows(questions);
     }
 
     @Override
