@@ -137,7 +137,8 @@ class QuestionFileIntegrityTest {
         @Test
         @DisplayName("a file that can't be read safely is refused even when dropping rows")
         void ambiguousFileIsNeverRewritten() throws Exception {
-            write(row(1, "Good one?") + "2,easy,\"Open quote?,a,b,c,d,1\r\n" + row(3, "Size 5\"") + row(4, "Four?"));
+            write(row(1, "Good one?") + "\"2\",\"easy\",\"Open quote?,a,b,c,d,1\r\n3,easy,Size 5\",\"a\",\"b\",\"c\",\"d\",\"1\"\r\n"
+                    + row(4, "Four?"));
             byte[] before = Files.readAllBytes(path());
             QuestionBankFile f = file();
             QuestionBankException e = assertThrows(QuestionBankException.class,
@@ -220,9 +221,21 @@ class QuestionFileIntegrityTest {
         }
 
         @Test
-        @DisplayName("when an open quote seems to close on a later row, the file isn't read and the error names the line")
-        void ambiguousQuoteIsAnError() throws IOException {
+        @DisplayName("an open quote in a hand-written row can't swallow the next row: that row is read, the bad one reported")
+        void openQuoteBeforeAClosingRow() throws IOException {
             write(row(1, "Good one?") + "2,easy,\"Open quote?,a,b,c,d,1\r\n" + row(3, "Size 5\"") + row(4, "Four?"));
+            CsvFileStore.Rows<Question> rows = file().load();
+            assertTrue(rows.ok(), rows.error());
+            assertEquals(List.of(1, 3, 4), ids(rows));
+            assertEquals("Size 5\"", rows.records().get(1).text());
+            assertEquals(List.of(3), rows.skippedLines());
+        }
+
+        @Test
+        @DisplayName("if a fully quoted row's open quote closes on a whole later row, the file isn't read and the error names the line")
+        void ambiguousQuoteIsAnError() throws IOException {
+            write(row(1, "Good one?") + "\"2\",\"easy\",\"Open quote?,a,b,c,d,1\r\n3,easy,Size 5\",\"a\",\"b\",\"c\",\"d\",\"1\"\r\n"
+                    + row(4, "Four?"));
             CsvFileStore.Rows<Question> rows = file().load();
             assertFalse(rows.ok());
             assertTrue(rows.records().isEmpty(), "no half-guessed bank is returned");
@@ -235,7 +248,7 @@ class QuestionFileIntegrityTest {
         void properQuotingStillWorks() throws IOException {
             Files.writeString(path(), HEADER.replace("\r\n", "\n")
                     + "1,easy,\"Say \"\"hi\"\", then, bye?\",\"a,1\",b,c,d,1\n"
-                    + "2,medium,\"First line\r\nsecond line\nthird line\",a,b,c,d,2\r\n"
+                    + "\"2\",\"medium\",\"First line\r\nsecond line\nthird line\",\"a\",\"b\",\"c\",\"d\",\"2\"\r\n"
                     + "3,hard,Plain?,a,b,c,d,3\n", StandardCharsets.UTF_8);
             CsvFileStore.Rows<Question> rows = file().load();
             assertTrue(rows.ok());
@@ -249,7 +262,7 @@ class QuestionFileIntegrityTest {
         @Test
         @DisplayName("line numbers count the lines of a multi-line question")
         void lineNumbersAfterMultiLineRows() throws IOException {
-            write("1,easy,\"Two\r\nlines?\",a,b,c,d,1\r\n" + "2,easy,Bad answer?,a,b,c,d,9\r\n");
+            write("\"1\",\"easy\",\"Two\r\nlines?\",\"a\",\"b\",\"c\",\"d\",\"1\"\r\n" + "2,easy,Bad answer?,a,b,c,d,9\r\n");
             assertEquals(List.of(4), file().load().skippedLines(), "header 1, question 1 on lines 2-3, the bad row on 4");
         }
 

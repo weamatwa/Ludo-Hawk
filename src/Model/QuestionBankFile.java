@@ -12,14 +12,21 @@ import java.util.List;
  * 1,easy,What does MVC stand for?,Model View Controller,Many Visual Classes,Main View Code,Model Video Control,1
  * </pre>
  * {@code level} is easy, medium or hard, as in the history file, and {@code correct_answer} is the number (1 to 4)
- * of the correct answer. A field with a comma, a quote or a line break is put in quotes, so question and answer texts
- * may hold any of them. The file is read by the strict CSV rules of {@link Csv#rows(String, boolean)}: a quote only
- * starts a quoted field as the field's first character, and a quote inside plain text is just a character.
+ * of the correct answer. The header and every row have exactly these 8 fields: a row with more or fewer is reported,
+ * never read with fields cut off, and a header with extra columns isn't this file's header. A field with a comma, a
+ * quote or a line break is put in quotes, so question and answer texts may hold any of them. Rows may end with
+ * "\r\n", "\n" or a lone "\r". The file is read by the strict CSV rules of
+ * {@link Csv#rows(String, boolean, java.util.function.Predicate)}: a quote only starts a quoted field as the field's
+ * first character, and a quote inside plain text is just a character. A row may run over several lines only if
+ * every one of its fields is quoted; the game writes a question with a line break that way. A row written by hand
+ * with only the multi-line field quoted (as Excel does) is reported instead of read, so a quote opened by mistake can't
+ * make one row swallow the rows after it. The file must be UTF-8 (from Excel: "CSV UTF-8").
  * <p>
  * Rows that aren't a valid question, and a second row with an id already read, are skipped when reading and reported
- * with their line (FR-27, FR-45). If a quote left open would make one row swallow rows that look like questions of
- * their own, the file isn't read at all and the error names the line, rather than guessing. Rewriting the file never
- * drops a row silently: see {@link #saveAll(List)}.
+ * with their line (FR-27, FR-45). If a fully quoted row's open quote would still close on a whole later question row,
+ * the file isn't read at all and the error names the line, rather than guessing. Every question that is saved is read
+ * back first and only written if it reads back exactly, so the game never writes a file it can't read. Rewriting the
+ * file never drops a row silently: see {@link #saveAll(List)}.
  * <p>
  * The file is read and written by the shared steps of {@link CsvFileStore}; this class supplies the question format.
  */
@@ -76,10 +83,27 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         return HEADER;
     }
 
-    /** Question and answer texts may hold line breaks. */
+    /** Question and answer texts may hold line breaks, so the file is read by the strict rules and writes are read back. */
     @Override
     protected boolean fieldsMaySpanLines() {
         return true;
+    }
+
+    /** Exactly the 8 fields of {@link #HEADER}: nothing past them could be kept when the bank is saved again. */
+    @Override
+    protected boolean allowsExtraColumns() {
+        return false;
+    }
+
+    /** The admin edits and deletes questions, so the bank is written again as a whole (FR-46 to FR-48). */
+    @Override
+    protected boolean allowsRewrite() {
+        return true;
+    }
+
+    @Override
+    protected String encodingAdvice() {
+        return "Save it as UTF-8: in Excel use Save As and choose \"CSV UTF-8 (Comma delimited)\".";
     }
 
     /** Ids must stay unique: a second question with an id already kept is skipped when reading and refused when saving. */
@@ -95,7 +119,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
 
     @Override
     protected Question parse(List<String> fields) {
-        if (fields.size() < HEADER.size()) {
+        if (fields.size() != HEADER.size()) {
             return null;
         }
         try {

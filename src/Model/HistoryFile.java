@@ -15,6 +15,8 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
     public static final String FILE_NAME = "history.csv";
 
     private final ZoneId zone;
+    /** The game being saved, or null when none is. Its row is built only once the file was read, as in iteration 1. */
+    private GameResult saving;
 
     /** What reading the file gave: the good rows, how many broken rows were skipped, and any error. */
     public record Loaded(List<HistoryRecord> records, int skippedRows, String error) {
@@ -59,11 +61,12 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
         if (result == null) {
             throw new IllegalArgumentException("only a finished game can be saved");
         }
-        HistoryRecord draft = HistoryRecord.of(1, result, zone);
-        if (draft.problem() == null && draft.playerCount() != result.standings().size()) {
-            throw new HistoryException("The game wasn't saved: the number of names doesn't match the number of players.");
+        saving = result;
+        try {
+            return append(null);
+        } finally {
+            saving = null;
         }
-        return append(draft);
     }
 
     @Override
@@ -81,13 +84,28 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
         return record.toFields();
     }
 
+    /**
+     * The row's own checks, then, while a game is being saved, that every player got a name column. This runs at
+     * the same point as in iteration 1, after the file was read and the id given, so the same problem is reported first.
+     */
     @Override
     protected String problemWith(HistoryRecord record) {
-        return record.problem();
+        String problem = record.problem();
+        if (problem == null && saving != null && record.playerCount() != saving.standings().size()) {
+            problem = "the number of names doesn't match the number of players";
+        }
+        return problem;
     }
 
+    /**
+     * The row with its id. While a game is being saved, the row is built here from the game, after the file was read
+     * and checked, so problems are found in the same order as in iteration 1.
+     */
     @Override
     protected HistoryRecord withId(HistoryRecord record, int id) {
+        if (record == null) {
+            return HistoryRecord.of(id, saving, zone);
+        }
         return new HistoryRecord(id, record.difficulty(), record.timestamp(), record.names(), record.duration());
     }
 

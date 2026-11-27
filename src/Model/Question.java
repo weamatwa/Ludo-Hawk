@@ -47,7 +47,7 @@ public record Question(int id, String text, Difficulty level, List<String> answe
         if (id < 1) {
             return "the question id must be 1 or more";
         }
-        if (text.isEmpty()) {
+        if (visible(text).isEmpty()) {
             return "the question has no text";
         }
         if (level == null) {
@@ -58,17 +58,60 @@ public record Question(int id, String text, Difficulty level, List<String> answe
         }
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < ANSWERS; i++) {
-            if (answers.get(i).isEmpty()) {
+            String answer = visible(answers.get(i));
+            if (answer.isEmpty()) {
                 return "answer " + (i + 1) + " is empty";
             }
-            if (!seen.add(answers.get(i).toLowerCase(Locale.ROOT))) {
+            if (!seen.add(answer.toLowerCase(Locale.ROOT))) {
                 return "two answers are the same, so only one could be correct";
             }
         }
         if (correctAnswer < 0 || correctAnswer >= ANSWERS) {
             return "choose which of the " + ANSWERS + " answers is correct";
         }
+        if (brokenCharacter(text) || answers.stream().anyMatch(Question::brokenCharacter)) {
+            return "the text has a broken character that can't be saved; type it again";
+        }
         return null;
+    }
+
+    /** Whether the text holds half of a character pair (a lone surrogate), which can't be written as UTF-8. */
+    private static boolean brokenCharacter(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                i++;
+            } else if (Character.isSurrogate(c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The text without invisible characters at either end: white space, other space characters such as the
+     * non-breaking space (U+00A0), format characters such as the zero-width space (U+200B), blank fillers such as
+     * U+3164 and U+2800, and combining marks with nothing to sit on. A text that is only such characters shows
+     * nothing, so it counts as empty (FR-45).
+     */
+    static String visible(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && invisible(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && invisible(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(start, end);
+    }
+
+    /** A character that shows nothing by itself. */
+    static boolean invisible(char c) {
+        int type = Character.getType(c);
+        return Character.isWhitespace(c) || Character.isSpaceChar(c) || type == Character.FORMAT
+                || type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK
+                || c == '\u115F' || c == '\u1160' || c == '\u3164' || c == '\uFFA0' || c == '\u2800';
     }
 
     public boolean isValid() {

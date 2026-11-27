@@ -203,13 +203,31 @@ class QuestionBankFileTest {
     }
 
     @Test
-    @DisplayName("extra columns after the expected ones, and a byte order mark, are accepted")
-    void extraColumnsAndBom() throws IOException {
-        write("﻿" + HEADER + ",source\r\n1,easy,From lecture 3?,a,b,c,d,3,lecture 3\r\n");
+    @DisplayName("a byte order mark before the header is accepted")
+    void byteOrderMark() throws IOException {
+        write("\uFEFF" + HEADER + "\r\n1,easy,From lecture 3?,a,b,c,d,3\r\n");
         CsvFileStore.Rows<Question> rows = file().load();
         assertTrue(rows.ok());
         assertEquals(1, rows.records().size());
         assertEquals("c", rows.records().get(0).correctAnswerText());
+    }
+
+    /**
+     * Review finding F3 changed this rule: the question file used to accept extra columns and then lost them on the next
+     * save. It now takes exactly its 8 columns, so a file with more isn't read and never written over.
+     */
+    @Test
+    @DisplayName("a header with extra columns is refused, and the file is never written over (F3)")
+    void extraColumnsAreRefused() throws Exception {
+        String withSource = HEADER + ",source\r\n1,easy,From lecture 3?,a,b,c,d,3,lecture 3\r\n";
+        write(withSource);
+        QuestionBankFile f = file();
+        CsvFileStore.Rows<Question> rows = f.load();
+        assertFalse(rows.ok());
+        assertTrue(rows.error().contains("isn't the expected header"), rows.error());
+        assertThrows(QuestionBankException.class, () -> f.add(question(0, Difficulty.EASY)));
+        assertThrows(QuestionBankException.class, () -> f.saveAll(List.of(question(1, Difficulty.EASY))));
+        assertEquals(withSource, Files.readString(path(), StandardCharsets.UTF_8));
     }
 
     // ---- rewriting the bank ----

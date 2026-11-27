@@ -93,7 +93,7 @@ class CsvFileStoreTest {
         for (String step : List.of("header", "parse", "toFields", "problemWith", "withId", "failure")) {
             assertTrue(Modifier.isAbstract(method(step).getModifiers()), step + " is filled in by each file");
         }
-        for (String hook : List.of("fieldsMaySpanLines", "conflict")) {
+        for (String hook : List.of("fieldsMaySpanLines", "allowsExtraColumns", "allowsRewrite", "encodingAdvice", "conflict")) {
             Method m = method(hook);
             assertTrue(!Modifier.isAbstract(m.getModifiers()) && !Modifier.isFinal(m.getModifiers()), hook + " is a hook");
         }
@@ -128,13 +128,27 @@ class CsvFileStoreTest {
     @DisplayName("the line-break hook: off, a quoted line break breaks the row; on, it stays inside the field")
     void lineBreakHook() throws Exception {
         Path file = dir.resolve("notes.csv");
-        Files.writeString(file, "id,note\r\n1,\"two\r\nlines\"\r\n2,plain\r\n", StandardCharsets.UTF_8);
+        Files.writeString(file, "id,note\r\n\"1\",\"two\r\nlines\"\r\n2,plain\r\n", StandardCharsets.UTF_8);
         CsvFileStore.Rows<List<String>> lineByLine = new NoteFile(file, false).read();
         assertEquals(List.of(List.of("2", "plain")), lineByLine.records());
         assertEquals(2, lineByLine.skippedRows(), "both halves of the split row are broken");
         CsvFileStore.Rows<List<String>> quoted = new NoteFile(file, true).read();
         assertEquals(List.of(List.of("1", "two\r\nlines"), List.of("2", "plain")), quoted.records());
         assertEquals(0, quoted.skippedRows());
+    }
+
+    @Test
+    @DisplayName("the strict rules only let a row span lines when every field is quoted, as the game writes such rows")
+    void multiLineRowsMustBeFullyQuoted() throws Exception {
+        Path file = dir.resolve("notes.csv");
+        Files.writeString(file, "id,note\r\n1,\"two\r\nlines\"\r\n2,plain\r\n", StandardCharsets.UTF_8);
+        CsvFileStore.Rows<List<String>> rows = new NoteFile(file, true).read();
+        assertEquals(List.of(List.of("2", "plain")), rows.records(), "the half-quoted row is not read as one");
+        assertEquals(List.of(2, 3), rows.skippedLines(), "both of its lines are reported, nothing is dropped silently");
+        NoteFile notes = new NoteFile(dir.resolve("written.csv"), true);
+        notes.add("one\nline more");
+        assertEquals("id,note\r\n\"1\",\"one\nline more\"\r\n", Files.readString(dir.resolve("written.csv"), StandardCharsets.UTF_8));
+        assertEquals(List.of(List.of("1", "one\nline more")), notes.read().records());
     }
 
     @Test
@@ -197,13 +211,15 @@ class CsvFileStoreTest {
     @Test
     @DisplayName("Csv.rows: line by line it splits exactly as before; the strict mode keeps quoted line breaks and counts lines")
     void csvRows() {
-        String text = "a,\"b\nc\",d\r\ne,f\r\n";
+        String text = "\"a\",\"b\nc\",\"d\"\r\ne,f\r\n";
         List<Csv.Row> lines = Csv.rows(text, false);
-        assertEquals(List.of("a,\"b", "c\",d", "e,f", ""), lines.stream().map(Csv.Row::text).toList());
+        assertEquals(List.of("\"a\",\"b", "c\",\"d\"", "e,f", ""), lines.stream().map(Csv.Row::text).toList());
         assertNull(lines.get(0).fields(), "an open quote on its own line is a broken row");
         List<Csv.Row> records = Csv.rows(text, true);
         assertEquals(List.of(List.of("a", "b\nc", "d"), List.of("e", "f"), List.of("")),
                 records.stream().map(Csv.Row::fields).toList());
+        assertEquals(List.of("a,\"b", "c\",d", "e,f", ""), Csv.rows("a,\"b\nc\",d\r\ne,f\r\n", true).stream().map(Csv.Row::text).toList(),
+                "a half-quoted row doesn't span lines: each line is a row of its own");
         assertEquals(List.of(List.of("x", "y")), Csv.rows("x,y", true).stream().map(Csv.Row::fields).toList());
         assertEquals(List.of(1, 2, 3, 4), lines.stream().map(Csv.Row::line).toList(), "line by line, one row per line");
         assertEquals(List.of(1, 3, 4), records.stream().map(Csv.Row::line).toList(), "the first row takes lines 1 and 2");
