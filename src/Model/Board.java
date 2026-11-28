@@ -240,6 +240,11 @@ public class Board {
         return stepsToArrow(color) + LANE_LENGTH + 1;
     }
 
+    /** Whether a piece that has walked {@code steps} stands in its home lane: past its last arrow, not yet home. */
+    public boolean isInLane(PlayerColor color, int steps) {
+        return steps > stepsToArrow(color) && steps < stepsToFinish(color);
+    }
+
     /** The track square a piece is on, or null once it's in its lane. */
     public Square squareAt(PlayerColor color, int steps) {
         List<Square> route = route(color);
