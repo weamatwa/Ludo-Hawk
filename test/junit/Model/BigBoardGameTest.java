@@ -70,19 +70,31 @@ class BigBoardGameTest {
         assertEquals(new Cell(7, 2), g.getBoard().cellAt(PlayerColor.GREEN, 59));
     }
 
+    /**
+     * Updated for T2.4: step 184 is in the home lane (182-187), where only the step die counts (FR-22). This test used
+     * to multiply the roll there, which T2.2 did before FR-22 was built. It still checks the exact finish both ways.
+     */
     @Test
-    @DisplayName("Hard: a piece needs the exact roll to reach the finish at 188 (FR-23)")
+    @DisplayName("Hard: a piece needs the exact roll to reach the finish at 188 (FR-23), in its lane by the step die only")
     void hardFinishNeedsTheExactRoll() {
-        Game g = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 4)));
+        Game g = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 5), fixed(6, 4)));
         onlyPieceOut(184);
         g.roll(mor);
-        assertTrue(g.getLegalMoves().isEmpty(), "184 + 2 x (4 - 1) = 190 is past the finish");
+        assertTrue(g.getLegalMoves().isEmpty(), "184 + 5 = 189 is past the finish (the UltraBoost doesn't count in the lane)");
         assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
-        Game again = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 3)));
+
+        Game again = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 4), fixed(6, 6)));
         onlyPieceOut(184);
         again.roll(mor);
         Move last = again.getLegalMoves().get(0);
-        assertEquals(188, last.to());
+        assertEquals(188, last.to(), "184 + 4, not 184 + 4 x 5");
         assertTrue(again.reachesFinish(last));
+
+        Game fromTrack = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 6)));
+        onlyPieceOut(178);
+        fromTrack.roll(mor);
+        Move crossing = fromTrack.getLegalMoves().get(0);
+        assertEquals(188, crossing.to(), "from the track the whole roll counts: 178 + 2 x 5 lands exactly in the finish");
+        assertTrue(fromTrack.reachesFinish(crossing));
     }
 }

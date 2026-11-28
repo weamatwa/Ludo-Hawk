@@ -258,8 +258,10 @@ public class Game {
     }
 
     /**
-     * Every legal move for this roll, and only those (FR-16). A piece in the castle can come out on a 6
-     * (FR-10); a piece on the board walks the whole roll, one piece per roll (FR-15).
+     * Every legal move for this roll, and only those (FR-16), one piece per roll (FR-15). A piece in the castle
+     * can come out when the step die shows 6, whatever the multiplier die shows, even if the roll is worth 0
+     * steps (FR-10). A piece on the track walks the whole roll; a piece already in its home lane walks the step
+     * die only (FR-22). So on one roll the player may be offered a castle exit, a track move and a lane move.
      */
     private List<Move> findMoves(Player player, DiceRoll roll) {
         List<Move> moves = new ArrayList<>();
@@ -267,13 +269,30 @@ public class Game {
             if (piece.isInCastle() && roll.isSix()) {
                 moves.add(Move.leaveCastle(piece));
             } else if (piece.isOnBoard()) {
-                Move walk = walk(piece, roll.steps());
+                Move walk = walk(piece, stepsFor(piece, roll));
                 if (walk != null) {
                     moves.add(walk);
                 }
             }
         }
         return moves;
+    }
+
+    /**
+     * How far a piece on the board may walk with this roll. In its home lane only the step die counts (FR-22);
+     * anywhere else the multiplied roll does (FR-09). Where the piece stands before the move decides, so a piece
+     * that walks from the track into its lane uses the whole roll and carries on in the lane (FR-17).
+     */
+    private int stepsFor(Piece piece, DiceRoll roll) {
+        return board.isInLane(piece.getColor(), piece.getSteps()) ? roll.step() : roll.steps();
+    }
+
+    /** Whether a legal move brings a piece out of the castle, walks it along the track, or walks it in its lane. */
+    public Move.Kind kindOf(Move move) {
+        if (move.leavesCastle()) {
+            return Move.Kind.LEAVE_CASTLE;
+        }
+        return board.isInLane(move.piece().getColor(), move.from()) ? Move.Kind.HOME_LANE : Move.Kind.TRACK;
     }
 
     /**
