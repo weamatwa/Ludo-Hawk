@@ -682,6 +682,24 @@ class CaptureAndBlockTest {
 
     // ---------------------------------------------------------------- moving back
 
+    @Test
+    @DisplayName("piecesOn: a null square has nobody on it, lane pieces are on no track square, real squares still work")
+    void piecesOnNullAndLanes() {
+        Game g = easy();
+        Board board = g.getBoard();
+        int arrow = board.stepsToArrow(PlayerColor.GREEN);
+        Piece first = put(mor, 1, arrow + 1);
+        Piece last = put(mor, 2, board.lastLaneStep(PlayerColor.GREEN));
+        Piece onTrack = put(mor, 3, 5);
+        Piece theirs = putOnGreenStep(g, noy, 1, 5);
+        assertTrue(g.piecesOn(null).isEmpty());
+        assertEquals(List.of(onTrack, theirs), g.piecesOn(board.squareAt(PlayerColor.GREEN, 5)));
+        for (Square sq : board.getTrack()) {
+            List<Piece> on = g.piecesOn(sq);
+            assertFalse(on.contains(first) || on.contains(last), "a lane piece shows up on " + sq);
+        }
+    }
+
     @Nested
     @DisplayName("moving back (FR-26)")
     class MovingBack {
@@ -782,6 +800,72 @@ class CaptureAndBlockTest {
                 assertSame(g.getBoard().getStartSquare(color), g.getBoard().squareAt(color, b.getSteps()));
                 assertTrue(b.isOnBoard());
             }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(Difficulty.class)
+        @DisplayName("a piece in its home lane is never sent back, first or last lane square, every color (answers 42, 60)")
+        void neverOutOfTheHomeLane(Difficulty level) {
+            int capturesChecked = 0;
+            for (PlayerColor color : PlayerColor.values()) {
+                List<PlayerColor> order = new java.util.ArrayList<>(List.of(PlayerColor.values()));
+                java.util.Collections.rotate(order, -order.indexOf(color));
+                List<Player> ps = order.stream().map(c -> new Player(c.name(), c)).toList();
+                Game g = new Game(level, ps, Clock.systemUTC(), new Random(1));
+                g.start(BoardFactory.create(level, new Random(1)));
+                Board board = g.getBoard();
+                int arrow = board.stepsToArrow(color);
+                Player me = ps.get(0);
+
+                // a lone opponent on the plain track square two steps back from the first lane square
+                Square behind = board.squareAt(color, arrow - 1);
+                Piece victim = null;
+                for (Player other : ps.subList(1, ps.size())) {
+                    if (!behind.getType().isSafe() && board.getRoute(other.getColor()).contains(behind)) {
+                        victim = put(other, 1, board.getRoute(other.getColor()).indexOf(behind));
+                        break;
+                    }
+                }
+
+                for (int laneStep : new int[] {arrow + 1, board.lastLaneStep(color)}) {
+                    Piece mine = put(me, 1, laneStep);
+                    assertTrue(board.isInLane(color, laneStep));
+                    assertThrows(IllegalStateException.class, () -> g.moveBackward(mine, 2), level + " " + color);
+                    assertEquals(laneStep, mine.getSteps(), "it stays where it is");
+                    assertTrue(mine.isOnBoard());
+                    assertNull(g.getLastCaptured(), "nothing is eaten");
+                    if (victim != null) {
+                        assertTrue(victim.isOnBoard(), "the piece on the track behind stays");
+                        capturesChecked++;
+                    }
+                }
+
+                // the arrow itself is still a track square: a piece on it does go back
+                Piece onArrow = put(me, 2, arrow);
+                assertEquals(new Move(onArrow, arrow, arrow - 2), g.moveBackward(onArrow, 2), level + " " + color);
+            }
+            assertTrue(capturesChecked > 0, "a lone opponent stood behind the lane in at least one case");
+        }
+
+        @Test
+        @DisplayName("not while a roll's moves are waiting: the offered moves would be stale; after the move it works")
+        void notBetweenRollAndMove() {
+            Game g = easy(2, 1);
+            Piece mine = put(mor, 1, 10);
+            g.roll(mor);
+            Move offered = moveOf(g, mine);
+            assertThrows(IllegalStateException.class, () -> g.moveBackward(mine, 3));
+            assertEquals(10, mine.getSteps(), "refused, so nothing changed");
+            assertEquals(List.of(offered), g.getLegalMoves());
+            g.move(mor, offered);
+            assertEquals(12, mine.getSteps());
+            assertEquals(new Move(mine, 12, 9), g.moveBackward(mine, 3), "after the move, with the turn passed on");
+
+            g.roll(noy); // a 1 with every piece in the castle: no move, the turn passes, no moves waiting
+            assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
+            assertEquals(TurnPhase.ROLL, g.getPhase());
+            assertTrue(g.getLegalMoves().isEmpty());
+            assertEquals(new Move(mine, 9, 8), g.moveBackward(mine, 1));
         }
 
         @Test

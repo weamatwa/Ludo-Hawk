@@ -333,21 +333,34 @@ public class Game {
      * 5 and 46), and where it lands it eats a lone opponent piece like any other move (FR-18, answers 30 and 84).
      * <p>
      * Goes back by steps, so on Medium and Hard a piece walks back out to the ring it came from. A piece in its
-     * home lane is never sent back (answers 42 and 60), so the lane isn't treated specially here.
+     * home lane is never sent back: the lane has no question or surprise squares (answers 42 and 60), so asking for
+     * it is refused.
+     * <p>
+     * Call it after {@link #move} has made the move that landed the piece on the square, never between
+     * {@link #roll} and {@link #move}: the moves offered for that roll were worked out from where the pieces stood,
+     * so moving a piece back then would leave them wrong, and it is refused.
      *
      * @return the move made, or null when the piece couldn't go back even one square (it stood on its start square,
      *     or right after a block). Null is no move, so it mustn't set off the square the piece stands on (FR-25).
      *     The turn isn't changed: the caller goes on with it.
+     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, or the
+     *     piece is in its castle, home, or in its home lane
      */
     public Move moveBackward(Piece piece, int steps) {
         if (!isStarted()) {
             throw new IllegalStateException("the game hasn't started");
+        }
+        if (!legalMoves.isEmpty()) {
+            throw new IllegalStateException("make one of the moves for this roll first");
         }
         if (players.stream().noneMatch(p -> p.getPieces().contains(piece))) {
             throw new IllegalArgumentException(piece + " isn't a piece of this game");
         }
         if (!piece.isOnBoard()) {
             throw new IllegalStateException(piece + " is not on the board");
+        }
+        if (board.isInLane(piece.getColor(), piece.getSteps())) {
+            throw new IllegalStateException(piece + " is in its home lane, which it never leaves (answers 42, 60)");
         }
         if (steps < 0) {
             throw new IllegalArgumentException("steps back can't be negative: " + steps);
@@ -417,9 +430,15 @@ public class Game {
         return false;
     }
 
-    /** Every piece standing on this track square right now, of any player. */
+    /**
+     * Every piece standing on this track square right now, of any player. Pieces in a home lane aren't on a track
+     * square, so a null square has nobody on it.
+     */
     public List<Piece> piecesOn(Square square) {
         List<Piece> on = new ArrayList<>();
+        if (square == null) {
+            return on;
+        }
         for (Player player : players) {
             for (Piece p : player.getPieces()) {
                 if (p.isOnBoard() && board.squareAt(p.getColor(), p.getSteps()) == square) {
