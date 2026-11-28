@@ -5,7 +5,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -27,6 +29,7 @@ public class Game {
     private List<Move> legalMoves = List.of();
     private TurnOutcome outcome;
     private int sixesInRow;
+    private Piece lastCaptured;
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
     private Instant endTime;
@@ -90,6 +93,7 @@ public class Game {
         legalMoves = List.of();
         outcome = null;
         sixesInRow = 0;
+        lastCaptured = null;
         startTime = clock.instant();
         endTime = null;
     }
@@ -189,9 +193,18 @@ public class Game {
     }
 
     /**
+     * The piece the last move sent back to its castle, or null if it ate nothing. A move made with
+     * {@link #move} or {@link #moveBackward} sets it.
+     */
+    public Piece getLastCaptured() {
+        return lastCaptured;
+    }
+
+    /**
      * Makes one of the moves from {@link #getLegalMoves()}. A piece that reaches the finish stays there for
-     * good (FR-24). Only a 6 gives another roll, not reaching the finish (FR-11, FR-12), and a player whose
-     * last piece just got home doesn't roll again.
+     * good (FR-24). A piece that lands on a lone opponent piece eats it (FR-18). Only a 6 gives another roll,
+     * not eating a piece or reaching the finish (FR-11, FR-12), and a player whose last piece just got home
+     * doesn't roll again.
      */
     public void move(Player player, Move move) {
         if (!canMove(player)) {
@@ -200,10 +213,11 @@ public class Game {
         if (!legalMoves.contains(move)) {
             throw new IllegalArgumentException(move + " is not a legal move for this roll");
         }
+        lastCaptured = null;
         if (move.leavesCastle()) {
             move.piece().enterBoard();
         } else {
-            move.piece().moveTo(move.to());
+            land(move.piece(), move.to());
             if (reachesFinish(move)) {
                 move.piece().reachHome();
             }
@@ -260,22 +274,39 @@ public class Game {
     /**
      * Every legal move for this roll, and only those (FR-16), one piece per roll (FR-15). A piece in the castle
      * can come out when the step die shows 6, whatever the multiplier die shows, even if the roll is worth 0
-     * steps (FR-10). A piece on the track walks the whole roll; a piece already in its home lane walks the step
-     * die only (FR-22). So on one roll the player may be offered a castle exit, a track move and a lane move.
+     * steps (FR-10), unless an opponent's double block stands on its start square (FR-20). A piece on the track
+     * walks the whole roll; a piece already in its home lane walks the step die only (FR-22). So on one roll the
+     * player may be offered a castle exit, a track move and a lane move. The board's step numbering turns a piece
+     * into the next ring or its lane at its own arrows, with the steps it has left (FR-17). The finish takes the
+     * exact number; a roll that would go past it is no move for that piece (FR-23).
+     * <p>
+     * A piece whose way is cut by an opponent's double block may stop on the square before it, but only when no
+     * piece can make a whole move, a castle exit included (FR-21, answers 70 and 87). If none of them can do
+     * even that, there is no move and the turn goes on as usual (FR-13).
      */
     private List<Move> findMoves(Player player, DiceRoll roll) {
-        List<Move> moves = new ArrayList<>();
+        List<Move> whole = new ArrayList<>();
+        List<Move> stopShort = new ArrayList<>();
         for (Piece piece : player.getPieces()) {
             if (piece.isInCastle() && roll.isSix()) {
-                moves.add(Move.leaveCastle(piece));
+                if (!isBlockedFor(piece.getColor(), board.getStartSquare(piece.getColor()))) {
+                    whole.add(Move.leaveCastle(piece));
+                }
             } else if (piece.isOnBoard()) {
-                Move walk = walk(piece, stepsFor(piece, roll));
-                if (walk != null) {
-                    moves.add(walk);
+                int from = piece.getSteps();
+                int to = from + stepsFor(piece, roll);
+                if (to == from || to > board.stepsToFinish(piece.getColor())) {
+                    continue;
+                }
+                int block = firstBlock(piece.getColor(), from, to);
+                if (block < 0) {
+                    whole.add(new Move(piece, from, to));
+                } else if (block - 1 > from) {
+                    stopShort.add(new Move(piece, from, block - 1));
                 }
             }
         }
-        return moves;
+        return whole.isEmpty() ? stopShort : whole;
     }
 
     /**
@@ -296,23 +327,126 @@ public class Game {
     }
 
     /**
-     * Clockwise along the track; at its own arrow the piece turns into its lane and keeps going with the
-     * steps it has left (FR-17). The board's step numbering already does the turn. Every square on the way
-     * is checked before the move is offered (FR-16). The finish takes the exact number; a roll that would
-     * go past it is no move for this piece (FR-23).
+     * Walks a piece back along its own way (FR-26), for the question and surprise squares. It never goes back past
+     * its start square: with too few squares left it stops on the start square and stays out of the castle
+     * (answers 26, 50 and 66). An opponent's double block stops it on the square before the block (FR-20, answers
+     * 5 and 46), and where it lands it eats a lone opponent piece like any other move (FR-18, answers 30 and 84).
+     * <p>
+     * Goes back by steps, so on Medium and Hard a piece walks back out to the ring it came from. A piece in its
+     * home lane is never sent back: the lane has no question or surprise squares (answers 42 and 60), so asking for
+     * it is refused.
+     * <p>
+     * Call it after {@link #move} has made the move that landed the piece on the square, never between
+     * {@link #roll} and {@link #move}: the moves offered for that roll were worked out from where the pieces stood,
+     * so moving a piece back then would leave them wrong, and it is refused.
+     *
+     * @return the move made, or null when the piece couldn't go back even one square (it stood on its start square,
+     *     or right after a block). Null is no move, so it mustn't set off the square the piece stands on (FR-25).
+     *     The turn isn't changed: the caller goes on with it.
+     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, or the
+     *     piece is in its castle, home, or in its home lane
      */
-    private Move walk(Piece piece, int steps) {
+    public Move moveBackward(Piece piece, int steps) {
+        if (!isStarted()) {
+            throw new IllegalStateException("the game hasn't started");
+        }
+        if (!legalMoves.isEmpty()) {
+            throw new IllegalStateException("make one of the moves for this roll first");
+        }
+        if (players.stream().noneMatch(p -> p.getPieces().contains(piece))) {
+            throw new IllegalArgumentException(piece + " isn't a piece of this game");
+        }
+        if (!piece.isOnBoard()) {
+            throw new IllegalStateException(piece + " is not on the board");
+        }
+        if (board.isInLane(piece.getColor(), piece.getSteps())) {
+            throw new IllegalStateException(piece + " is in its home lane, which it never leaves (answers 42, 60)");
+        }
+        if (steps < 0) {
+            throw new IllegalArgumentException("steps back can't be negative: " + steps);
+        }
+        lastCaptured = null;
         int from = piece.getSteps();
-        int to = from + steps;
-        if (steps <= 0 || to > board.stepsToFinish(piece.getColor())) {
+        int to = Math.max(0, from - steps);
+        int block = firstBlock(piece.getColor(), from, to);
+        if (block >= 0) {
+            to = block + 1;
+        }
+        if (to == from) {
             return null;
         }
-        for (Cell cell : board.path(piece.getColor(), from, to)) {
-            if (cell == null) {
-                return null;
+        land(piece, to);
+        return new Move(piece, from, to);
+    }
+
+    /**
+     * Puts a piece on step {@code to} of its way. On a square that isn't protected it eats a lone opponent piece,
+     * which goes back to its castle (FR-18, answer 41). Start, protected and surprise squares are protected, so
+     * there pieces of different players just stand together (FR-19, answers 54 and 80). A question square isn't
+     * protected, and another color's arrow is a normal square (answer 104). The home lane belongs to one color.
+     */
+    private void land(Piece piece, int to) {
+        piece.moveTo(to);
+        Square square = board.squareAt(piece.getColor(), to);
+        if (square == null || square.getType().isSafe()) {
+            return;
+        }
+        List<Piece> opponents = piecesOn(square).stream().filter(p -> p.getColor() != piece.getColor()).toList();
+        if (opponents.size() == 1) {
+            lastCaptured = opponents.get(0);
+            lastCaptured.sendToCastle();
+        }
+    }
+
+    /**
+     * The first step between {@code from} and {@code to} (not {@code from} itself, {@code to} included) where an
+     * opponent's double block stands, walking forward or back; -1 if the way is clear. Only track squares can hold
+     * a block of another color: the home lane is the piece's own (answer 32).
+     */
+    private int firstBlock(PlayerColor color, int from, int to) {
+        int direction = Integer.signum(to - from);
+        for (int s = from + direction; direction != 0 && s != to + direction; s += direction) {
+            Square square = board.squareAt(color, s);
+            if (square != null && isBlockedFor(color, square)) {
+                return s;
             }
         }
-        return new Move(piece, from, to);
+        return -1;
+    }
+
+    /**
+     * Whether a piece of {@code color} may not pass or land on this square: two or more pieces of one other player
+     * stand on it, a double block (FR-20, answers 29 and 35). It can be on any kind of square. A player's own block
+     * doesn't stop its own pieces (answers 19 and 90). Worked out from where the pieces are, so a block is gone as
+     * soon as fewer than two pieces are left on the square.
+     */
+    boolean isBlockedFor(PlayerColor color, Square square) {
+        Map<PlayerColor, Integer> count = new EnumMap<>(PlayerColor.class);
+        for (Piece p : piecesOn(square)) {
+            if (p.getColor() != color && count.merge(p.getColor(), 1, Integer::sum) >= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Every piece standing on this track square right now, of any player. Pieces in a home lane aren't on a track
+     * square, so a null square has nobody on it.
+     */
+    public List<Piece> piecesOn(Square square) {
+        List<Piece> on = new ArrayList<>();
+        if (square == null) {
+            return on;
+        }
+        for (Player player : players) {
+            for (Piece p : player.getPieces()) {
+                if (p.isOnBoard() && board.squareAt(p.getColor(), p.getSteps()) == square) {
+                    on.add(p);
+                }
+            }
+        }
+        return on;
     }
 
     /**

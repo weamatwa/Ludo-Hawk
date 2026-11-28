@@ -8,7 +8,10 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Random;
 
-/** FR-15 to FR-17: moving pieces on the board. Capturing and blocks come in iteration 2 (SDP 5.2.1). */
+/**
+ * FR-15 to FR-17: moving pieces on the board. Capturing and blocks came in iteration 2 (T2.5); their full checks are in
+ * the JUnit CaptureAndBlockTest, the ones here only keep the iteration 1 checks in line with them.
+ */
 public final class MovementTest {
 
     private MovementTest() {
@@ -37,7 +40,7 @@ public final class MovementTest {
         laneMovesStayInTheLane();
         pathListsEverySquare();
 
-        section("iteration 1: no capturing yet");
+        section("sharing a square (iteration 2: capturing, FR-18, FR-19)");
         piecesOfDifferentColorsShareASquare();
         ownPiecesShareASquare();
         protectedSquaresDontChangeMovement();
@@ -265,21 +268,54 @@ public final class MovementTest {
                 "leaving the castle is just the start square");
     }
 
+    /**
+     * Iteration 1 let pieces of different colors share any square. Since T2.5 that holds on protected squares only;
+     * on any other square the piece that lands eats the lone opponent piece there (FR-18, FR-19). The board's protected
+     * squares are drawn at random, so the squares are picked from the board this game got.
+     */
     private static void piecesOfDifferentColorsShareASquare() {
         Game g = started(2, 3);
-        Player green = g.getPlayers().get(0);
-        Player yellow = g.getPlayers().get(1);
-        Piece mine = green.getPiece(1);
-        mine.enterBoard();
-        mine.moveTo(15);
-        Piece theirs = yellow.getPiece(1);
-        theirs.enterBoard();
-        theirs.moveTo(5);
         Board board = g.getBoard();
-        check(board.squareAt(PlayerColor.GREEN, 18) == board.squareAt(PlayerColor.YELLOW, 5), "green step 18 is the yellow piece's square");
-        g.roll(green);
-        g.move(green, g.getLegalMoves().get(0));
-        check(mine.getSteps() == 18 && theirs.isOnBoard() && theirs.getSteps() == 5, "landing there leaves the yellow piece where it is");
+        int plain = firstGreenStep(board, false);
+        Piece theirs = landThreeStepsOnto(g, plain);
+        check(theirs.isInCastle() && g.getLastCaptured() == theirs, "on a plain square it eats the yellow piece, which goes back to its castle");
+
+        Game h = started(2, 3);
+        int star = firstGreenStep(h.getBoard(), true);
+        Piece safe = landThreeStepsOnto(h, star);
+        check(safe.isOnBoard() && h.getLastCaptured() == null
+                        && h.getBoard().squareAt(PlayerColor.YELLOW, safe.getSteps()) == h.getBoard().squareAt(PlayerColor.GREEN, star),
+                "on a protected square the yellow piece stays and both share it");
+    }
+
+    /** The first green step from 4 on whose square is protected, or plainly normal, and that a yellow piece can stand on. */
+    private static int firstGreenStep(Board board, boolean protectedSquare) {
+        for (int s = 4; s <= board.stepsToArrow(PlayerColor.GREEN); s++) {
+            Square sq = board.squareAt(PlayerColor.GREEN, s);
+            boolean kind = protectedSquare ? sq.getType() == SquareType.PROTECTED : sq.isNormal();
+            if (kind && board.getRoute(PlayerColor.YELLOW).contains(sq)) {
+                return s;
+            }
+        }
+        throw new IllegalStateException("no such square");
+    }
+
+    /** Puts a yellow piece on green's step {@code target} and walks a green piece 3 steps onto it. Returns the yellow piece. */
+    private static Piece landThreeStepsOnto(Game g, int target) {
+        Board board = g.getBoard();
+        Square square = board.squareAt(PlayerColor.GREEN, target);
+        int yellowSteps = board.getRoute(PlayerColor.YELLOW).indexOf(square);
+        Piece theirs = g.getPlayers().get(1).getPiece(1);
+        theirs.enterBoard();
+        theirs.moveTo(yellowSteps);
+        check(board.squareAt(PlayerColor.YELLOW, yellowSteps) == square, "the yellow piece stands on green's step " + target);
+        Piece mine = g.getPlayers().get(0).getPiece(1);
+        mine.enterBoard();
+        mine.moveTo(target - 3);
+        g.roll(g.getPlayers().get(0));
+        g.move(g.getPlayers().get(0), g.getLegalMoves().get(0));
+        check(mine.getSteps() == target, "the green piece walks 3 onto step " + target);
+        return theirs;
     }
 
     private static void ownPiecesShareASquare() {
@@ -320,6 +356,7 @@ public final class MovementTest {
     private static void randomGamesKeepPiecesOnTheirPath() {
         boolean ok = true;
         int moves = 0;
+        int shortStops = 0;
         for (int seed = 0; seed < 20; seed++) {
             String[] names = {"Mor", "Noy", "Safa", "Muhammed"};
             List<Player> ps = java.util.stream.IntStream.range(0, 4)
@@ -334,7 +371,15 @@ public final class MovementTest {
                     List<Move> legal = g.getLegalMoves();
                     Move m = legal.get(pick.nextInt(legal.size()));
                     if (!m.leavesCastle() && m.to() - m.from() != g.getLastRoll().steps()) {
-                        ok = false;
+                        // Since T2.5 a piece may stop short, right before an opponent's double block, and only when
+                        // no piece can make a whole move (FR-21).
+                        int whole = (int) legal.stream().filter(x -> x.leavesCastle()
+                                || x.to() - x.from() == g.getLastRoll().steps()).count();
+                        Square next = g.getBoard().squareAt(p.getColor(), m.to() + 1);
+                        if (whole > 0 || next == null || !g.isBlockedFor(p.getColor(), next)) {
+                            ok = false;
+                        }
+                        shortStops++;
                     }
                     g.move(p, m);
                     moves++;
@@ -345,11 +390,18 @@ public final class MovementTest {
                         if (piece.isOnBoard() && (s < 0 || s > g.getBoard().lastLaneStep(q.getColor()))) {
                             ok = false;
                         }
+                        Square sq = piece.isOnBoard() ? g.getBoard().squareAt(q.getColor(), s) : null;
+                        if (sq != null && !sq.getType().isSafe()
+                                && g.piecesOn(sq).stream().anyMatch(o -> o.getColor() != q.getColor())) {
+                            ok = false;
+                        }
                     }
                 }
             }
         }
-        check(ok, "20 games, up to 1,500 rolls each (" + moves + " moves): every move uses the whole roll and stays on the path");
+        check(ok, "20 games, up to 1,500 rolls each (" + moves + " moves, " + shortStops
+                + " stopped before a block): every move uses the whole roll or stops right before a block, stays on the path,"
+                + " and no plain square holds two colors");
     }
 
     private static void leave(Game g, Player p) {
