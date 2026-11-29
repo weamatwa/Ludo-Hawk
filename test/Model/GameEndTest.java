@@ -88,7 +88,7 @@ public final class GameEndTest {
     private static void finishingOnASixDoesNotRollAgain() {
         Game g = started(3, 6);
         Player first = g.getPlayers().get(0);
-        homeExceptOne(first, 51);
+        homeExceptOne(first, 50);
         g.roll(first);
         g.move(first, g.getLegalMoves().get(0));
         check(g.getOutcome() == TurnOutcome.PLAYER_FINISHED, "finishing on a 6 counts as finishing");
@@ -270,14 +270,14 @@ public final class GameEndTest {
 
     /** All four pieces one step from the finish. */
     private static void nearlyDone(Player p) {
-        homeExceptOne(p, 56);
+        homeExceptOne(p, 55);
     }
 
     private static void homeExceptOne(Player p, int lastSteps) {
         for (int i = 1; i <= 3; i++) {
             Piece x = p.getPiece(i);
             x.enterBoard();
-            x.moveTo(57);
+            x.moveTo(56);
             x.reachHome();
         }
         Piece last = p.getPiece(4);

@@ -64,20 +64,20 @@ public final class PieceCountsTest {
         g.roll(mor);
         g.move(mor, g.getLegalMoves().get(0));
         check(p.getSteps() == 52 && counts(g, mor).equals(new PieceCounts(3, 0, 1, 0)), "past the arrow: in the home lane, not on the track");
-        p.moveTo(56);
+        p.moveTo(55);
         check(counts(g, mor).equals(new PieceCounts(3, 0, 1, 0)), "on the last lane square: still home lane, not finished");
     }
 
     private static void exactFinish() {
         Game g = started(2, 2);
         Player mor = g.getPlayers().get(0);
-        Piece p = place(mor, 1, 54);
+        Piece p = place(mor, 1, 53);
         g.roll(mor);
         g.move(mor, g.getLegalMoves().get(0));
-        check(p.getSteps() == 56 && counts(g, mor).finished() == 0 && counts(g, mor).lane() == 1, "a roll short of the finish keeps it in the lane");
+        check(p.getSteps() == 55 && counts(g, mor).finished() == 0 && counts(g, mor).lane() == 1, "a roll short of the finish keeps it in the lane");
         Game h = started(2, 3);
         Player noy = h.getPlayers().get(0);
-        Piece q = place(noy, 1, 54);
+        Piece q = place(noy, 1, 53);
         h.roll(noy);
         h.move(noy, h.getLegalMoves().get(0));
         check(q.isHome() && counts(h, noy).equals(new PieceCounts(3, 0, 0, 1)), "the exact roll into the finish counts as finished");
@@ -88,7 +88,7 @@ public final class PieceCountsTest {
         Player mor = g.getPlayers().get(0);
         place(mor, 1, 10);
         place(mor, 2, 53);
-        Piece done = place(mor, 3, 57);
+        Piece done = place(mor, 3, 56);
         done.reachHome();
         check(counts(g, mor).equals(new PieceCounts(1, 1, 1, 1)), "one in each place: castle 1, track 1, home lane 1, finished 1");
     }
@@ -97,7 +97,7 @@ public final class PieceCountsTest {
         Game g = started(2);
         Player mor = g.getPlayers().get(0);
         for (int i = 1; i <= 4; i++) {
-            place(mor, i, 57).reachHome();
+            place(mor, i, 56).reachHome();
         }
         check(counts(g, mor).equals(new PieceCounts(0, 0, 0, 4)), "all four home: finished 4");
     }
@@ -120,7 +120,7 @@ public final class PieceCountsTest {
         for (Player p : g.getPlayers()) {
             place(p, 1, 20);
             place(p, 2, 55);
-            place(p, 3, 57).reachHome();
+            place(p, 3, 56).reachHome();
         }
         g.start();
         boolean ok = g.getPlayers().stream().allMatch(p -> counts(g, p).equals(new PieceCounts(4, 0, 0, 0)));

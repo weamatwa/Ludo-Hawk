@@ -149,6 +149,6 @@ class DiceInGameTest {
         onePieceOut(50, false);
         g.roll(mor);
         assertTrue(g.getLegalMoves().stream().allMatch(Move::leavesCastle),
-                "50 + 12 is past the finish at 57, so only castle pieces can move");
+                "50 + 12 is past the finish at 56, so only castle pieces can move");
     }
 }

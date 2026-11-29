@@ -131,7 +131,7 @@ public final class BoardScreenTest {
             p.getPiece(2).enterBoard();
             p.getPiece(2).reachHome();
             p.getPiece(3).enterBoard();
-            p.getPiece(3).moveTo(56);
+            p.getPiece(3).moveTo(55);
         }
         BoardView v = view(700, 700, ps);
         Map<Piece, Ellipse2D> shapes = v.pieceShapes();
@@ -191,12 +191,12 @@ public final class BoardScreenTest {
         Player p = ps.stream().filter(x -> x.getColor() == color).findFirst().orElseThrow();
         for (int i = 1; i <= home; i++) {
             p.getPiece(i).enterBoard();
-            p.getPiece(i).moveTo(57);
+            p.getPiece(i).moveTo(56);
             p.getPiece(i).reachHome();
         }
         if (home < 4) {
             p.getPiece(4).enterBoard();
-            p.getPiece(4).moveTo(56);
+            p.getPiece(4).moveTo(55);
         }
         BoardView v = view(700, 700, ps);
         Map<Piece, Ellipse2D> shapes = v.pieceShapes();
@@ -235,11 +235,11 @@ public final class BoardScreenTest {
         for (Player p : ps) {
             for (int i = 1; i <= 3; i++) {
                 p.getPiece(i).enterBoard();
-                p.getPiece(i).moveTo(57);
+                p.getPiece(i).moveTo(56);
                 p.getPiece(i).reachHome();
             }
             p.getPiece(4).enterBoard();
-            p.getPiece(4).moveTo(56);
+            p.getPiece(4).moveTo(55);
         }
         BoardView v = view(700, 700, ps);
         List<Ellipse2D> all = new ArrayList<>(v.pieceShapes().values());
@@ -248,7 +248,7 @@ public final class BoardScreenTest {
         for (Player p : full) {
             for (Piece x : p.getPieces()) {
                 x.enterBoard();
-                x.moveTo(57);
+                x.moveTo(56);
                 x.reachHome();
             }
         }
@@ -267,7 +267,7 @@ public final class BoardScreenTest {
         for (Player p : ps) {
             for (Piece x : p.getPieces()) {
                 x.enterBoard();
-                x.moveTo(57);
+                x.moveTo(56);
                 x.reachHome();
             }
         }
@@ -285,7 +285,7 @@ public final class BoardScreenTest {
         List<Player> ps = players(2);
         Player green = ps.get(0);
         green.getPiece(1).enterBoard();
-        green.getPiece(1).moveTo(57);
+        green.getPiece(1).moveTo(56);
         green.getPiece(1).reachHome();
         Piece next = green.getPiece(2);
         next.enterBoard();
@@ -305,13 +305,13 @@ public final class BoardScreenTest {
         Player yellow = ps.get(1);
         Piece piece = yellow.getPiece(3);
         piece.enterBoard();
-        piece.moveTo(57);
+        piece.moveTo(56);
         piece.reachHome();
         BoardView v = view(700, 700, ps);
         Board b = v.getBoard();
-        v.animateMove(piece, List.of(b.cellAt(PlayerColor.YELLOW, 56), b.getFinish()), 60_000, () -> { });
+        v.animateMove(piece, List.of(b.cellAt(PlayerColor.YELLOW, 55), b.getFinish()), 60_000, () -> { });
         Ellipse2D first = v.pieceShapes().get(piece);
-        Rectangle2D laneEnd = v.cellBounds(b.cellAt(PlayerColor.YELLOW, 56));
+        Rectangle2D laneEnd = v.cellBounds(b.cellAt(PlayerColor.YELLOW, 55));
         check(laneEnd.contains(first.getCenterX(), first.getCenterY()), "the walk starts on the last lane square");
         v.animateMove(piece, List.of(b.getFinish(), b.getFinish()), 60_000, () -> { });
         Ellipse2D last = v.pieceShapes().get(piece);

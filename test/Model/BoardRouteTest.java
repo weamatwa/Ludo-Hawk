@@ -94,8 +94,8 @@ public final class BoardRouteTest {
         Board b = twoRings();
         check(b.squareAt(PlayerColor.GREEN, 19) == null, "step 19 is off the tracks");
         check(b.cellAt(PlayerColor.GREEN, 19).equals(b.getLane(PlayerColor.GREEN).get(0)), "step 19 is the first lane square");
-        check(b.stepsToFinish(PlayerColor.GREEN) == 25 && b.lastLaneStep(PlayerColor.GREEN) == 24, "6 lane squares, then the finish");
-        check(b.cellAt(PlayerColor.GREEN, 25).equals(b.getFinish()), "step 25 is the finish");
+        check(b.stepsToFinish(PlayerColor.GREEN) == 24 && b.lastLaneStep(PlayerColor.GREEN) == 23, "5 lane squares, then the finish");
+        check(b.cellAt(PlayerColor.GREEN, 24).equals(b.getFinish()), "step 24 is the finish");
     }
 
     private static void pathCrossesFromRingToRing() {
@@ -164,9 +164,9 @@ public final class BoardRouteTest {
             PlayerColor c = colors[i];
             same &= b.getStartSquare(c).getIndex() == i * 13;
             same &= b.getArrowSquare(c).getIndex() == Math.floorMod(i * 13 - 2, 52);
-            same &= b.getArrowSquares(c).size() == 1 && b.stepsToArrow(c) == 50 && b.stepsToFinish(c) == 57;
+            same &= b.getArrowSquares(c).size() == 1 && b.stepsToArrow(c) == 50 && b.stepsToFinish(c) == 56;
         }
-        check(same, "start squares 0/13/26/39, arrows two squares before, 50 steps to the arrow, 57 to the finish");
+        check(same, "start squares 0/13/26/39, arrows two squares before, 50 steps to the arrow, 56 to the finish");
     }
 
     private static void throwsIllegalArgument(Runnable action, String what) {
