@@ -28,6 +28,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPasswordField;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.text.JTextComponent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,8 +60,19 @@ class AdminFlowTest {
     }
 
     private void logIn(String username, String password) {
-        login.fill(username, password);
+        type(username, password);
         click(login, "Log In");
+    }
+
+    /** Types into the login screen's own fields, as a user would. */
+    private void type(String username, String password) {
+        for (Component c : all(login)) {
+            if (c instanceof JPasswordField p) {
+                p.setText(password);
+            } else if (c instanceof JTextField t) {
+                t.setText(username);
+            }
+        }
     }
 
     @Test
@@ -129,6 +141,25 @@ class AdminFlowTest {
     }
 
     @Test
+    @DisplayName("opening the login again ends a live login, even when called straight on the controller")
+    void reopeningEndsTheLogin() {
+        click(app.menuPanel(), "Manage Questions");
+        logIn("test", "test123");
+        AdminController admin = app.adminController();
+        assertDoesNotThrow(admin::requireAdmin);
+
+        admin.open();
+        assertFalse(admin.isLoggedIn());
+        assertTrue(app.isShowing(AppController.ADMIN_LOGIN));
+        assertThrows(SecurityException.class, admin::requireAdmin);
+        assertThrows(SecurityException.class, admin::showManagement);
+
+        logIn("test", "test123");
+        assertTrue(app.isShowing(AppController.ADMIN));
+        assertDoesNotThrow(admin::requireAdmin);
+    }
+
+    @Test
     @DisplayName("going back to the main menu any other way also ends the login")
     void menuEndsTheLogin() {
         click(app.menuPanel(), "Manage Questions");
@@ -142,7 +173,7 @@ class AdminFlowTest {
     @DisplayName("Back on the login screen returns to the menu and clears what was typed")
     void back() {
         click(app.menuPanel(), "Manage Questions");
-        login.fill("test", "test1");
+        type("test", "test1");
         click(login, "Back");
         assertTrue(app.isShowing(AppController.MENU));
         assertEquals("", login.getUsername());

@@ -133,12 +133,6 @@ public class AdminLoginPanel extends JPanel {
         usernameField.requestFocusInWindow();
     }
 
-    /** For the tests: types into the fields as a user would. */
-    public void fill(String username, String password) {
-        usernameField.setText(username);
-        passwordField.setText(password);
-    }
-
     private static JComponent left(JComponent c) {
         c.setAlignmentX(LEFT_ALIGNMENT);
         return c;

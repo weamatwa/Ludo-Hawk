@@ -23,6 +23,9 @@ public class AdminAccountFile {
 
     public static final String FILE_NAME = "admin.txt";
 
+    /** The real file is about 250 bytes; a much bigger one isn't read into memory at all (NFR-04). */
+    static final long MAX_BYTES = 64 * 1024;
+
     static final String HEADER = "# Ludo admin account. Only a salted PBKDF2-HMAC-SHA256 hash of the password is kept.\r\n"
             + "# username:" + AdminCredential.SCHEME + ":iterations:salt:hash\r\n";
 
@@ -55,6 +58,9 @@ public class AdminAccountFile {
         }
         String text;
         try {
+            if (Files.size(path) > MAX_BYTES) {
+                return failed("is too large to be the admin file");
+            }
             text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(Files.readAllBytes(path))).toString();
         } catch (CharacterCodingException e) {
             return failed("isn't UTF-8 text");

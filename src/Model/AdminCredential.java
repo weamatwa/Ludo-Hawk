@@ -87,8 +87,10 @@ public final class AdminCredential {
 
     /**
      * Whether these are the admin's username and password. The username is case-sensitive and must match exactly.
-     * The password is hashed even when the username is wrong, so both cases take the same time. The password array
-     * isn't changed: the caller clears it.
+     * The password is hashed even when the username is wrong, so both cases take the same time and the time doesn't
+     * show whether a username exists. Don't return early on a wrong username. (No unit test checks this: it would
+     * need a hook in this class or a test crypto provider, and Oracle's JDK ignores unsigned providers.) The password
+     * array isn't changed: the caller clears it.
      */
     public boolean matches(String username, char[] password) {
         if (username == null || password == null || password.length == 0) {

@@ -98,6 +98,24 @@ class AdminAccountFileTest {
     }
 
     @Test
+    @DisplayName("a file over 64 KiB isn't read and is left alone; one of exactly 64 KiB still is")
+    void sizeLimit() throws IOException {
+        Path file = dir.resolve(AdminAccountFile.FILE_NAME);
+        String account = AdminCredentialTest.fast("boss", "s3cret!").toLine() + "\n";
+        String atLimit = "#".repeat((int) AdminAccountFile.MAX_BYTES - account.length() - 1) + "\n" + account;
+        Files.writeString(file, atLimit, StandardCharsets.UTF_8);
+        assertEquals(AdminAccountFile.MAX_BYTES, Files.size(file));
+        assertTrue(new AdminAccountFile(file).load().ok(), "exactly at the limit");
+
+        Files.writeString(file, "#" + atLimit, StandardCharsets.UTF_8);
+        byte[] before = Files.readAllBytes(file);
+        AdminAccountFile.Loaded tooBig = new AdminAccountFile(file).load();
+        assertFalse(tooBig.ok());
+        assertEquals("admin.txt is too large to be the admin file", tooBig.error());
+        assertArrayEquals(before, Files.readAllBytes(file));
+    }
+
+    @Test
     @DisplayName("not UTF-8, or a folder in its place: refused, nothing changed")
     void unreadable() throws IOException {
         Path file = dir.resolve(AdminAccountFile.FILE_NAME);
