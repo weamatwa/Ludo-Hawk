@@ -15,7 +15,8 @@ import java.util.Random;
  * Every color has a route: the squares it walks from its start square to the arrow that sends it into its lane.
  * On Easy that is part of ring 0. On the bigger boards the route starts on the outermost ring and steps one ring
  * inward at each of the color's arrows (FR-17). A piece's steps (see {@link Piece}) map onto the route like this:
- * 0 is its start square, then the route up to its last arrow, then the 6 lane squares, then the finish.
+ * 0 is its start square, then the route up to its last arrow, then the 5 lane squares, then the finish. The finish
+ * (the color's triangle in the middle) is 6 steps after the last arrow, as in the project's board pictures.
  * <p>
  * Board is the product of the Factory Method (T2.2): every level has its own kind of board, {@link EasyBoard},
  * {@link MediumBoard} and {@link HardBoard}, each built by its {@link BoardCreator}. A level's board lays out its own
@@ -24,7 +25,8 @@ import java.util.Random;
  */
 public class Board {
 
-    public static final int LANE_LENGTH = 6;
+    /** Home lane squares between a color's last arrow and the finish. The 6th step from the arrow is the finish itself. */
+    public static final int LANE_LENGTH = 5;
 
     /**
      * Part of a route: walk ring {@code ring} clockwise from square {@code from} to square {@code to}, both included.

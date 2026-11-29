@@ -130,11 +130,11 @@ public final class HistoryScreenFlowTest {
         for (int i = 1; i <= 3; i++) {
             Piece p = first.getPiece(i);
             p.enterBoard();
-            p.moveTo(57);
+            p.moveTo(56);
             p.reachHome();
         }
         first.getPiece(4).enterBoard();
-        first.getPiece(4).moveTo(56);
+        first.getPiece(4).moveTo(55);
         GameController gc = app.gameController();
         gc.setStepDelay(0);
         gc.start(game);

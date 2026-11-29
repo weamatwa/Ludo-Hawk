@@ -113,7 +113,7 @@ public final class MovementTest {
         Piece far = first.getPiece(1);
         Piece near = first.getPiece(2);
         far.enterBoard();
-        far.moveTo(54);
+        far.moveTo(53);
         near.enterBoard();
         near.moveTo(10);
         g.roll(first);
@@ -127,17 +127,17 @@ public final class MovementTest {
         Player first = g.getPlayers().get(0);
         Piece piece = first.getPiece(1);
         piece.enterBoard();
-        piece.moveTo(53);
+        piece.moveTo(52);
         g.roll(first);
-        check(g.getLegalMoves().size() == 1 && g.getLegalMoves().get(0).to() == 56, "53 + 3 reaches the last lane square");
+        check(g.getLegalMoves().size() == 1 && g.getLegalMoves().get(0).to() == 55, "52 + 3 reaches the last lane square");
         Game h = started(2, 5);
         Player p = h.getPlayers().get(0);
         Piece q = p.getPiece(1);
         q.enterBoard();
-        q.moveTo(54);
+        q.moveTo(53);
         h.roll(p);
-        check(h.getLegalMoves().isEmpty(), "54 + 5 would go past the finish, so it's not offered");
-        check(q.getSteps() == 54, "the piece stays where it was");
+        check(h.getLegalMoves().isEmpty(), "53 + 5 would go past the finish, so it's not offered");
+        check(q.getSteps() == 53, "the piece stays where it was");
     }
 
     private static void noLegalMovePassesTheTurn() {
@@ -145,7 +145,7 @@ public final class MovementTest {
         Player first = g.getPlayers().get(0);
         Piece piece = first.getPiece(1);
         piece.enterBoard();
-        piece.moveTo(55);
+        piece.moveTo(54);
         g.roll(first);
         check(g.getOutcome() == TurnOutcome.NO_MOVE, "a piece that can't use the roll means no move");
         check(g.getCurrentPlayer() == g.getPlayers().get(1), "and the turn passes");

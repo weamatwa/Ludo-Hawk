@@ -237,7 +237,7 @@ public final class CastleAndSixesTest {
     private static void leaveNothingInCastle(Player p) {
         for (Piece piece : p.getPieces()) {
             piece.enterBoard();
-            piece.moveTo(56);
+            piece.moveTo(55);
         }
     }
 

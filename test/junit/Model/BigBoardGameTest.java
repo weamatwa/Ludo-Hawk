@@ -71,30 +71,30 @@ class BigBoardGameTest {
     }
 
     /**
-     * Updated for T2.4: step 184 is in the home lane (182-187), where only the step die counts (FR-22). This test used
+     * Updated for T2.4: step 183 is in the home lane (182-186), where only the step die counts (FR-22). This test used
      * to multiply the roll there, which T2.2 did before FR-22 was built. It still checks the exact finish both ways.
      */
     @Test
-    @DisplayName("Hard: a piece needs the exact roll to reach the finish at 188 (FR-23), in its lane by the step die only")
+    @DisplayName("Hard: a piece needs the exact roll to reach the finish at 187 (FR-23), in its lane by the step die only")
     void hardFinishNeedsTheExactRoll() {
         Game g = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 5), fixed(6, 4)));
-        onlyPieceOut(184);
+        onlyPieceOut(183);
         g.roll(mor);
-        assertTrue(g.getLegalMoves().isEmpty(), "184 + 5 = 189 is past the finish (the UltraBoost doesn't count in the lane)");
+        assertTrue(g.getLegalMoves().isEmpty(), "183 + 5 = 188 is past the finish (the UltraBoost doesn't count in the lane)");
         assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
 
         Game again = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 4), fixed(6, 6)));
-        onlyPieceOut(184);
+        onlyPieceOut(183);
         again.roll(mor);
         Move last = again.getLegalMoves().get(0);
-        assertEquals(188, last.to(), "184 + 4, not 184 + 4 x 5");
+        assertEquals(187, last.to(), "183 + 4, not 183 + 4 x 5");
         assertTrue(again.reachesFinish(last));
 
         Game fromTrack = started(Difficulty.HARD, new UltraBoostDice(fixed(6, 2), fixed(6, 6)));
-        onlyPieceOut(178);
+        onlyPieceOut(177);
         fromTrack.roll(mor);
         Move crossing = fromTrack.getLegalMoves().get(0);
-        assertEquals(188, crossing.to(), "from the track the whole roll counts: 178 + 2 x 5 lands exactly in the finish");
+        assertEquals(187, crossing.to(), "from the track the whole roll counts: 177 + 2 x 5 lands exactly in the finish");
         assertTrue(fromTrack.reachesFinish(crossing));
     }
 }

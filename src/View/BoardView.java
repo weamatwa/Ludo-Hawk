@@ -329,8 +329,7 @@ public class BoardView extends JComponent {
 
     /**
      * Centre of a finished piece's spot (0 to 3) in its own triangle. Measured from the triangle's outer
-     * side: two spots near the outer corners, two further in, all beside the middle of the triangle so a
-     * piece on the color's last lane square (drawn in that middle) is never covered.
+     * side: two spots near the outer corners, two further in, all beside the middle of the triangle.
      */
     public Point2D finishSlot(PlayerColor color, int slot) {
         double[][] spots = {{0.22, -0.95}, {0.22, 0.95}, {0.60, -0.62}, {0.60, 0.62}};
@@ -498,7 +497,7 @@ public class BoardView extends JComponent {
     private void paintLane(Graphics2D g2, PlayerColor color) {
         Color tint = Theme.lighter(tone(color), 0.35);
         var lane = board.getLane(color);
-        for (int i = 0; i < lane.size() - 1; i++) {
+        for (int i = 0; i < lane.size(); i++) {
             Rectangle2D r = cellBounds(lane.get(i));
             g2.setColor(tint);
             g2.fill(r);
@@ -506,7 +505,7 @@ public class BoardView extends JComponent {
         }
     }
 
-    /** Four triangles, one per color, pointing at the finish. The last lane square sits in its triangle. */
+    /** Four triangles, one per color, pointing at the finish. A piece is only drawn in its triangle once it is home. */
     private void paintCenter(Graphics2D g2) {
         Rectangle2D area = cellBounds(6, 6, 3, 3);
         double x0 = area.getX();

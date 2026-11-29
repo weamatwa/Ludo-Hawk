@@ -270,13 +270,22 @@ class BoardCreatorTest {
             for (int i = 0; i + 1 < lane.size(); i++) {
                 assertTrue(nextTo(lane.get(i), lane.get(i + 1)));
             }
-            assertTrue(nextTo(lane.get(lane.size() - 1), b.getFinish()), c + " lane ends next to the finish");
+            Cell end = lane.get(lane.size() - 1);
+            int dRow = end.row() - b.getFinish().row();
+            int dCol = end.col() - b.getFinish().col();
+            assertTrue((dRow == 0 || dCol == 0) && Math.abs(dRow) + Math.abs(dCol) == 2,
+                    c + " lane ends right before its finish triangle, the middle 3 x 3");
+            assertEquals(Board.LANE_LENGTH, lane.size(), c + " has 5 lane squares");
+            for (Cell cell : lane) {
+                assertFalse(Math.abs(cell.row() - b.getFinish().row()) <= 1 && Math.abs(cell.col() - b.getFinish().col()) <= 1,
+                        c + " lane square " + cell + " is not inside the finish triangles (GUI-HOME-01)");
+            }
             assertEquals(route.size(), new HashSet<>(route).size(), c + " never walks a square twice");
         }
     }
 
     @ParameterizedTest(name = "{0}: {1} steps to the last arrow, {2} to the finish")
-    @CsvSource({"EASY, 50, 57", "MEDIUM, 109, 116", "HARD, 181, 188"})
+    @CsvSource({"EASY, 50, 56", "MEDIUM, 109, 115", "HARD, 181, 187"})
     @DisplayName("route lengths of each level")
     void routeLengths(Difficulty level, int toArrow, int toFinish) {
         Board b = board(level);
@@ -333,7 +342,7 @@ class BoardCreatorTest {
         assertEquals(1, b.squareAt(PlayerColor.GREEN, 57).getRing());
         assertEquals(0, b.squareAt(PlayerColor.GREEN, 58).getRing());
         assertEquals(b.getLane(PlayerColor.GREEN).get(0), b.cellAt(PlayerColor.GREEN, 110));
-        assertEquals(b.getFinish(), b.cellAt(PlayerColor.GREEN, 116));
+        assertEquals(b.getFinish(), b.cellAt(PlayerColor.GREEN, 115));
     }
 
     private static List<Cell> cells(List<Square> squares) {

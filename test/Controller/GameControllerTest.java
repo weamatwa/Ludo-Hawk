@@ -128,18 +128,18 @@ public final class GameControllerTest {
         Player mor = game.getPlayers().get(0);
         Piece piece = mor.getPiece(1);
         piece.enterBoard();
-        piece.moveTo(54);
+        piece.moveTo(53);
         Piece other = mor.getPiece(2);
         other.enterBoard();
-        other.moveTo(51);
+        other.moveTo(50);
         c.roll();
         view.getBoardView().setHovered(piece);
         check(game.getBoard().getFinish().equals(view.getBoardView().getShownTarget()), "hovering shows the finish as the landing square");
         c.pieceChosen(piece);
         check(piece.isHome(), "the piece goes into the finish");
         check(view.getTurnText().equals("Mor - Piece home, 1/4"), "the turn card says a piece got home");
-        check(view.getCountsText(mor).equals("Castle 2 | Track 0 | Home lane 1 | Finished 1"),
-                "the players list shows castle 2, home lane 1, finished 1");
+        check(view.getCountsText(mor).equals("Castle 2 | Track 1 | Home lane 0 | Finished 1"),
+                "the players list shows castle 2, track 1 (the piece on its arrow), finished 1");
         check(view.getBoardView().pieceShapes().get(piece) != null
                 && view.getBoardView().finishTriangle(mor.getColor())
                         .contains(view.getBoardView().pieceShapes().get(piece).getCenterX(),
@@ -153,12 +153,12 @@ public final class GameControllerTest {
         check(game.getCurrentPlayer() == mor, "Safa and Noy can't move, back to Mor");
         c.roll();
         Piece next = other;
-        check(view.getBoardView().getSelectable().contains(next), "a 6 from the first lane square can take the next piece home");
+        check(view.getBoardView().getSelectable().contains(next), "a 6 from its arrow (5 lane squares, then the finish) can take the next piece home");
         c.pieceChosen(next);
         check(next.isHome() && view.getTurnText().equals("Mor - Piece home, roll again") && view.isRollEnabled(),
                 "a piece home on a 6 still gives another roll");
         check(view.getCountsText(mor).equals("Castle 2 | Track 0 | Home lane 0 | Finished 2"),
-                "the lane piece moves to finished: finished 2");
+                "the piece from the arrow moves to finished: finished 2");
         c.stop();
     }
 
@@ -228,7 +228,7 @@ public final class GameControllerTest {
         c.roll();
         c.afterPause();
         check(game.getCurrentPlayer() == mor, "back to Mor");
-        mor.getPiece(1).moveTo(54);
+        mor.getPiece(1).moveTo(53);
         c.roll();
         c.pieceChosen(mor.getPiece(1));
         check(mor.getPiece(1).isHome() && view.getCountsText(mor).equals("Castle 3 | Track 0 | Home lane 0 | Finished 1"),
@@ -249,11 +249,11 @@ public final class GameControllerTest {
         for (int i = 1; i <= 3; i++) {
             Piece x = p.getPiece(i);
             x.enterBoard();
-            x.moveTo(57);
+            x.moveTo(56);
             x.reachHome();
         }
         p.getPiece(4).enterBoard();
-        p.getPiece(4).moveTo(56);
+        p.getPiece(4).moveTo(55);
     }
 
     private static void sleep(int ms) {

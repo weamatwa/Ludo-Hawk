@@ -40,7 +40,7 @@ public final class PlayerCountersTest {
         Player mor = ps.get(0);
         place(mor, 1, 12);
         place(mor, 2, 53);
-        place(mor, 3, 57).reachHome();
+        place(mor, 3, 56).reachHome();
         GamePanel p = panel(ps, 1366, 768);
         check(p.getCountsText(mor).equals("Castle 1 | Track 1 | Home lane 1 | Finished 1"), "a mix of states is shown per place");
         check(p.getCountsText(ps.get(1)).equals("Castle 4 | Track 0 | Home lane 0 | Finished 0"), "a player who hasn't moved: castle 4");

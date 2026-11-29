@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * T2.4: which moves a roll offers. A 6 on the step die can bring a piece out of the castle, whatever the multiplier
  * die shows (FR-10), and a piece already in its home lane walks the step die only (FR-22).
- * Boards: Medium's lane is steps 110-115 with the finish at 116, Hard's is 182-187 with the finish at 188.
+ * Boards: Medium's lane is steps 110-114 with the finish at 115, Hard's is 182-186 with the finish at 187.
  */
 @DisplayName("Move choices: castle exit and home-lane moves (FR-10, FR-22)")
 class MoveChoiceTest {
@@ -222,11 +222,11 @@ class MoveChoiceTest {
     @DisplayName("a lane piece reaches the finish with the exact step die, and stays there")
     void exactFinish() {
         Game g = game(Difficulty.MEDIUM, medium(3, 3));
-        Piece lane = place(1, 113);
+        Piece lane = place(1, 112);
         place(2, 40);
         g.roll(mor);
         Move last = moveOf(g, lane);
-        assertEquals(116, last.to(), "113 + 3, not 113 + 6");
+        assertEquals(115, last.to(), "112 + 3, not 112 + 6");
         assertTrue(g.reachesFinish(last));
         g.move(mor, last);
         assertTrue(lane.isHome());
@@ -236,14 +236,14 @@ class MoveChoiceTest {
     @DisplayName("a lane piece can't walk past the finish; a move there is refused and nothing changes")
     void overshootIsRefused() {
         Game g = game(Difficulty.MEDIUM, medium(3, 1));
-        Piece lane = place(1, 114);
+        Piece lane = place(1, 113);
         for (int n = 2; n <= Player.PIECES; n++) {
             mor.getPiece(n).reachHome();
         }
         g.roll(mor);
-        assertTrue(g.getLegalMoves().isEmpty(), "114 + 3 is past the finish at 116");
+        assertTrue(g.getLegalMoves().isEmpty(), "113 + 3 is past the finish at 115");
         assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
-        assertEquals(114, lane.getSteps());
+        assertEquals(113, lane.getSteps());
         assertSame(noy, g.getCurrentPlayer());
     }
 
@@ -257,7 +257,7 @@ class MoveChoiceTest {
         g.roll(mor);
         assertFalse(canMove(g, done));
         assertTrue(canMove(g, lane));
-        assertThrows(IllegalArgumentException.class, () -> g.move(mor, new Move(done, 188, 189)));
+        assertThrows(IllegalArgumentException.class, () -> g.move(mor, new Move(done, 187, 188)));
         assertTrue(done.isHome());
     }
 
@@ -308,19 +308,19 @@ class MoveChoiceTest {
     @DisplayName("when one piece can't move, the others are still offered")
     void otherPiecesStayLegal() {
         Game g = game(Difficulty.MEDIUM, medium(3, 2));
-        Piece nearlyHome = place(1, 115);
+        Piece nearlyHome = place(1, 114);
         Piece track = place(2, 30);
         g.roll(mor);
-        assertFalse(canMove(g, nearlyHome), "115 + 3 is past the finish");
+        assertFalse(canMove(g, nearlyHome), "114 + 3 is past the finish");
         assertEquals(33, moveOf(g, track).to());
         assertEquals(TurnOutcome.MUST_MOVE, g.getOutcome());
 
-        Game g2 = game(Difficulty.MEDIUM, medium(6, 3));
-        Piece farOnTrack = place(1, 105);
+        Game g2 = game(Difficulty.MEDIUM, medium(5, 3));
+        Piece farOnTrack = place(1, 106);
         Piece lane = place(2, 110);
         g2.roll(mor);
-        assertFalse(canMove(g2, farOnTrack), "105 + 12 is past the finish");
-        assertEquals(116, moveOf(g2, lane).to(), "but the lane piece walks its 6 into the finish");
+        assertFalse(canMove(g2, farOnTrack), "106 + 10 is past the finish");
+        assertEquals(115, moveOf(g2, lane).to(), "but the lane piece walks its 5 into the finish");
     }
 
     // ---------------- sixes and zero rolls (FR-11, FR-13) ----------------

@@ -111,7 +111,7 @@ public final class ResultsScreenTest {
         Player p = new Player(name, color);
         for (int i = 1; i <= home; i++) {
             p.getPiece(i).enterBoard();
-            p.getPiece(i).moveTo(57);
+            p.getPiece(i).moveTo(56);
             p.getPiece(i).reachHome();
         }
         p.setPlace(place);
