@@ -37,3 +37,7 @@ out-test/
 history.csv
 history.csv.bak
 history*.tmp
+
+# admin account file written on the first admin login (hash only, but it belongs to each copy)
+admin.txt
+admin*.tmp
