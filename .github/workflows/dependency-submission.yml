@@ -1,0 +1,68 @@
+# Reports the project's third-party dependencies to GitHub's dependency graph.
+#
+# The project has no Maven or Gradle file, so GitHub can't find its dependencies by itself. The only one is the
+# JUnit console launcher in lib/, used by test.bat / test.sh to run the JUnit tests; it isn't part of LudoHawk.jar.
+# This job checks that lib/ still holds exactly that jar (same file as on Maven Central) and submits it through the
+# Dependency Submission API. If lib/ changes, the job fails until DEPENDENCIES below is updated.
+
+name: Dependency submission
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - ".github/workflows/dependency-submission.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # the Dependency Submission API needs it; nothing else is used
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check lib/ and build the snapshot
+        env:
+          # file in lib/ | Maven package URL | SHA-256 of the jar | scope (development = only used for the tests)
+          DEPENDENCIES: |
+            junit-platform-console-standalone-1.10.2.jar|pkg:maven/org.junit.platform/junit-platform-console-standalone@1.10.2|a1de557821293ce903c213c694165fff532cf92081bac4238b9e05b35f04f43f|development
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, os, pathlib, sys
+          from datetime import datetime, timezone
+
+          declared = [line.split("|") for line in os.environ["DEPENDENCIES"].strip().splitlines()]
+          found = sorted(p.name for p in pathlib.Path("lib").glob("*.jar"))
+          if sorted(d[0] for d in declared) != found:
+              sys.exit(f"lib/ holds {found}, but DEPENDENCIES declares {[d[0] for d in declared]}")
+
+          resolved = {}
+          for name, purl, sha256, scope in declared:
+              actual = hashlib.sha256(pathlib.Path("lib", name).read_bytes()).hexdigest()
+              if actual != sha256:
+                  sys.exit(f"lib/{name} has SHA-256 {actual}, expected {sha256}")
+              resolved[purl.split("/")[-1].split("@")[0]] = {
+                  "package_url": purl, "relationship": "direct", "scope": scope}
+
+          env = os.environ
+          snapshot = {
+              "version": 0,
+              "sha": env["GITHUB_SHA"],
+              "ref": env["GITHUB_REF"],
+              "job": {"correlator": f'{env["GITHUB_WORKFLOW"]}_{env["GITHUB_JOB"]}', "id": env["GITHUB_RUN_ID"]},
+              "detector": {"name": "ludo-hawk-lib-jars", "version": "1.0.0",
+                           "url": f'{env["GITHUB_SERVER_URL"]}/{env["GITHUB_REPOSITORY"]}'},
+              "scanned": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "manifests": {"lib": {"name": "lib", "file": {"source_location": "lib"}, "resolved": resolved}},
+          }
+          pathlib.Path("snapshot.json").write_text(json.dumps(snapshot, indent=2))
+          print(json.dumps(snapshot, indent=2))
+          EOF
+
+      - name: Submit the snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/dependency-graph/snapshots" --method POST --input snapshot.json
