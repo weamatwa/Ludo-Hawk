@@ -78,8 +78,6 @@ public class SetupPanel extends JPanel {
 
         add(card);
 
-        difficulty.setOptionEnabled(Difficulty.MEDIUM, false, "Available from iteration 2");
-        difficulty.setOptionEnabled(Difficulty.HARD, false, "Available from iteration 2");
         playerCount.onChange(n -> showRows(n));
         showRows(playerCount.getSelected());
     }
