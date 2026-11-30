@@ -2,11 +2,11 @@ package View;
 
 import Model.Board;
 import Model.Cell;
+import Model.Difficulty;
 import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
 import Model.Square;
-import Model.SquareType;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -37,22 +37,31 @@ import javax.swing.JComponent;
 import javax.swing.Timer;
 
 /**
- * Draws the board from the model's {@link Board}. The board is a 15x15 grid that always stays square
- * and is scaled to fit whatever space the screen gives it.
+ * Draws the board from the model's {@link Board}: Easy on a 15x15 grid, Medium on 17x17 and Hard on 19x19
+ * ({@link Board#getGridSize()}). The board always stays square and is scaled to fit whatever space the screen
+ * gives it. The castles and the finish are placed from the board's finish square, so on the bigger boards they
+ * sit inside the extra rings just as they do on Easy.
  */
 public class BoardView extends JComponent {
 
-    public static final int GRID = 15;
     private static final int MARGIN = 12;
     /** Size of a finished piece, as a share of a square. Small enough that four fit in a triangle. */
     static final double FINISH_RADIUS = 0.17;
+    /** Grid used before a board is set. */
+    private static final int DEFAULT_GRID = 15;
 
-    /** Top left cell of each castle, matching the corners of the sample board. */
-    private static final Map<PlayerColor, Cell> CASTLES = new EnumMap<>(Map.of(
-            PlayerColor.GREEN, new Cell(0, 0),
-            PlayerColor.YELLOW, new Cell(0, 9),
-            PlayerColor.BLUE, new Cell(9, 9),
-            PlayerColor.RED, new Cell(9, 0)));
+    /** Top left cell of each 6x6 castle, counted from the finish (the middle of the board). */
+    private static final Map<PlayerColor, Cell> CASTLE_FROM_FINISH = new EnumMap<>(Map.of(
+            PlayerColor.GREEN, new Cell(-7, -7),
+            PlayerColor.YELLOW, new Cell(-7, 2),
+            PlayerColor.BLUE, new Cell(2, 2),
+            PlayerColor.RED, new Cell(2, -7)));
+
+    /** Question and surprise squares get their own colors, apart from the four player colors. */
+    private static final Color QUESTION = new Color(0x2E4C8F);
+    private static final Color QUESTION_FILL = new Color(0xE8EEFA);
+    private static final Color SURPRISE = new Color(0x8E44AD);
+    private static final Color SURPRISE_FILL = new Color(0xF4EAF8);
 
     private Board board;
     private Set<PlayerColor> playing = EnumSet.allOf(PlayerColor.class);
@@ -93,6 +102,39 @@ public class BoardView extends JComponent {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+        setToolTipText("");
+    }
+
+    /** Names the square under the mouse, so a special square can be read without knowing its symbol. */
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        Square sq = squareAt(e.getPoint());
+        return sq == null ? null : describe(sq);
+    }
+
+    /** The track square drawn under a point, or null. */
+    public Square squareAt(Point point) {
+        if (board == null) {
+            return null;
+        }
+        for (Square sq : board.getTrack()) {
+            if (cellBounds(sq.getCell()).contains(point)) {
+                return sq;
+            }
+        }
+        return null;
+    }
+
+    /** What the tooltip says about a square, or null for a plain square. */
+    public static String describe(Square sq) {
+        return switch (sq.getType()) {
+            case START -> "Start square, " + sq.getOwner().name().toLowerCase();
+            case ARROW -> "Arrow, " + sq.getOwner().name().toLowerCase();
+            case PROTECTED -> "Protected square";
+            case QUESTION -> "Question square, " + sq.getQuestionLevel().toString().toLowerCase() + " question";
+            case SURPRISE -> "Surprise square";
+            default -> null;
+        };
     }
 
     public void setBoard(Board board, List<Player> players) {
@@ -209,14 +251,19 @@ public class BoardView extends JComponent {
         return Set.copyOf(selectable);
     }
 
+    /** Cells across the board: 15 on Easy, 17 on Medium, 19 on Hard. */
+    public int gridSize() {
+        return board == null ? DEFAULT_GRID : board.getGridSize();
+    }
+
     /** Side length of one grid cell in pixels for the current size. */
     public double cellSize() {
-        return Math.max(0, Math.min(getWidth(), getHeight()) - 2 * MARGIN) / (double) GRID;
+        return Math.max(0, Math.min(getWidth(), getHeight()) - 2 * MARGIN) / (double) gridSize();
     }
 
     /** The whole board area inside this component. */
     public Rectangle2D boardBounds() {
-        double size = cellSize() * GRID;
+        double size = cellSize() * gridSize();
         return new Rectangle2D.Double((getWidth() - size) / 2, (getHeight() - size) / 2, size, size);
     }
 
@@ -230,9 +277,22 @@ public class BoardView extends JComponent {
         return new Rectangle2D.Double(b.getX() + col * s, b.getY() + row * s, cols * s, rows * s);
     }
 
+    /** Top left cell of a color's 6x6 castle. */
+    public Cell castleCorner(PlayerColor color) {
+        Cell finish = board.getFinish();
+        Cell d = CASTLE_FROM_FINISH.get(color);
+        return new Cell(finish.row() + d.row(), finish.col() + d.col());
+    }
+
+    /** The 3x3 middle of the board that holds the four finish triangles. */
+    public Rectangle2D centerBounds() {
+        Cell finish = board.getFinish();
+        return cellBounds(finish.row() - 1, finish.col() - 1, 3, 3);
+    }
+
     /** Centre of a castle's parking spot, 0 to 3. */
     public Point2D castleSlot(PlayerColor color, int slot) {
-        Cell c = CASTLES.get(color);
+        Cell c = castleCorner(color);
         double row = c.row() + (slot < 2 ? 2 : 4);
         double col = c.col() + (slot % 2 == 0 ? 2 : 4);
         Rectangle2D b = boardBounds();
@@ -312,7 +372,7 @@ public class BoardView extends JComponent {
      * lane and its tip is the middle of the board.
      */
     public Path2D finishTriangle(PlayerColor color) {
-        Rectangle2D area = cellBounds(6, 6, 3, 3);
+        Rectangle2D area = centerBounds();
         double[] u = outward(color);
         double half = area.getWidth() / 2;
         double cx = area.getCenterX();
@@ -451,7 +511,7 @@ public class BoardView extends JComponent {
     }
 
     private void paintCastle(Graphics2D g2, PlayerColor color) {
-        Cell c = CASTLES.get(color);
+        Cell c = castleCorner(color);
         Color base = tone(color);
         double s = cellSize();
         Rectangle2D outer = cellBounds(c.row(), c.col(), 6, 6);
@@ -478,10 +538,12 @@ public class BoardView extends JComponent {
 
     private void paintSquare(Graphics2D g2, Square sq) {
         Rectangle2D r = cellBounds(sq.getCell());
-        Color fill = Color.WHITE;
-        if (sq.getType() == SquareType.START) {
-            fill = tone(sq.getOwner());
-        }
+        Color fill = switch (sq.getType()) {
+            case START -> tone(sq.getOwner());
+            case QUESTION -> QUESTION_FILL;
+            case SURPRISE -> SURPRISE_FILL;
+            default -> Color.WHITE;
+        };
         g2.setColor(fill);
         g2.fill(r);
         outline(g2, r);
@@ -489,7 +551,9 @@ public class BoardView extends JComponent {
         switch (sq.getType()) {
             case START -> drawGlyph(g2, r, "#", Color.WHITE);
             case PROTECTED -> drawStar(g2, r);
-            case ARROW -> drawArrow(g2, r, sq.getOwner());
+            case ARROW -> drawArrow(g2, r, sq);
+            case QUESTION -> drawQuestion(g2, r, sq.getQuestionLevel());
+            case SURPRISE -> drawGift(g2, r);
             default -> { }
         }
     }
@@ -507,7 +571,7 @@ public class BoardView extends JComponent {
 
     /** Four triangles, one per color, pointing at the finish. A piece is only drawn in its triangle once it is home. */
     private void paintCenter(Graphics2D g2) {
-        Rectangle2D area = cellBounds(6, 6, 3, 3);
+        Rectangle2D area = centerBounds();
         double x0 = area.getX();
         double y0 = area.getY();
         double x1 = area.getMaxX();
@@ -590,10 +654,25 @@ public class BoardView extends JComponent {
         g2.draw(star);
     }
 
-    /** Arrow pointing from the arrow square into the owner's lane. */
-    private void drawArrow(Graphics2D g2, Rectangle2D r, PlayerColor owner) {
-        Cell from = board.getArrowSquare(owner).getCell();
-        Cell to = board.getLane(owner).get(0);
+    /**
+     * Where an arrow sends its owner's pieces: the first square of the next ring in, or the first lane square
+     * for the owner's last arrow.
+     */
+    public Cell arrowTarget(Square arrow) {
+        PlayerColor owner = arrow.getOwner();
+        List<Square> route = board.getRoute(owner);
+        int at = route.indexOf(arrow);
+        if (at < 0) {
+            throw new IllegalArgumentException(arrow + " isn't on the route of " + owner);
+        }
+        return at + 1 < route.size() ? route.get(at + 1).getCell() : board.getLane(owner).get(0);
+    }
+
+    /** Arrow pointing from the arrow square to the square its owner's pieces go on to. */
+    private void drawArrow(Graphics2D g2, Rectangle2D r, Square arrow) {
+        PlayerColor owner = arrow.getOwner();
+        Cell from = arrow.getCell();
+        Cell to = arrowTarget(arrow);
         double angle = Math.atan2(to.row() - from.row(), to.col() - from.col());
         double len = r.getWidth() * 0.32;
         double cx = r.getCenterX();
@@ -615,6 +694,51 @@ public class BoardView extends JComponent {
         t.setColor(tone(owner));
         t.fill(a);
         t.dispose();
+    }
+
+    /**
+     * A question mark with one, two or three dots under it for an easy, medium or hard question, so the level
+     * can be read without relying on color (NFR-08).
+     */
+    private void drawQuestion(Graphics2D g2, Rectangle2D r, Difficulty level) {
+        Font f = Theme.bold((float) (cellSize() * 0.56));
+        g2.setFont(f);
+        FontMetrics fm = g2.getFontMetrics();
+        g2.setColor(QUESTION);
+        float x = (float) (r.getCenterX() - fm.stringWidth("?") / 2.0);
+        float y = (float) (r.getCenterY() - r.getHeight() * 0.1 + (fm.getAscent() - fm.getDescent()) / 2.0);
+        g2.drawString("?", x, y);
+        int dots = level == null ? 0 : level.ordinal() + 1;
+        double d = r.getWidth() * 0.11;
+        double gap = r.getWidth() * 0.17;
+        double cy = r.getY() + r.getHeight() * 0.82;
+        double first = r.getCenterX() - gap * (dots - 1) / 2.0;
+        for (int i = 0; i < dots; i++) {
+            double cx = first + i * gap;
+            g2.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
+        }
+    }
+
+    /** A small gift box with a ribbon and a bow for a surprise square. */
+    private void drawGift(Graphics2D g2, Rectangle2D r) {
+        double w = r.getWidth();
+        double cx = r.getCenterX();
+        double box = w * 0.5;
+        double lid = w * 0.14;
+        double top = r.getCenterY() - box * 0.3;
+        double left = cx - box / 2;
+        double body = box * 0.62;
+        g2.setColor(SURPRISE);
+        g2.fill(new RoundRectangle2D.Double(left + w * 0.03, top + lid, box - w * 0.06, body, w * 0.06, w * 0.06));
+        g2.fill(new RoundRectangle2D.Double(left, top, box, lid, w * 0.05, w * 0.05));
+        double band = w * 0.08;
+        g2.setColor(Color.WHITE);
+        g2.fill(new Rectangle2D.Double(cx - band / 2, top, band, lid + body));
+        double bow = w * 0.11;
+        g2.setColor(SURPRISE);
+        g2.setStroke(new BasicStroke((float) Math.max(1, w * 0.06), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.draw(new Ellipse2D.Double(cx - bow * 1.6, top - bow * 0.9, bow * 1.4, bow));
+        g2.draw(new Ellipse2D.Double(cx + bow * 0.2, top - bow * 0.9, bow * 1.4, bow));
     }
 
     /** Player color, faded for colors nobody is playing this game. */
