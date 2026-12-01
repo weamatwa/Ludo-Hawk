@@ -503,7 +503,8 @@ public class Game {
      * @return the move made, or null when the piece couldn't go back even one square (it stood on its start square,
      *     or right after a block). Null is no move, so it mustn't set off the square the piece stands on (FR-25).
      *     The turn isn't changed: the caller goes on with it.
-     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, or the
+     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, a
+     *     question is waiting for its answer (the answer moves the piece itself, through {@link #answer}), or the
      *     piece is in its castle, home, or in its home lane
      */
     public Move moveBackward(Piece piece, int steps) {
@@ -512,6 +513,9 @@ public class Game {
         }
         if (!legalMoves.isEmpty()) {
             throw new IllegalStateException("make one of the moves for this roll first");
+        }
+        if (phase == TurnPhase.ANSWER) {
+            throw new IllegalStateException("a question is waiting: only its answer may move a piece now");
         }
         if (players.stream().noneMatch(p -> p.getPieces().contains(piece))) {
             throw new IllegalArgumentException(piece + " isn't a piece of this game");

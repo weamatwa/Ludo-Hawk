@@ -1,7 +1,9 @@
 package Controller;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,13 +26,23 @@ import Model.TurnOutcome;
 import View.GamePanel;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
+import java.awt.event.WindowEvent;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import javax.swing.AbstractButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JRadioButton;
+import javax.swing.SwingUtilities;
 import javax.swing.JTextField;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -92,8 +104,9 @@ class QuestionFlowTest {
     private record Setup(Game game, GameController controller, GamePanel view, ScriptedPrompt prompt, Piece piece, int q) { }
 
     /**
-     * A Medium game, green first. Green's piece 1 stands 2 squares before its first question square, and the dice
-     * always roll 2 x (Boost 2 - 1) = 2 steps.
+     * A Medium game, green first. Green's piece 1 stands 2 squares before a medium or hard question square, and the
+     * dice always roll 2 x (Boost 2 - 1) = 2 steps. The square is picked so that neither a right nor a wrong answer
+     * lands on another question square, so one answer settles the turn.
      */
     private static Setup medium(List<Question> bank, ScriptedPrompt prompt) {
         Game g = new Game(Difficulty.MEDIUM, List.of(new Player("Mor", PlayerColor.GREEN), new Player("Noy", PlayerColor.YELLOW)),
@@ -103,12 +116,18 @@ class QuestionFlowTest {
         g.setDice(new BoostDice(always(6, 2), always(3, 2)));
         Board b = g.getBoard();
         int q = -1;
-        for (int step = 2; step < b.stepsToArrow(PlayerColor.GREEN); step++) {
-            if (b.squareAt(PlayerColor.GREEN, step).getType() == SquareType.QUESTION) {
+        for (int step = 4; step < b.stepsToArrow(PlayerColor.GREEN) - 3 && q < 0; step++) {
+            Model.Square sq = b.squareAt(PlayerColor.GREEN, step);
+            if (sq.getType() != SquareType.QUESTION || sq.getQuestionLevel() == Difficulty.EASY) {
+                continue;
+            }
+            int steps = Game.questionSteps(sq.getQuestionLevel());
+            if (b.squareAt(PlayerColor.GREEN, step + steps).getType() != SquareType.QUESTION
+                    && b.squareAt(PlayerColor.GREEN, step - steps).getType() != SquareType.QUESTION) {
                 q = step;
-                break;
             }
         }
+        assertTrue(q > 0, "test setup: the seeded board has a medium or hard question square with no chain");
         Piece piece = g.getPlayers().get(0).getPiece(1);
         piece.enterBoard();
         piece.moveTo(q - 2);
@@ -123,39 +142,74 @@ class QuestionFlowTest {
     @Test
     @DisplayName("roll, pick the piece, land on a question square: the question of the square's level is asked and a right answer moves it on")
     void rightAnswer() {
-        Setup s = medium(BANK, new ScriptedPrompt(2, 2, 2, 2));
+        Setup s = medium(BANK, new ScriptedPrompt(2));
         Player mor = s.game().getPlayers().get(0);
         Difficulty level = s.game().getBoard().squareAt(PlayerColor.GREEN, s.q()).getQuestionLevel();
+        int steps = Game.questionSteps(level);
         s.controller().roll();
         s.controller().pieceChosen(s.piece());
-        assertEquals(1, s.prompt().asked.size());
+        assertEquals(1, s.prompt().asked.size(), "one question, no chain");
         assertEquals(level, s.prompt().asked.get(0).level());
+        assertEquals(1, s.prompt().results.size());
         AnswerResult r = s.prompt().results.get(0);
         assertTrue(r.correct());
-        int steps = Game.questionSteps(level);
-        assertEquals(s.q() + steps, r.move().to());
-        Model.Square landed = s.game().getBoard().squareAt(PlayerColor.GREEN, s.q() + steps);
-        if (landed.getType() != SquareType.QUESTION) {
-            assertEquals(s.q() + steps, s.piece().getSteps());
-            assertEquals(TurnOutcome.MOVED, s.game().getOutcome());
-            assertFalse(s.game().getCurrentPlayer() == mor, "a roll of 2 passes the turn after the answer");
-            assertTrue(s.view().isRollEnabled());
-            assertTrue(s.view().getTurnText().startsWith("Noy"));
-        }
+        assertEquals(steps, r.steps());
+        assertEquals(new Model.Move(s.piece(), s.q(), s.q() + steps), r.move());
+        assertEquals(s.q() + steps, s.piece().getSteps());
+        assertEquals(TurnOutcome.MOVED, s.game().getOutcome());
+        assertFalse(s.game().getCurrentPlayer() == mor, "a roll of 2 passes the turn after the answer");
+        assertTrue(s.view().isRollEnabled());
+        assertTrue(s.view().getTurnText().startsWith("Noy - Roll the die"), s.view().getTurnText());
     }
 
     @Test
     @DisplayName("a wrong answer moves the piece back and the next player rolls")
     void wrongAnswer() {
-        Setup s = medium(BANK, new ScriptedPrompt(0, 0, 0, 0));
+        Setup s = medium(BANK, new ScriptedPrompt(0));
+        Player mor = s.game().getPlayers().get(0);
         Difficulty level = s.game().getBoard().squareAt(PlayerColor.GREEN, s.q()).getQuestionLevel();
+        int steps = Game.questionSteps(level);
         s.controller().roll();
         s.controller().pieceChosen(s.piece());
+        assertEquals(1, s.prompt().asked.size(), "one question, no chain");
         AnswerResult r = s.prompt().results.get(0);
         assertFalse(r.correct());
-        assertEquals(Math.max(0, s.q() - Game.questionSteps(level)), r.move().to());
-        assertFalse(s.game().canAnswer(s.game().getPlayers().get(0)));
-        assertTrue(s.view().isRollEnabled() || s.game().getOutcome() == TurnOutcome.QUESTION);
+        assertEquals(new Model.Move(s.piece(), s.q(), s.q() - steps), r.move());
+        assertEquals(s.q() - steps, s.piece().getSteps());
+        assertFalse(s.game().canAnswer(mor));
+        assertEquals(TurnOutcome.MOVED, s.game().getOutcome());
+        assertFalse(s.game().getCurrentPlayer() == mor);
+        assertTrue(s.view().isRollEnabled());
+        assertTrue(s.view().getTurnText().startsWith("Noy - Roll the die"), s.view().getTurnText());
+    }
+
+    @Test
+    @DisplayName("the answer's walk is animated in its own direction: back for a wrong answer, forward for a right one")
+    void animationDirection() {
+        for (int answer : new int[] {0, 2}) {
+            GameController[] gc = new GameController[1];
+            ScriptedPrompt prompt = new ScriptedPrompt(answer) {
+                @Override
+                public void showResult(Player player, AnswerResult result) {
+                    super.showResult(player, result);
+                    gc[0].setStepDelay(60_000);   // hold the walk on its first square
+                }
+            };
+            Setup s = medium(BANK, prompt);
+            gc[0] = s.controller();
+            s.controller().roll();
+            s.controller().pieceChosen(s.piece());
+            View.BoardView bv = s.view().getBoardView();
+            bv.setSize(760, 760);
+            assertTrue(bv.isAnimating(), "a walk of 2 or 3 squares is animated");
+            java.awt.geom.Ellipse2D shape = bv.pieceShapes().get(s.piece());
+            int firstStep = answer == 2 ? s.q() + 1 : s.q() - 1;
+            assertTrue(bv.cellBounds(s.game().getBoard().cellAt(PlayerColor.GREEN, firstStep))
+                    .contains(shape.getCenterX(), shape.getCenterY()),
+                    (answer == 2 ? "right" : "wrong") + " answer: the walk starts on step " + firstStep);
+            bv.animateMove(s.piece(), List.of(), 0, () -> { });
+            s.controller().stop();
+        }
     }
 
     @Test
@@ -218,6 +272,192 @@ class QuestionFlowTest {
         assertTrue(g.getQuestions().isEmpty());
         assertSame(g, app.gameController().getGame());
         app.gameController().stop();
+    }
+
+    private static final String HEADER = "id,level,question,answer_1,answer_2,answer_3,answer_4,correct_answer\n";
+
+    private static AppController app(Path dir, Path questions) {
+        return new AppController(new HistoryFile(dir.resolve("history.csv")),
+                new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME))), new QuestionBankFile(questions));
+    }
+
+    /** Starts a game with this questions.csv and returns the warnings shown, checking the file wasn't changed. */
+    private static List<String> warningsFor(Path dir, byte[] content) throws Exception {
+        Files.createDirectories(dir);
+        Path f = dir.resolve(QuestionBankFile.FILE_NAME);
+        if (content != null) {
+            Files.write(f, content);
+        }
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
+        start(app);
+        app.gameController().stop();
+        if (content != null) {
+            assertArrayEquals(content, Files.readAllBytes(f), "the question file is never changed");
+        } else {
+            assertFalse(Files.exists(f), "a missing question file isn't created by starting a game");
+        }
+        return warnings;
+    }
+
+    @Test
+    @DisplayName("missing, empty or header-only questions.csv, or a valid one: no warning (question squares then follow FR-32)")
+    void noWarning(@TempDir Path dir) throws Exception {
+        assertEquals(List.of(), warningsFor(dir.resolve("missing"), null));
+        assertEquals(List.of(), warningsFor(dir.resolve("empty"), new byte[0]));
+        assertEquals(List.of(), warningsFor(dir.resolve("header"), HEADER.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(List.of(), warningsFor(dir.resolve("valid"),
+                (HEADER + "1,easy,Q,a,b,c,d,1\n").getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("a questions.csv with the wrong header is reported as unreadable, not as an empty bank (NFR-04)")
+    void wrongHeaderWarns(@TempDir Path dir) throws Exception {
+        List<String> w = warningsFor(dir, "foo,bar\n1,easy,Q,a,b,c,d,1\n".getBytes(StandardCharsets.UTF_8));
+        assertEquals(1, w.size());
+        assertTrue(w.get(0).contains("first line isn't the expected header"), w.get(0));
+        assertTrue(w.get(0).endsWith("Question squares won't ask any questions in this game."), w.get(0));
+    }
+
+    @Test
+    @DisplayName("a questions.csv that isn't UTF-8 is reported with the advice to save it as CSV UTF-8 (NFR-04)")
+    void notUtf8Warns(@TempDir Path dir) throws Exception {
+        List<String> w = warningsFor(dir, (HEADER + "1,easy,Caf\u00e9,a,b,c,d,1\n").getBytes(StandardCharsets.ISO_8859_1));
+        assertEquals(1, w.size());
+        assertTrue(w.get(0).contains("isn't saved as UTF-8"), w.get(0));
+        assertTrue(w.get(0).contains("CSV UTF-8"), w.get(0));
+        assertTrue(w.get(0).endsWith("Question squares won't ask any questions in this game."), w.get(0));
+    }
+
+    @Test
+    @DisplayName("a questions.csv that can't be opened at all is reported (NFR-04)")
+    void unreadableWarns(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(QuestionBankFile.FILE_NAME);
+        Files.createDirectories(f);
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
+        Game g = start(app);
+        app.gameController().stop();
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).startsWith("Couldn't read the question file"), warnings.get(0));
+        assertTrue(g.getQuestions().isEmpty());
+        assertTrue(Files.isDirectory(f), "left as it was");
+    }
+
+    @Test
+    @DisplayName("bad rows: the good questions are used, the skipped lines are named, and a fixed file stops the warning")
+    void badRowsWarn(@TempDir Path dir) throws Exception {
+        byte[] content = (HEADER + "1,easy,Q1,a,b,c,d,1\n2,medium,broken row\n3,hard,Q3,a,b,c,d,9\n4,hard,Q4,a,b,c,d,2\n")
+                .getBytes(StandardCharsets.UTF_8);
+        Path f = dir.resolve(QuestionBankFile.FILE_NAME);
+        Files.write(f, content);
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
+        Game g = start(app);
+        app.gameController().stop();
+        assertEquals(List.of("Q1", "Q4"), g.getQuestions().stream().map(Question::text).toList());
+        assertEquals(List.of("Lines 3, 4 of the question file couldn't be read, so those questions were left out of this game."
+                + "\nThe other 2 questions are used."), warnings);
+        assertArrayEquals(content, Files.readAllBytes(f), "the file is never repaired or rewritten");
+
+        Files.write(f, (HEADER + "1,easy,Q1,a,b,c,d,1\n").getBytes(StandardCharsets.UTF_8));
+        warnings.clear();
+        start(app);
+        app.gameController().stop();
+        assertEquals(List.of(), warnings, "once the file is fixed the next game starts without a warning");
+    }
+
+    @Test
+    @DisplayName("the warning text for one skipped line, and none when everything was read")
+    void warningWording() {
+        assertEquals("Line 5 of the question file couldn't be read, so that question was left out of this game.\n"
+                + "The other 1 question is used.",
+                AppController.questionFileWarning(new Model.CsvFileStore.Rows<>(List.of(BANK.get(0)), List.of(5), null)));
+        assertNull(AppController.questionFileWarning(new Model.CsvFileStore.Rows<>(BANK, List.of(), null)));
+    }
+
+    @Test
+    @DisplayName("the real question dialog: Confirm with nothing picked, or closing the window with an answer picked, doesn't answer")
+    void dialogNeedsConfirm() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "needs a screen");
+        GamePanel panel = new GamePanel();
+        Question q = BANK.get(1);
+        int[] result = {-99};
+        List<String> seen = new ArrayList<>();
+        Thread driver = new Thread(() -> {
+            try {
+                JDialog first = nextDialog(null);
+                SwingUtilities.invokeAndWait(() -> {
+                    radios(first);
+                    button(first, "Confirm").doClick();
+                });
+                JDialog second = nextDialog(first);
+                SwingUtilities.invokeAndWait(() -> {
+                    seen.add(levelText(second));
+                    radios(second).get(3).setSelected(true);
+                    second.dispatchEvent(new WindowEvent(second, WindowEvent.WINDOW_CLOSING));
+                });
+                JDialog third = nextDialog(second);
+                SwingUtilities.invokeAndWait(() -> {
+                    seen.add(levelText(third));
+                    radios(third).get(1).setSelected(true);
+                    button(third, "Confirm").doClick();
+                });
+            } catch (Exception | AssertionError e) {
+                seen.add("driver failed: " + e);
+            }
+        });
+        driver.setDaemon(true);
+        driver.start();
+        SwingUtilities.invokeAndWait(() -> result[0] = panel.askQuestion("Mor", q));
+        driver.join(10_000);
+        assertEquals(1, result[0], "only the answer confirmed with the button counts, not the one picked before closing");
+        assertEquals(2, seen.size(), seen.toString());
+        assertTrue(seen.get(0).endsWith("pick an answer first"), seen.get(0));
+        assertTrue(seen.get(1).endsWith("pick an answer and press Confirm"), seen.get(1));
+    }
+
+    private static JDialog nextDialog(JDialog previous) throws Exception {
+        long end = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < end) {
+            JDialog[] found = new JDialog[1];
+            SwingUtilities.invokeAndWait(() -> {
+                for (Window w : Window.getWindows()) {
+                    if (w instanceof JDialog d && d.isShowing() && d != previous) {
+                        found[0] = d;
+                    }
+                }
+            });
+            if (found[0] != null) {
+                return found[0];
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("no dialog showed up");
+    }
+
+    private static AbstractButton button(JDialog d, String text) {
+        List<AbstractButton> bs = new ArrayList<>();
+        collect(d.getContentPane(), AbstractButton.class, bs);
+        return bs.stream().filter(x -> text.equals(x.getText())).findFirst().orElseThrow();
+    }
+
+    private static List<JRadioButton> radios(JDialog d) {
+        List<JRadioButton> rs = new ArrayList<>();
+        collect(d.getContentPane(), JRadioButton.class, rs);
+        if (rs.size() != 4) {
+            throw new AssertionError("four answers to pick from, got " + rs.size());
+        }
+        return rs;
+    }
+
+    private static String levelText(JDialog d) {
+        List<JLabel> labels = new ArrayList<>();
+        collect(d.getContentPane(), JLabel.class, labels);
+        return labels.stream().map(JLabel::getText).filter(t -> t != null && t.contains("question for")).findFirst().orElse("");
     }
 
     /** Fills in two players on the real setup screen and presses Start Game. */

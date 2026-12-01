@@ -255,8 +255,8 @@ public class GamePanel extends JPanel {
 
     /**
      * Shows a question square's question to everyone at the computer; only {@code playerName} answers (FR-30, answer
-     * 55). The player picks one answer and confirms it, with no time limit. The window can't be closed without an
-     * answer, since the turn can't go on without one.
+     * 55). The player picks one answer and confirms it, with no time limit. Only Confirm with an answer picked counts:
+     * closing the window (X or Esc) just shows the question again, since the turn can't go on without an answer.
      *
      * @return index of the confirmed answer, 0 to 3
      */
@@ -286,16 +286,30 @@ public class GamePanel extends JPanel {
         }
         Object[] confirm = {"Confirm"};
         while (true) {
-            JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this), content, "Question",
+            int pressed = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this), content, "Question",
                     JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, confirm, confirm[0]);
+            int picked = -1;
             for (int i = 0; i < options.size(); i++) {
                 if (options.get(i).isSelected()) {
-                    return i;
+                    picked = i;
                 }
             }
-            level.setText(question.level() + " question for " + playerName + ": pick an answer first");
+            if (pressed == 0 && picked >= 0) {
+                return picked;
+            }
+            String hint = pressed == 0 ? "pick an answer first" : "pick an answer and press Confirm";
+            level.setText(question.level() + " question for " + playerName + ": " + hint);
             level.setForeground(Theme.ERROR);
         }
+    }
+
+    /**
+     * questions.csv couldn't be read, or only in part (NFR-04). Said once when the game starts, so a damaged file
+     * isn't mistaken for an empty question bank.
+     */
+    public void showQuestionFileWarning(String message) {
+        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message, "Question file",
+                JOptionPane.WARNING_MESSAGE);
     }
 
     /** Says whether the answer was right, which answer is correct, and how far the piece moves because of it. */

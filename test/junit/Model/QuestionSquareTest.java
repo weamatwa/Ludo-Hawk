@@ -487,6 +487,39 @@ class QuestionSquareTest {
         assertThrows(IllegalStateException.class, () -> g.answer(p, RIGHT), "answered only once");
     }
 
+    @Test
+    @DisplayName("while a question waits, moveBackward is refused; the wrong answer still moves the piece back; afterwards it works again")
+    void moveBackwardWaitsForTheAnswer() {
+        Game g = plainEasy(PlayerColor.GREEN);
+        Player p = g.getCurrentPlayer();
+        mark(g, PlayerColor.GREEN, 20, Difficulty.HARD);
+        Piece piece = put(p, 1, 18);
+        Piece other = put(p, 2, 30);
+        g.setDice(dice(Difficulty.EASY, 2));
+        rollAndMove(g, piece);
+        Question asked = g.getPendingQuestion();
+        assertThrows(IllegalStateException.class, () -> g.moveBackward(piece, 3), "not the question piece");
+        assertThrows(IllegalStateException.class, () -> g.moveBackward(other, 1), "nor any other piece");
+        assertEquals(20, piece.getSteps());
+        assertEquals(30, other.getSteps());
+        assertSame(asked, g.getPendingQuestion(), "the question is still waiting");
+        assertEquals(TurnOutcome.QUESTION, g.getOutcome());
+        assertTrue(g.canAnswer(p));
+
+        AnswerResult r = g.answer(p, WRONG);
+        assertEquals(new Move(piece, 20, 17), r.move(), "the wrong answer itself still moves it back 3 (FR-31)");
+        assertEquals(17, piece.getSteps());
+        assertEquals(TurnOutcome.MOVED, g.getOutcome());
+        assertEquals(TurnPhase.ROLL, g.getPhase());
+        Player next = g.getCurrentPlayer();
+        assertFalse(next == p, "the turn passed after the answer");
+
+        Move back = g.moveBackward(other, 2);
+        assertEquals(new Move(other, 30, 28), back, "with no question waiting, moving back works as before");
+        assertSame(next, g.getCurrentPlayer(), "and doesn't change the turn");
+        assertTrue(g.canRoll(next));
+    }
+
     // ---- the bank (FR-27, FR-28, FR-32)
 
     @Test
