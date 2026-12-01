@@ -12,6 +12,11 @@ public enum TurnOutcome {
     THIRD_SIX,
     /** The player moved and the turn went to the next player. */
     MOVED,
+    /**
+     * The piece landed on a question square and the same player has to answer {@link Game#getPendingQuestion()}
+     * before anything else happens (FR-28). The roll again or the next player's turn comes after the answer.
+     */
+    QUESTION,
     /** The player's last piece got home: they have a place and no more turns (FR-38). */
     PLAYER_FINISHED,
     /** Everyone but one player finished, the game is over (FR-39). */

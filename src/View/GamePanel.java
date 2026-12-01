@@ -1,10 +1,12 @@
 package View;
 
+import Model.AnswerResult;
 import Model.Board;
 import Model.Difficulty;
 import Model.Piece;
 import Model.PieceCounts;
 import Model.Player;
+import Model.Question;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -24,9 +26,13 @@ import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.SwingUtilities;
 
 /** The game screen: the board on the left, turn info, die and players on the right. */
 public class GamePanel extends JPanel {
@@ -245,6 +251,101 @@ public class GamePanel extends JPanel {
 
     public BoardView getBoardView() {
         return boardView;
+    }
+
+    /**
+     * Shows a question square's question to everyone at the computer; only {@code playerName} answers (FR-30, answer
+     * 55). The player picks one answer and confirms it, with no time limit. Only Confirm with an answer picked counts:
+     * closing the window (X or Esc) just shows the question again, since the turn can't go on without an answer.
+     *
+     * @return index of the confirmed answer, 0 to 3
+     */
+    public int askQuestion(String playerName, Question question) {
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        JLabel level = new JLabel(question.level() + " question for " + playerName);
+        level.setFont(Theme.bold(13));
+        level.setForeground(Theme.MUTED);
+        JLabel text = new JLabel("<html><body style='width:360px'>" + escape(question.text()) + "</body></html>");
+        text.setFont(Theme.body(16));
+        text.setForeground(Theme.TEXT);
+        content.add(level);
+        content.add(Box.createVerticalStrut(8));
+        content.add(text);
+        content.add(Box.createVerticalStrut(12));
+        ButtonGroup group = new ButtonGroup();
+        List<JRadioButton> options = new ArrayList<>();
+        for (int i = 0; i < question.answers().size(); i++) {
+            JRadioButton option = new JRadioButton("<html><body style='width:340px'>" + (i + 1) + ". "
+                    + escape(question.answers().get(i)) + "</body></html>");
+            option.setFont(Theme.body(14));
+            option.setOpaque(false);
+            group.add(option);
+            options.add(option);
+            content.add(option);
+        }
+        Object[] confirm = {"Confirm"};
+        while (true) {
+            int pressed = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this), content, "Question",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, confirm, confirm[0]);
+            int picked = -1;
+            for (int i = 0; i < options.size(); i++) {
+                if (options.get(i).isSelected()) {
+                    picked = i;
+                }
+            }
+            if (pressed == 0 && picked >= 0) {
+                return picked;
+            }
+            String hint = pressed == 0 ? "pick an answer first" : "pick an answer and press Confirm";
+            level.setText(question.level() + " question for " + playerName + ": " + hint);
+            level.setForeground(Theme.ERROR);
+        }
+    }
+
+    /**
+     * questions.csv couldn't be read, or only in part (NFR-04). Said once when the game starts, so a damaged file
+     * isn't mistaken for an empty question bank.
+     */
+    public void showQuestionFileWarning(String message) {
+        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message, "Question file",
+                JOptionPane.WARNING_MESSAGE);
+    }
+
+    /** Says whether the answer was right, which answer is correct, and how far the piece moves because of it. */
+    public void showAnswer(String playerName, AnswerResult result) {
+        int steps = result.steps();
+        int moved = result.moved();
+        String direction = result.correct() ? "forward" : "back";
+        String movement;
+        if (moved == steps) {
+            movement = "The piece moves " + squares(moved) + " " + direction + ".";
+        } else if (moved == 0) {
+            movement = "The piece can't move " + direction + ", so it stays where it is.";
+        } else {
+            movement = "The piece moves only " + squares(moved) + " " + direction + ".";
+        }
+        String message = result.correct()
+                ? "Correct, " + playerName + "!\n" + movement
+                : "Wrong answer. The correct answer is:\n" + result.question().correctAnswerText() + "\n\n" + movement;
+        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message,
+                result.correct() ? "Correct" : "Wrong", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** The question bank has no question of this level, so none is asked and the piece stays (FR-32). */
+    public void showNoQuestion(Difficulty level) {
+        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this),
+                "There is no " + level.getCsvName() + " question in the question bank, so no question is asked.\n"
+                        + "The piece stays where it is.",
+                "No question", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private static String squares(int n) {
+        return n + (n == 1 ? " square" : " squares");
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
     }
 
     public boolean isRollEnabled() {

@@ -1,12 +1,15 @@
 package Controller;
 
+import Model.AnswerResult;
 import Model.Cell;
 import Model.DiceRoll;
+import Model.Difficulty;
 import Model.Game;
 import Model.GameResult;
 import Model.Move;
 import Model.Piece;
 import Model.Player;
+import Model.Question;
 import Model.TurnOutcome;
 import View.GamePanel;
 import View.ResultsPanel;
@@ -30,7 +33,22 @@ public class GameController {
     static final int PASS_DELAY_MS = 1200;
     static final int STEP_MS = 110;
 
+    /**
+     * Asks a question square's question and shows how it went. The game screen does it with dialogs; the tests answer
+     * by themselves.
+     */
+    interface QuestionPrompt {
+        /** Index (0 to 3) of the answer the player confirmed. */
+        int ask(Player player, Question question);
+
+        void showResult(Player player, AnswerResult result);
+
+        /** The bank has no question of this level (FR-32). */
+        void showNoQuestion(Player player, Difficulty level);
+    }
+
     private final GamePanel view;
+    private QuestionPrompt prompt;
     private final Runnable onLeave;
     private final Consumer<GameResult> onGameOver;
     private final Timer clockTimer;
@@ -46,6 +64,22 @@ public class GameController {
         this.clockTimer = new Timer(500, e -> showClock());
         this.passTimer = new Timer(PASS_DELAY_MS, e -> afterPause());
         passTimer.setRepeats(false);
+        this.prompt = new QuestionPrompt() {
+            @Override
+            public int ask(Player player, Question question) {
+                return view.askQuestion(player.getName(), question);
+            }
+
+            @Override
+            public void showResult(Player player, AnswerResult result) {
+                view.showAnswer(player.getName(), result);
+            }
+
+            @Override
+            public void showNoQuestion(Player player, Difficulty level) {
+                view.showNoQuestion(level);
+            }
+        };
         view.onRoll(e -> roll());
         view.onPieceClicked(this::pieceChosen);
         view.onLeave(e -> confirmLeave());
@@ -69,6 +103,11 @@ public class GameController {
     /** 0 makes moves jump straight to their square (used by the tests). */
     void setStepDelay(int ms) {
         this.stepMs = ms;
+    }
+
+    /** Replaces the question dialogs (used by the tests). */
+    void setQuestionPrompt(QuestionPrompt prompt) {
+        this.prompt = prompt;
     }
 
     void roll() {
@@ -109,7 +148,11 @@ public class GameController {
     private void showOutcome(Player player) {
         TurnOutcome outcome = game.getOutcome();
         view.refreshPieces();
+        if (game.getMissingQuestionLevel() != null) {
+            prompt.showNoQuestion(player, game.getMissingQuestionLevel());
+        }
         switch (outcome) {
+            case QUESTION -> askQuestion(player);
             case MUST_MOVE -> {
                 Set<Piece> pieces = game.getLegalMoves().stream().map(Move::piece).collect(Collectors.toSet());
                 Map<Piece, Cell> targets = new HashMap<>();
@@ -131,6 +174,31 @@ public class GameController {
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
             case MOVED -> showTurn();
         }
+    }
+
+    /**
+     * The piece landed on a question square: the player answers, the piece walks forward or back by the answer, and
+     * the turn goes on from wherever it lands, which may be another question square (FR-28 to FR-31).
+     */
+    private void askQuestion(Player player) {
+        Piece piece = game.getQuestionPiece();
+        view.setSelectablePieces(Set.of());
+        view.setMoveTargets(Map.of());
+        view.setRollEnabled(false);
+        view.setTurn(player, "Answer the " + game.getPendingQuestion().level().getCsvName() + " question");
+        int chosen = prompt.ask(player, game.getPendingQuestion());
+        AnswerResult result = game.answer(player, chosen);
+        prompt.showResult(player, result);
+        Move moved = result.move();
+        List<Cell> path = moved == null ? List.of()
+                : game.getBoard().path(piece.getColor(), moved.from(), moved.to());
+        view.animateMove(piece, path, stepMs, () -> {
+            if (piece.isHome()) {
+                showPieceHome(player);
+            } else {
+                showOutcome(player);
+            }
+        });
     }
 
     /** A piece just reached the finish: say so, then carry on with the roll again or the next player. */

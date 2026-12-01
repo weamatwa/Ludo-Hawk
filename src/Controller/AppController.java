@@ -2,9 +2,12 @@ package Controller;
 
 import Model.AdminAccountFile;
 import Model.AdminAuth;
+import Model.CsvFileStore;
 import Model.Game;
 import Model.GameResult;
 import Model.HistoryFile;
+import Model.Question;
+import Model.QuestionBankFile;
 import View.AdminLoginPanel;
 import View.AdminPanel;
 import View.GamePanel;
@@ -13,6 +16,9 @@ import View.MainFrame;
 import View.MainMenuPanel;
 import View.ResultsPanel;
 import View.SetupPanel;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** Owns the main window and moves the user between screens. */
 public class AppController {
@@ -36,6 +42,8 @@ public class AppController {
     private final GameController gameController;
     private final HistoryController history;
     private final AdminController admin;
+    private final QuestionBankFile questionBank;
+    private Consumer<String> questionFileWarnings = gamePanel::showQuestionFileWarning;
 
     public AppController() {
         this(new HistoryFile(HistoryFile.defaultPath()));
@@ -48,6 +56,12 @@ public class AppController {
 
     /** The tests also pass their own admin login, with an admin file in a temp folder and a clock they control. */
     AppController(HistoryFile historyFile, AdminAuth adminAuth) {
+        this(historyFile, adminAuth, new QuestionBankFile(QuestionBankFile.defaultPath()));
+    }
+
+    /** And their own question bank file, so a game's question squares ask from known questions. */
+    AppController(HistoryFile historyFile, AdminAuth adminAuth, QuestionBankFile questionBank) {
+        this.questionBank = questionBank;
         history = new HistoryController(historyFile);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
@@ -79,9 +93,46 @@ public class AppController {
         frame.showScreen(MENU);
     }
 
+    /**
+     * The question bank is read again for every new game, so changes made on the management screen reach the next game
+     * (answer 53). A missing file or one with no questions of a level means question squares of that level ask
+     * nothing (FR-32).
+     */
     private void gameReady(Game game) {
+        CsvFileStore.Rows<Question> rows = questionBank.load();
+        game.useQuestions(rows.records());
         gameController.start(game);
         frame.showScreen(GAME);
+        String warning = questionFileWarning(rows);
+        if (warning != null) {
+            questionFileWarnings.accept(warning);
+        }
+    }
+
+    /**
+     * What to tell the players when questions.csv couldn't be read, or only in part (NFR-04), so a damaged file never
+     * looks like an empty bank. Null when the file was read in full, and also when it is missing or has no questions
+     * yet: then each question square says there is no question of its level (FR-32). The file itself is never changed.
+     */
+    static String questionFileWarning(CsvFileStore.Rows<Question> rows) {
+        if (rows.error() != null) {
+            return rows.error() + "\nQuestion squares won't ask any questions in this game.";
+        }
+        if (rows.skippedRows() > 0) {
+            List<Integer> lines = rows.skippedLines();
+            String which = lines.size() == 1 ? "Line " + lines.get(0) + " of the question file couldn't be read"
+                    : "Lines " + lines.stream().map(String::valueOf).collect(Collectors.joining(", "))
+                            + " of the question file couldn't be read";
+            return which + ", so " + (lines.size() == 1 ? "that question was" : "those questions were")
+                    + " left out of this game.\nThe other " + rows.records().size() + " "
+                    + (rows.records().size() == 1 ? "question is" : "questions are") + " used.";
+        }
+        return null;
+    }
+
+    /** Replaces the warning dialog (used by the tests). */
+    void onQuestionFileWarning(Consumer<String> warnings) {
+        this.questionFileWarnings = warnings;
     }
 
     /** The game is over: save it to the history and show the places. */
@@ -121,6 +172,10 @@ public class AppController {
 
     MainMenuPanel menuPanel() {
         return menu;
+    }
+
+    SetupPanel setupPanel() {
+        return setup;
     }
 
     AdminController adminController() {

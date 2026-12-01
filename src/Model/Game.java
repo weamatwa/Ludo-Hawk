@@ -34,6 +34,12 @@ public class Game {
     private Instant startTime;
     private Instant endTime;
 
+    /** The question bank this game asks from, read once when the game starts (answer 53). */
+    private List<Question> questions = List.of();
+    private Question pendingQuestion;
+    private Piece questionPiece;
+    private Difficulty missingQuestionLevel;
+
     public Game(Difficulty difficulty, List<Player> players) {
         this(difficulty, players, Clock.systemDefaultZone());
     }
@@ -75,6 +81,19 @@ public class Game {
     }
 
     /**
+     * The questions this game's question squares ask from (FR-27, FR-28). Only valid questions are kept. Changes made
+     * to the bank later only reach the next game (answer 53), so the game keeps its own copy.
+     */
+    public void useQuestions(List<Question> bank) {
+        this.questions = bank.stream().filter(q -> q != null && q.isValid()).toList();
+    }
+
+    /** The questions this game asks from. */
+    public List<Question> getQuestions() {
+        return questions;
+    }
+
+    /**
      * Builds a new board (protected squares are drawn again every game), puts every piece in its castle,
      * gives the first turn to the first player and starts the clock.
      */
@@ -94,6 +113,8 @@ public class Game {
         outcome = null;
         sixesInRow = 0;
         lastCaptured = null;
+        clearQuestion();
+        missingQuestionLevel = null;
         startTime = clock.instant();
         endTime = null;
     }
@@ -145,6 +166,29 @@ public class Game {
         return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.MOVE;
     }
 
+    /** Only the player whose piece landed on a question square may answer it, and only while it waits (FR-30). */
+    public boolean canAnswer(Player player) {
+        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.ANSWER;
+    }
+
+    /** The question the current player has to answer now, or null when no question is waiting. */
+    public Question getPendingQuestion() {
+        return pendingQuestion;
+    }
+
+    /** The piece standing on the question square whose question is waiting, or null. */
+    public Piece getQuestionPiece() {
+        return questionPiece;
+    }
+
+    /**
+     * The level of the question square the last move landed on when the bank had no question of that level, or null.
+     * The piece then just stays where it is and the turn goes on (FR-32); the screen shows an error.
+     */
+    public Difficulty getMissingQuestionLevel() {
+        return missingQuestionLevel;
+    }
+
     /** What the last roll or move led to. Null before the first roll. */
     public TurnOutcome getOutcome() {
         return outcome;
@@ -166,6 +210,7 @@ public class Game {
             throw new IllegalStateException(player + " can't roll now");
         }
         lastRoll = dice.roll();
+        missingQuestionLevel = null;
         if (lastRoll.isSix() && ++sixesInRow == 3) {
             outcome = TurnOutcome.THIRD_SIX;
             passTurn();
@@ -205,6 +250,10 @@ public class Game {
      * good (FR-24). A piece that lands on a lone opponent piece eats it (FR-18). Only a 6 gives another roll,
      * not eating a piece or reaching the finish (FR-11, FR-12), and a player whose last piece just got home
      * doesn't roll again.
+     * <p>
+     * A piece that lands on a question square eats first and is then asked a question of the square's level
+     * (FR-28, FR-29, answers 44 and 59): the outcome is {@link TurnOutcome#QUESTION} and the turn waits for
+     * {@link #answer}. The roll again for a 6, or the next player's turn, comes after the answer.
      */
     public void move(Player player, Move move) {
         if (!canMove(player)) {
@@ -214,6 +263,7 @@ public class Game {
             throw new IllegalArgumentException(move + " is not a legal move for this roll");
         }
         lastCaptured = null;
+        missingQuestionLevel = null;
         if (move.leavesCastle()) {
             move.piece().enterBoard();
         } else {
@@ -223,6 +273,116 @@ public class Game {
             }
         }
         legalMoves = List.of();
+        if (!move.leavesCastle() && askQuestionAt(move.piece())) {
+            return;
+        }
+        endMove(player);
+    }
+
+    /**
+     * The player answers the waiting question with answer {@code chosen} (0 to 3), once and with no time limit (FR-30).
+     * A correct answer moves the piece forward 1, 2 or 3 squares for an easy, medium or hard question, and a wrong
+     * answer moves it back the same number (FR-31). Going forward it keeps the exact-finish rule (answer 33) and stops
+     * before an opponent's double block; going back works like {@link #moveBackward}. Where it lands it eats a lone
+     * opponent piece, and landing on another question square asks that square's question at once (FR-25, answers 28,
+     * 62 and 67). Otherwise the turn goes on as after any move: another roll after a 6, else the next player.
+     *
+     * @throws IllegalStateException if no question is waiting for this player
+     * @throws IllegalArgumentException if {@code chosen} isn't one of the four answers
+     */
+    public AnswerResult answer(Player player, int chosen) {
+        if (!canAnswer(player)) {
+            throw new IllegalStateException(player + " has no question to answer now");
+        }
+        if (chosen < 0 || chosen >= Question.ANSWERS) {
+            throw new IllegalArgumentException("no answer " + chosen);
+        }
+        Question question = pendingQuestion;
+        Piece piece = questionPiece;
+        boolean correct = question.isCorrect(chosen);
+        int steps = questionSteps(question.level());
+        clearQuestion();
+        phase = TurnPhase.ROLL;
+        missingQuestionLevel = null;
+        Move moved = correct ? moveForward(piece, steps) : moveBackward(piece, steps);
+        AnswerResult result = new AnswerResult(question, chosen, correct, steps, moved);
+        if (moved != null && askQuestionAt(piece)) {
+            return result;
+        }
+        endMove(player);
+        return result;
+    }
+
+    /** Squares a question is worth, forward for a correct answer and back for a wrong one (FR-31). */
+    public static int questionSteps(Difficulty level) {
+        return switch (level) {
+            case EASY -> 1;
+            case MEDIUM -> 2;
+            case HARD -> 3;
+        };
+    }
+
+    /**
+     * If the piece stands on a question square, picks a random question of the square's level and waits for the
+     * answer (FR-28; a question may come up again in the same game, answer 13). With no question of that level in the
+     * bank nothing is asked from another level and the piece stays (FR-32). Only the square the piece landed on
+     * counts, so a piece that didn't move never asks again (FR-25, answer 81).
+     *
+     * @return true when a question is now waiting
+     */
+    private boolean askQuestionAt(Piece piece) {
+        Square square = board.squareAt(piece.getColor(), piece.getSteps());
+        if (!piece.isOnBoard() || square == null || square.getType() != SquareType.QUESTION) {
+            return false;
+        }
+        Difficulty level = square.getQuestionLevel();
+        List<Question> ofLevel = questions.stream().filter(q -> q.level() == level).toList();
+        if (ofLevel.isEmpty()) {
+            missingQuestionLevel = level;
+            return false;
+        }
+        pendingQuestion = ofLevel.get(random.nextInt(ofLevel.size()));
+        questionPiece = piece;
+        phase = TurnPhase.ANSWER;
+        outcome = TurnOutcome.QUESTION;
+        return true;
+    }
+
+    private void clearQuestion() {
+        pendingQuestion = null;
+        questionPiece = null;
+    }
+
+    /**
+     * Walks a piece forward for a correct answer. The exact-finish rule holds here too (FR-23, answer 33), though a
+     * question square is never close enough to the finish for it to matter: the home lane has no question squares.
+     * An opponent's double block stops it on the square before the block (FR-20).
+     *
+     * @return the move made, or null when the piece couldn't go forward even one square
+     */
+    private Move moveForward(Piece piece, int steps) {
+        lastCaptured = null;
+        int from = piece.getSteps();
+        int to = from + steps;
+        if (to > board.stepsToFinish(piece.getColor())) {
+            return null;
+        }
+        int block = firstBlock(piece.getColor(), from, to);
+        if (block >= 0) {
+            to = block - 1;
+        }
+        if (to <= from) {
+            return null;
+        }
+        land(piece, to);
+        if (to == board.stepsToFinish(piece.getColor())) {
+            piece.reachHome();
+        }
+        return new Move(piece, from, to);
+    }
+
+    /** After a move, and after the answer to any question it led to: the player's place, another roll, or the next player. */
+    private void endMove(Player player) {
         if (player.isFinished() && player.getPlace() == 0) {
             finish(player);
             return;
@@ -343,7 +503,8 @@ public class Game {
      * @return the move made, or null when the piece couldn't go back even one square (it stood on its start square,
      *     or right after a block). Null is no move, so it mustn't set off the square the piece stands on (FR-25).
      *     The turn isn't changed: the caller goes on with it.
-     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, or the
+     * @throws IllegalStateException if the game hasn't started, a roll's moves are still waiting to be made, a
+     *     question is waiting for its answer (the answer moves the piece itself, through {@link #answer}), or the
      *     piece is in its castle, home, or in its home lane
      */
     public Move moveBackward(Piece piece, int steps) {
@@ -352,6 +513,9 @@ public class Game {
         }
         if (!legalMoves.isEmpty()) {
             throw new IllegalStateException("make one of the moves for this roll first");
+        }
+        if (phase == TurnPhase.ANSWER) {
+            throw new IllegalStateException("a question is waiting: only its answer may move a piece now");
         }
         if (players.stream().noneMatch(p -> p.getPieces().contains(piece))) {
             throw new IllegalArgumentException(piece + " isn't a piece of this game");

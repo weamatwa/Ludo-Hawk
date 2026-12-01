@@ -256,9 +256,18 @@ public class Board {
         return route.get(steps);
     }
 
-    /** Every square a piece passes through going from {@code from} to {@code to}, ending on the target. */
+    /**
+     * Every square a piece passes through going from {@code from} to {@code to}, ending on the target. Works backward
+     * too, for a piece sent back by a wrong answer.
+     */
     public List<Cell> path(PlayerColor color, int from, int to) {
         List<Cell> cells = new ArrayList<>();
+        if (to < from) {
+            for (int s = from - 1; s >= Math.max(to, 0); s--) {
+                cells.add(cellAt(color, s));
+            }
+            return cells;
+        }
         for (int s = Math.max(from + 1, 0); s <= to; s++) {
             cells.add(cellAt(color, s));
         }
