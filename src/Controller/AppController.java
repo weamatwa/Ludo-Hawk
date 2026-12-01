@@ -5,6 +5,7 @@ import Model.AdminAuth;
 import Model.Game;
 import Model.GameResult;
 import Model.HistoryFile;
+import Model.QuestionBankFile;
 import View.AdminLoginPanel;
 import View.AdminPanel;
 import View.GamePanel;
@@ -36,6 +37,7 @@ public class AppController {
     private final GameController gameController;
     private final HistoryController history;
     private final AdminController admin;
+    private final QuestionBankFile questionBank;
 
     public AppController() {
         this(new HistoryFile(HistoryFile.defaultPath()));
@@ -48,6 +50,12 @@ public class AppController {
 
     /** The tests also pass their own admin login, with an admin file in a temp folder and a clock they control. */
     AppController(HistoryFile historyFile, AdminAuth adminAuth) {
+        this(historyFile, adminAuth, new QuestionBankFile(QuestionBankFile.defaultPath()));
+    }
+
+    /** And their own question bank file, so a game's question squares ask from known questions. */
+    AppController(HistoryFile historyFile, AdminAuth adminAuth, QuestionBankFile questionBank) {
+        this.questionBank = questionBank;
         history = new HistoryController(historyFile);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
@@ -79,7 +87,13 @@ public class AppController {
         frame.showScreen(MENU);
     }
 
+    /**
+     * The question bank is read again for every new game, so changes made on the management screen reach the next game
+     * (answer 53). A missing file or one with no questions of a level means question squares of that level ask
+     * nothing (FR-32).
+     */
     private void gameReady(Game game) {
+        game.useQuestions(questionBank.load().records());
         gameController.start(game);
         frame.showScreen(GAME);
     }
@@ -121,6 +135,10 @@ public class AppController {
 
     MainMenuPanel menuPanel() {
         return menu;
+    }
+
+    SetupPanel setupPanel() {
+        return setup;
     }
 
     AdminController adminController() {
