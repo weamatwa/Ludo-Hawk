@@ -262,16 +262,59 @@ class QuestionFlowTest {
         app.gameController().stop();
     }
 
+    /*
+     * Changed by T2.7. Until T2.7 a missing questions.csv stayed missing and the game had no questions. The team
+     * decision recorded for T2.7 is that a missing questions.csv is created from the built-in questions, so the jar works
+     * on its own on any computer. The test now checks that the file is created with exactly those questions and that the
+     * game asks from them, with no warning.
+     */
     @Test
-    @DisplayName("no questions.csv: the game starts with no questions instead of failing")
-    void appWithoutBankFile(@TempDir Path dir) {
-        AppController app = new AppController(new HistoryFile(dir.resolve("history.csv")),
-                new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME))),
-                new QuestionBankFile(dir.resolve(QuestionBankFile.FILE_NAME)));
+    @DisplayName("no questions.csv: it is created with the built-in questions and the game asks from them (T2.7)")
+    void appWithoutBankFile(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(QuestionBankFile.FILE_NAME);
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
         Game g = start(app);
-        assertTrue(g.getQuestions().isEmpty());
         assertSame(g, app.gameController().getGame());
         app.gameController().stop();
+        assertEquals(Model.BuiltInQuestions.all(), g.getQuestions());
+        assertTrue(Files.isRegularFile(f), "questions.csv was created next to the game");
+        Model.CsvFileStore.Rows<Question> rows = new QuestionBankFile(f).load();
+        assertEquals(Model.BuiltInQuestions.all(), rows.records());
+        assertEquals(0, rows.skippedRows());
+        assertNull(rows.error());
+        assertEquals(List.of(), warnings);
+        try (var leftovers = Files.list(dir)) {
+            assertTrue(leftovers.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")), "no temporary file is left");
+        }
+    }
+
+    @Test
+    @DisplayName("a questions.csv that the admin emptied, or that is damaged, is never replaced by the built-in questions")
+    void existingFileIsNeverReplaced(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve(QuestionBankFile.FILE_NAME);
+        Files.write(f, HEADER.getBytes(StandardCharsets.UTF_8));
+        Game g = start(app(dir, f));
+        assertTrue(g.getQuestions().isEmpty(), "a header-only file stays the bank, so there are no questions");
+        assertArrayEquals(HEADER.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(f));
+    }
+
+    @Test
+    @DisplayName("questions.csv missing and its folder missing too, so it can't be created: a warning says so and the game still starts")
+    void cannotCreateWarns(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve("no-such-folder").resolve(QuestionBankFile.FILE_NAME);
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
+        Game g = start(app);
+        app.gameController().stop();
+        assertTrue(g.getQuestions().isEmpty());
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).startsWith("The question file questions.csv was missing and couldn't be created"),
+                warnings.get(0));
+        assertTrue(warnings.get(0).endsWith("Question squares won't ask any questions in this game."), warnings.get(0));
+        assertFalse(Files.exists(f.getParent()), "nothing is created");
     }
 
     private static final String HEADER = "id,level,question,answer_1,answer_2,answer_3,answer_4,correct_answer\n";
@@ -296,13 +339,15 @@ class QuestionFlowTest {
         if (content != null) {
             assertArrayEquals(content, Files.readAllBytes(f), "the question file is never changed");
         } else {
-            assertFalse(Files.exists(f), "a missing question file isn't created by starting a game");
+            // changed by T2.7: a missing questions.csv is now created from the built-in questions (team decision)
+            assertEquals(Model.BuiltInQuestions.all(), new QuestionBankFile(f).load().records(),
+                    "a missing question file is created with the built-in questions");
         }
         return warnings;
     }
 
     @Test
-    @DisplayName("missing, empty or header-only questions.csv, or a valid one: no warning (question squares then follow FR-32)")
+    @DisplayName("missing (then created), empty or header-only questions.csv, or a valid one: no warning")
     void noWarning(@TempDir Path dir) throws Exception {
         assertEquals(List.of(), warningsFor(dir.resolve("missing"), null));
         assertEquals(List.of(), warningsFor(dir.resolve("empty"), new byte[0]));
