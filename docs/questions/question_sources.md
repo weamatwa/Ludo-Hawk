@@ -38,7 +38,7 @@ The levels:
 
 ## Authors
 
-The questions were drafted for the team from the lectures. The Scrum task asks every member to write at least 8 questions. Who wrote, checked or replaced which question still has to be confirmed by the team; it isn't recorded here yet.
+The questions were drafted for the team from the lectures. The Scrum task asks every member to write at least 8 questions. Who wrote, checked or replaced which question still has to be confirmed by the team. The subtasks T2.7.1-T2.7.4, the proposed allocation and the contribution evidence are tracked in [member_contributions.md](member_contributions.md).
 
 ## Questions
 
