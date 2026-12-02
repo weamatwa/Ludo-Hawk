@@ -301,7 +301,7 @@ class QuestionFlowTest {
     }
 
     @Test
-    @DisplayName("questions.csv missing and the folder can't be written to: a warning says so and the game still starts")
+    @DisplayName("questions.csv missing and its folder missing too, so it can't be created: a warning says so and the game still starts")
     void cannotCreateWarns(@TempDir Path dir) throws Exception {
         Path f = dir.resolve("no-such-folder").resolve(QuestionBankFile.FILE_NAME);
         AppController app = app(dir, f);

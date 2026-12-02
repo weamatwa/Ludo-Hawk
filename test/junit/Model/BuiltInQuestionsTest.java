@@ -122,7 +122,7 @@ class BuiltInQuestionsTest {
     }
 
     @Test
-    @DisplayName("a folder that can't be written to gives a clear error and creates nothing")
+    @DisplayName("a missing folder: the file can't be created, a clear error, and nothing is created")
     void cannotCreate(@TempDir Path dir) {
         Path f = dir.resolve("missing-folder").resolve(QuestionBankFile.FILE_NAME);
         QuestionBankException e = assertThrows(QuestionBankException.class, () -> new QuestionBankFile(f).createIfMissing(BANK));

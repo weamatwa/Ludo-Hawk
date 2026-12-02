@@ -31,14 +31,11 @@ All questions come from the seven course lectures of *Software Engineering and S
 | Lecture 7 | 2 | 2 | 2 | 6 |
 | **Total** | **12** | **12** | **12** | **36** |
 
-The levels:
-- **Easy:** a definition or term from the slides.
-- **Medium:** telling two related ideas apart.
-- **Hard:** applying an idea, such as a calculation, a boundary, or a trade-off.
+The levels: the course leaves a question's level to whoever writes it, based on how complex it is within the course material (TA answer 72). The levels below are the ones set when the bank was integrated. The author of a question may change its level, as long as every level keeps enough questions for random choice (TA answer 58).
 
 ## Authors
 
-The questions were drafted for the team from the lectures. The Scrum task asks every member to write at least 8 questions. Who wrote, checked or replaced which question still has to be confirmed by the team. The subtasks T2.7.1-T2.7.4, the proposed allocation and the contribution evidence are tracked in [member_contributions.md](member_contributions.md).
+The Scrum task asks every member to write at least 8 questions. The team used centralized integration: members send their questions to Fawzi, who integrates and commits them. The questions below were drafted from the lectures during the integration and aren't yet credited to individual members. The subtasks T2.7.1-T2.7.4, the planned ranges and the contribution evidence are tracked in [member_contributions.md](member_contributions.md).
 
 ## Questions
 
