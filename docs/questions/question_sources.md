@@ -35,7 +35,7 @@ The levels: the course leaves a question's level to whoever writes it, based on 
 
 ## Authors
 
-The Scrum task asks every member to write at least 8 questions. The team used centralized integration: members send their questions to Fawzi, who integrates and commits them. The questions below were drafted from the lectures during the integration and aren't yet credited to individual members. The subtasks T2.7.1-T2.7.4, the planned ranges and the contribution evidence are tracked in [member_contributions.md](member_contributions.md).
+All 36 questions were drafted with Claude, an AI assistant, from the lectures, as the team authorized. Fawzi integrated them into the game. They are split into four sets of eight, one per member (T2.7.1-T2.7.4), plus four additional questions. A set is a task allocation for review, not personal authorship. The sets and the members' reviews are tracked in [member_contributions.md](member_contributions.md).
 
 ## Questions
 
