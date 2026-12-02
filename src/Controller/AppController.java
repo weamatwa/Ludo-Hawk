@@ -2,11 +2,13 @@ package Controller;
 
 import Model.AdminAccountFile;
 import Model.AdminAuth;
+import Model.BuiltInQuestions;
 import Model.CsvFileStore;
 import Model.Game;
 import Model.GameResult;
 import Model.HistoryFile;
 import Model.Question;
+import Model.QuestionBankException;
 import Model.QuestionBankFile;
 import View.AdminLoginPanel;
 import View.AdminPanel;
@@ -95,15 +97,22 @@ public class AppController {
 
     /**
      * The question bank is read again for every new game, so changes made on the management screen reach the next game
-     * (answer 53). A missing file or one with no questions of a level means question squares of that level ask
+     * (answer 53). When questions.csv is missing it is first created with the built-in questions (T2.7); a file that is
+     * already there is never changed. A file with no questions of a level means question squares of that level ask
      * nothing (FR-32).
      */
     private void gameReady(Game game) {
+        String notCreated = null;
+        try {
+            questionBank.createIfMissing(BuiltInQuestions.all());
+        } catch (QuestionBankException e) {
+            notCreated = e.getMessage() + "\nQuestion squares won't ask any questions in this game.";
+        }
         CsvFileStore.Rows<Question> rows = questionBank.load();
         game.useQuestions(rows.records());
         gameController.start(game);
         frame.showScreen(GAME);
-        String warning = questionFileWarning(rows);
+        String warning = notCreated != null ? notCreated : questionFileWarning(rows);
         if (warning != null) {
             questionFileWarnings.accept(warning);
         }

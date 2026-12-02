@@ -1,5 +1,10 @@
 package Model;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +54,60 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
     /** Reads every valid question in the file, in file order. A missing or empty file means no questions yet. */
     public Rows<Question> load() {
         return read();
+    }
+
+    /**
+     * Creates questions.csv with these questions when there is no file at all (team decision: the bank starts from the
+     * built-in questions). Anything already at the path, even an empty or damaged file, is left exactly as it is. The
+     * file is written to a temporary file in the same folder, read back, and only then renamed into place with a
+     * rename that never overwrites, so a half-written file is never left as questions.csv.
+     *
+     * @return true if the file was created, false if something was already there
+     * @throws QuestionBankException if the file was missing and couldn't be created (for example, the folder can't be
+     *     written to); nothing is left behind
+     */
+    public boolean createIfMissing(List<Question> questions) throws QuestionBankException {
+        Path path = getPath();
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        StringBuilder text = new StringBuilder(Csv.join(HEADER)).append(NEWLINE);
+        for (Question q : questions) {
+            String problem = q.problem();
+            if (problem != null) {
+                throw new IllegalArgumentException("built-in question " + q.id() + ": " + problem);
+            }
+            text.append(Csv.join(toFields(q))).append(NEWLINE);
+        }
+        Path temp = null;
+        try {
+            Path folder = path.toAbsolutePath().getParent();
+            temp = Files.createTempFile(folder, "questions", ".tmp");
+            Files.writeString(temp, text, StandardCharsets.UTF_8);
+            Rows<Question> back = new QuestionBankFile(temp).load();
+            if (back.error() != null || back.skippedRows() > 0 || !back.records().equals(questions)) {
+                throw failure("The question file couldn't be created: it didn't read back the same.", null);
+            }
+            try {
+                // a rename in the same folder; without REPLACE_EXISTING it never overwrites a file made meanwhile
+                Files.move(temp, path);
+            } catch (FileAlreadyExistsException e) {
+                return false;
+            }
+            temp = null;
+            return true;
+        } catch (IOException | SecurityException | UnsupportedOperationException e) {
+            throw failure("The question file " + path.getFileName() + " was missing and couldn't be created ("
+                    + e.getMessage() + ").", e);
+        } finally {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException | SecurityException ignored) {
+                    // nothing more to clean up
+                }
+            }
+        }
     }
 
     /** Adds a question at the end of the file and returns it with its new id. An invalid question isn't saved (FR-45). */

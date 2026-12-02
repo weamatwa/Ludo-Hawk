@@ -41,3 +41,8 @@ history*.tmp
 # admin account file written on the first admin login (hash only, but it belongs to each copy)
 admin.txt
 admin*.tmp
+
+# question bank created next to the jar from the built-in questions on the first game; each copy keeps its own
+questions.csv
+questions.csv.dropped.txt
+questions*.tmp

@@ -25,6 +25,14 @@ Every finished game is added to `history.csv`, in the course's CSV format. The f
 `LudoHawk.jar`, so each copy of the game keeps its own history. The results screen says which file the
 game went into (hover for the full path). A game that is left before the end isn't saved.
 
+## Question bank
+
+The questions asked on question squares are kept in `questions.csv` next to `LudoHawk.jar`, in UTF-8. If the file
+isn't there when a game starts, it is created with the 36 built-in questions from the course lectures, 12 of each level;
+an existing file is never replaced. The file is read again for every new game. If it can't be read, the game says so
+when it starts. When editing it in Excel, keep every question on one line and save it as "CSV UTF-8". The lecture and
+slide behind each built-in question are listed in `docs/questions/question_sources.md`.
+
 ## Question management login
 
 Manage Questions on the main menu asks for the administrator login. There is one predefined administrator,
