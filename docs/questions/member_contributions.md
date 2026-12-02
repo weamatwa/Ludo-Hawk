@@ -28,13 +28,16 @@ To complete a subtask, one of the following is needed:
 
 ## Subtasks
 
-| Subtask | Member | Question ids (planned) | Lecture references | Contribution evidence | Contribution status | Validation status |
-|---|---|---|---|---|---|---|
-| T2.7.1 | Weam Atwa | 1-8 | L1 slides 17, 19, 29-30, 51, 57, 63 (Q1-Q4); L2 slides 15, 18-19, 34, 54 (Q5-Q8) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Pending | Validated (see below) |
-| T2.7.2 | Mohammed Majdoub | 9-16 | L2 slides 51-52, 111 (Q9-Q10); L3 slides 7, 34, 54, 65, 68 (Q11-Q15); L4 slide 8 (Q16) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Pending | Validated (see below) |
-| T2.7.3 | Fawzi Saied Ahmad | 17-24 | L4 slides 11, 57, 60, 64, 75 (Q17-Q21); L5 slides 10, 16, 65 (Q22-Q24) | Team-reported: wrote 8 questions; integrator of the bank. His own 8 not recorded; not yet in the bank | Pending | Validated (see below) |
-| T2.7.4 | Samir Elias | 25-32 | L5 slides 18, 54 (Q25-Q26); L6 slides 13, 24, 28, 38, 49 (Q27-Q30); L7 slides 21, 41 (Q31-Q32) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Pending | Validated (see below) |
-| Additional | Unspecified | 33-36 | L7 slides 13, 28, 40, 44 | Authorship not specified | Not part of a subtask | Validated (see below) |
+"Team-reported" is what the team says was done. "Verified authorship" is set only when a member's eight questions are confirmed against the integrated bank. On 02.12.2026 the team reported all four subtasks complete. The bank hasn't changed since commit `095e338` and contains no member-submitted text, so none is verified yet.
+
+
+| Subtask | Member | Question ids (planned) | Lecture references | Contribution evidence | Team-reported | Verified authorship | Validation status |
+|---|---|---|---|---|---|---|---|
+| T2.7.1 | Weam Atwa | 1-8 | L1 slides 17, 19, 29-30, 51, 57, 63 (Q1-Q4); L2 slides 15, 18-19, 34, 54 (Q5-Q8) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Complete (02.12.2026) | Not verified | Validated (see below) |
+| T2.7.2 | Mohammed Majdoub | 9-16 | L2 slides 51-52, 111 (Q9-Q10); L3 slides 7, 34, 54, 65, 68 (Q11-Q15); L4 slide 8 (Q16) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Complete (02.12.2026) | Not verified | Validated (see below) |
+| T2.7.3 | Fawzi Saied Ahmad | 17-24 | L4 slides 11, 57, 60, 64, 75 (Q17-Q21); L5 slides 10, 16, 65 (Q22-Q24) | Team-reported: wrote 8 questions; integrator of the bank. His own 8 not recorded; not yet in the bank | Complete (02.12.2026) | Not verified | Validated (see below) |
+| T2.7.4 | Samir Elias | 25-32 | L5 slides 18, 54 (Q25-Q26); L6 slides 13, 24, 28, 38, 49 (Q27-Q30); L7 slides 21, 41 (Q31-Q32) | Team-reported: wrote 8 questions and sent them to the integrator. Submission not recorded; not yet in the bank | Complete (02.12.2026) | Not verified | Validated (see below) |
+| Additional | Unspecified | 33-36 | L7 slides 13, 28, 40, 44 | Authorship not specified | Not part of a subtask | Not specified | Validated (see below) |
 
 Levels in each range:
 
@@ -60,7 +63,7 @@ These checks are covered by `BuiltInQuestionsTest`. Validation says the question
 
 1. The member's eight questions are in the bank: either integrated from their submission, or confirmed by them as matching it.
 2. The table above records the evidence: the submission date, and how it was sent or confirmed. No GitHub commit from the member is needed.
-3. The status becomes **Confirmed**, and the Scrum row for the subtask becomes **Completed**.
+3. "Verified authorship" becomes **Verified**, and the Scrum row for the subtask becomes **Completed**.
 4. The tests still pass: enough questions per level, and `question_sources.md` updated with each question's lecture and slide.
 
 ## Decisions log
@@ -69,3 +72,4 @@ These checks are covered by `BuiltInQuestionsTest`. Validation says the question
 |---|---|---|
 | 02.12.2026 | Four subtasks T2.7.1-T2.7.4 (8 questions each), planned ranges Q1-Q8, Q9-Q16, Q17-Q24, Q25-Q32; Q33-Q36 additional | Team request, recorded on PR #29 |
 | 02.12.2026 | Centralized integration: members send their questions to Fawzi, who integrates and commits them; no per-member GitHub commits required | Team-reported |
+| 02.12.2026 | All four subtasks reported complete (each member sent eight questions to Fawzi). Not verified against the bank: the submitted questions haven't been supplied or integrated | Team-reported |
