@@ -26,12 +26,10 @@ import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 
 /** The game screen: the board on the left, turn info, die and players on the right. */
@@ -43,6 +41,13 @@ public class GamePanel extends JPanel {
 
     private final BoardView boardView = new BoardView();
     private final DieView dieView = new DieView();
+    /** The Boost die on Medium, the UltraBoost die on Hard; hidden on Easy, which rolls the step die only (FR-09). */
+    private final DieView multiplierView = new DieView();
+    private final JLabel stepCaption = new JLabel("STEP");
+    private final JLabel multiplierCaption = new JLabel("BOOST");
+    private final JPanel multiplierBox = new JPanel();
+    /** The latest capture or answer, so nobody misses it (FR-18, FR-30). */
+    private final JLabel news = new JLabel(" ");
     private final RoundButton rollButton = new RoundButton("Roll", true);
     private final RoundButton leaveButton = new RoundButton("Leave Game", false);
     private final JLabel clock = new JLabel("00:00:00");
@@ -55,6 +60,8 @@ public class GamePanel extends JPanel {
     private final List<PlayerItem> items = new ArrayList<>();
 
     private final JPanel side = new JPanel();
+    private String rollText = "";
+    private String newsText = "";
 
     public GamePanel() {
         super(null);
@@ -138,34 +145,65 @@ public class GamePanel extends JPanel {
         for (JComponent c : new JComponent[] {turnLabel, turnName, turnStatus}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
         }
+        news.setFont(Theme.bold(13));
+        news.setAlignmentX(LEFT_ALIGNMENT);
+        news.getAccessibleContext().setAccessibleName("Latest event");
         text.add(turnLabel);
         text.add(Box.createVerticalStrut(2));
         text.add(turnName);
         text.add(Box.createVerticalStrut(2));
         text.add(turnStatus);
+        text.add(Box.createVerticalStrut(2));
+        text.add(news);
         card.add(text, BorderLayout.CENTER);
         return card;
     }
 
+    /**
+     * The dice: the step die, and next to it the Boost die (Medium) or UltraBoost die (Hard), with the roll button.
+     * Under them, on one line so the card keeps its height on the smallest window, what the roll is worth (FR-08,
+     * FR-09).
+     */
     private JComponent dieCard() {
-        JPanel card = card(new BorderLayout(14, 0));
-        dieView.setPreferredSize(new Dimension(82, 82));
-        card.add(dieView, BorderLayout.WEST);
-        JPanel right = new JPanel();
-        right.setOpaque(false);
-        right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
-        rollInfo.setFont(Theme.body(13));
-        rollInfo.setForeground(Theme.MUTED);
-        rollInfo.setAlignmentX(LEFT_ALIGNMENT);
+        JPanel card = card(new BorderLayout(0, 2));
+        JPanel dice = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        dice.setOpaque(false);
+        dice.add(dieBox(dieView, stepCaption, new JPanel()));
+        dice.add(Box.createHorizontalStrut(8));
+        dice.add(dieBox(multiplierView, multiplierCaption, multiplierBox));
+
+        JPanel top = new JPanel(new BorderLayout(12, 0));
+        top.setOpaque(false);
+        top.add(dice, BorderLayout.WEST);
+        JPanel button = new JPanel();
+        button.setOpaque(false);
+        button.setLayout(new BoxLayout(button, BoxLayout.Y_AXIS));
         rollButton.setAlignmentX(LEFT_ALIGNMENT);
         rollButton.setMaximumSize(new Dimension(160, 44));
-        rollButton.setToolTipText("Roll the die");
-        right.add(Box.createVerticalStrut(8));
-        right.add(rollButton);
-        right.add(Box.createVerticalStrut(10));
-        right.add(rollInfo);
-        card.add(right, BorderLayout.CENTER);
+        rollButton.setToolTipText("Roll the dice");
+        button.add(Box.createVerticalStrut(10));
+        button.add(rollButton);
+        top.add(button, BorderLayout.CENTER);
+        card.add(top, BorderLayout.CENTER);
+
+        rollInfo.setFont(Theme.body(13));
+        rollInfo.setForeground(Theme.MUTED);
+        card.add(rollInfo, BorderLayout.SOUTH);
         return card;
+    }
+
+    private static JPanel dieBox(DieView die, JLabel caption, JPanel box) {
+        box.setOpaque(false);
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        die.setPreferredSize(new Dimension(56, 56));
+        die.setMaximumSize(new Dimension(56, 56));
+        die.setAlignmentX(CENTER_ALIGNMENT);
+        caption.setFont(Theme.bold(10));
+        caption.setForeground(Theme.MUTED);
+        caption.setAlignmentX(CENTER_ALIGNMENT);
+        box.add(die);
+        box.add(caption);
+        return box;
     }
 
     private JComponent playersCard() {
@@ -188,7 +226,13 @@ public class GamePanel extends JPanel {
             playerList.add(item);
         }
         dieView.setValue(0);
+        multiplierView.setValue(0);
+        boolean multiplier = difficulty != Difficulty.EASY;
+        multiplierBox.setVisible(multiplier);
+        multiplierCaption.setText(difficulty == Difficulty.HARD ? "ULTRABOOST" : "BOOST");
+        stepCaption.setText(multiplier ? "STEP" : "DIE");
         rollInfo.setText(" ");
+        news.setText(" ");
         clock.setText("00:00:00");
         revalidate();
         repaint();
@@ -206,12 +250,45 @@ public class GamePanel extends JPanel {
         items.forEach(i -> i.setCurrent(i.player == player));
     }
 
-    /** Shows a roll in the color of the player who made it, so it stays clear after the turn moves on. */
-    public void setDie(int value, Player roller) {
-        dieView.setValue(value);
-        dieView.setPipColor(Theme.darker(Theme.of(roller.getColor()), 0.1));
-        rollInfo.setText(roller.getName() + " rolled " + value);
-        rollInfo.setToolTipText(rollInfo.getText());
+    /**
+     * Shows a roll in the color of the player who made it, so it stays clear after the turn moves on: the step die
+     * and, on Medium and Hard, the Boost or UltraBoost die ({@code multiplier} 0 shows none). {@code info} says what
+     * the roll is worth, on one line; the tooltip has it in full if the line is too long.
+     */
+    public void setDice(Player roller, int step, int multiplier, String info) {
+        Color pips = Theme.darker(Theme.of(roller.getColor()), 0.1);
+        dieView.setValue(step);
+        dieView.setPipColor(pips);
+        multiplierView.setValue(multiplier);
+        multiplierView.setPipColor(pips);
+        String die = "ULTRABOOST".equals(multiplierCaption.getText()) ? "UltraBoost" : "Boost";
+        multiplierView.setToolTipText(multiplier == 0 ? "Not rolled yet" : die + " die shows " + multiplier);
+        rollInfo.setText(info);
+        rollInfo.setToolTipText(info);
+        rollText = info;
+    }
+
+    /** A capture, in the turn card, in the color of the player who captured (FR-18). */
+    public void showCaptureNews(String text, Player capturer) {
+        setNews(text, Theme.darker(Theme.of(capturer.getColor()), 0.15));
+    }
+
+    /** How an answer went, in the turn card: green when right, red when wrong (FR-30). */
+    public void showAnswerNews(String text, boolean correct) {
+        setNews(text, correct ? Theme.darker(Theme.GREEN, 0.15) : Theme.ERROR);
+    }
+
+    /** Takes the latest capture or answer off the turn card. */
+    public void clearNews() {
+        setNews(null, Theme.TEXT);
+    }
+
+    /** One plain line, so the turn card keeps its height; a line too long for the card ends in "..." and the tooltip has it. */
+    private void setNews(String text, Color color) {
+        news.setText(text == null ? " " : text);
+        news.setToolTipText(text);
+        news.setForeground(color);
+        newsText = text == null ? "" : text;
     }
 
     public void setRollEnabled(boolean enabled) {
@@ -254,53 +331,15 @@ public class GamePanel extends JPanel {
     }
 
     /**
-     * Shows a question square's question to everyone at the computer; only {@code playerName} answers (FR-30, answer
-     * 55). The player picks one answer and confirms it, with no time limit. Only Confirm with an answer picked counts:
-     * closing the window (X or Esc) just shows the question again, since the turn can't go on without an answer.
+     * Shows a question square's question in the question window, in its level's color (FR-28), to everyone at the
+     * computer; only {@code playerName} answers (FR-30, answer 55). The player picks one answer and confirms it, with no
+     * time limit. Only Confirm with an answer picked counts: Confirm with nothing picked, or closing the window, shows
+     * the question again with a hint, since the turn can't go on without an answer.
      *
      * @return index of the confirmed answer, 0 to 3
      */
     public int askQuestion(String playerName, Question question) {
-        JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        JLabel level = new JLabel(question.level() + " question for " + playerName);
-        level.setFont(Theme.bold(13));
-        level.setForeground(Theme.MUTED);
-        JLabel text = new JLabel("<html><body style='width:360px'>" + escape(question.text()) + "</body></html>");
-        text.setFont(Theme.body(16));
-        text.setForeground(Theme.TEXT);
-        content.add(level);
-        content.add(Box.createVerticalStrut(8));
-        content.add(text);
-        content.add(Box.createVerticalStrut(12));
-        ButtonGroup group = new ButtonGroup();
-        List<JRadioButton> options = new ArrayList<>();
-        for (int i = 0; i < question.answers().size(); i++) {
-            JRadioButton option = new JRadioButton("<html><body style='width:340px'>" + (i + 1) + ". "
-                    + escape(question.answers().get(i)) + "</body></html>");
-            option.setFont(Theme.body(14));
-            option.setOpaque(false);
-            group.add(option);
-            options.add(option);
-            content.add(option);
-        }
-        Object[] confirm = {"Confirm"};
-        while (true) {
-            int pressed = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this), content, "Question",
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, confirm, confirm[0]);
-            int picked = -1;
-            for (int i = 0; i < options.size(); i++) {
-                if (options.get(i).isSelected()) {
-                    picked = i;
-                }
-            }
-            if (pressed == 0 && picked >= 0) {
-                return picked;
-            }
-            String hint = pressed == 0 ? "pick an answer first" : "pick an answer and press Confirm";
-            level.setText(question.level() + " question for " + playerName + ": " + hint);
-            level.setForeground(Theme.ERROR);
-        }
+        return QuestionWindow.ask(this, playerName, question);
     }
 
     /**
@@ -325,11 +364,7 @@ public class GamePanel extends JPanel {
         } else {
             movement = "The piece moves only " + squares(moved) + " " + direction + ".";
         }
-        String message = result.correct()
-                ? "Correct, " + playerName + "!\n" + movement
-                : "Wrong answer. The correct answer is:\n" + result.question().correctAnswerText() + "\n\n" + movement;
-        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message,
-                result.correct() ? "Correct" : "Wrong", JOptionPane.INFORMATION_MESSAGE);
+        QuestionWindow.showResult(this, playerName, result, movement);
     }
 
     /** The question bank has no question of this level, so none is asked and the piece stays (FR-32). */
@@ -344,10 +379,6 @@ public class GamePanel extends JPanel {
         return n + (n == 1 ? " square" : " squares");
     }
 
-    private static String escape(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
-    }
-
     public boolean isRollEnabled() {
         return rollButton.isEnabled();
     }
@@ -358,6 +389,31 @@ public class GamePanel extends JPanel {
 
     public int getDieValue() {
         return dieView.getValue();
+    }
+
+    /** The Boost or UltraBoost die, 0 before a roll and on Easy. */
+    public int getMultiplierValue() {
+        return multiplierView.getValue();
+    }
+
+    /** Whether the Boost or UltraBoost die is on the screen (Medium and Hard). */
+    public boolean isMultiplierShown() {
+        return multiplierBox.isVisible();
+    }
+
+    /** The caption under the multiplier die: BOOST or ULTRABOOST. */
+    public String getMultiplierName() {
+        return multiplierCaption.getText();
+    }
+
+    /** What the last roll is worth, as shown under the dice. */
+    public String getRollText() {
+        return rollText;
+    }
+
+    /** The latest capture or answer shown in the turn card, "" for none. */
+    public String getNews() {
+        return newsText;
     }
 
     /** The "n/4 home" text shown next to a player in the list. */
