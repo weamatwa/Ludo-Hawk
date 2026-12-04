@@ -41,6 +41,15 @@ time someone tries to log in. The file holds only a salted PBKDF2-HMAC-SHA256 ha
 password. If the file is damaged, logging in is refused until it is fixed; it is never silently replaced.
 After 5 wrong logins in a row, logging in is blocked for 60 seconds. Leaving the management screen logs out.
 
+## Managing questions
+
+After logging in, the management screen lists every question with its level and correct answer. Select one to see
+its four answers and edit it, or press New to add a question. A question needs text, a level, four different answers
+and one marked as correct; otherwise it isn't saved and the screen says why. Delete asks first, and it is refused if
+the bank would drop below 30 questions or lose its last question of a level. Every change is saved to `questions.csv`
+at once (the previous version is kept as `questions.csv.bak`) and is used from the next game; a game already started
+keeps its questions.
+
 ## Tests
 
 The game rules are tested without the UI. The script runs two sets of tests: the TestKit checks from

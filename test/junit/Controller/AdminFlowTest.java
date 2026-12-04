@@ -24,10 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPasswordField;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.text.JTextComponent;
 import org.junit.jupiter.api.BeforeEach;
@@ -215,16 +212,28 @@ class AdminFlowTest {
         assertEquals(AdminController.lockedMessage(60), login.getMessage());
     }
 
+    /*
+     * Changed by T2.12. Until T2.12 the management screen had no question list at all, and this test checked that it
+     * showed no questions or answers. T2.12 adds the list (FR-44), so the test now checks what FR-43 asks: questions
+     * and answers are on the screen only while the admin is logged in, and none are left after logging out.
+     */
     @Test
-    @DisplayName("the management screen shows no questions or answers yet")
-    void noQuestionsShown() {
+    @DisplayName("questions and answers are shown only to the logged-in admin, and taken off the screen at log out (FR-43)")
+    void questionsOnlyWhileLoggedIn() {
+        assertEquals(0, app.adminPanel().getRowCount(), "nothing before any login");
         click(app.menuPanel(), "Manage Questions");
+        assertEquals(0, app.adminPanel().getRowCount(), "nothing on the login screen");
+        logIn("test", "wrong");
+        assertEquals(0, app.adminPanel().getRowCount(), "nothing after a wrong login");
+
         logIn("test", "test123");
-        List<Component> parts = all(app.adminPanel());
-        assertTrue(parts.stream().noneMatch(c -> c instanceof JTable || c instanceof JList || c instanceof JTextComponent));
-        for (Component c : parts) {
-            if (c instanceof JLabel l) {
-                assertFalse(l.getText().toLowerCase().contains("answer"), l.getText());
+        assertTrue(app.adminPanel().getRowCount() > 0, "the logged-in admin sees the questions");
+
+        click(app.adminPanel(), "Log Out");
+        assertEquals(0, app.adminPanel().getRowCount());
+        for (Component c : all(app.adminPanel())) {
+            if (c instanceof JTextComponent t) {
+                assertEquals("", t.getText(), "no question or answer is left in the form");
             }
         }
     }

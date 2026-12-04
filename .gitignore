@@ -44,5 +44,6 @@ admin*.tmp
 
 # question bank created next to the jar from the built-in questions on the first game; each copy keeps its own
 questions.csv
+questions.csv.bak
 questions.csv.dropped.txt
 questions*.tmp

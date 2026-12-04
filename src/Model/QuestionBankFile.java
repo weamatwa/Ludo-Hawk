@@ -42,6 +42,9 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
     public static final List<String> HEADER = List.of("id", "level", "question",
             "answer_1", "answer_2", "answer_3", "answer_4", "correct_answer");
 
+    /** The fewest questions the bank may have after a delete (FR-27, FR-47). */
+    public static final int MINIMUM_QUESTIONS = 30;
+
     public QuestionBankFile(Path path) {
         super(path, "question file", "question");
     }
@@ -110,12 +113,114 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         }
     }
 
+    /** Whether there is no question file yet (nothing at all at its path). */
+    public boolean isMissing() {
+        return !Files.exists(getPath(), LinkOption.NOFOLLOW_LINKS);
+    }
+
     /** Adds a question at the end of the file and returns it with its new id. An invalid question isn't saved (FR-45). */
     public Question add(Question question) throws QuestionBankException {
         if (question == null) {
             throw new IllegalArgumentException("no question to add");
         }
         return append(question);
+    }
+
+    /**
+     * Replaces one question of the file with its edited version, keeping its id and its place (FR-46). {@code shown} is
+     * the question as the admin saw it: if the file now holds something else under that id, or no longer holds it,
+     * nothing is saved, so a change made meanwhile is never overwritten. An invalid edit isn't saved and the file isn't
+     * changed. Moving the last question of a level to another level is refused, as deleting it is (FR-47, answer 82).
+     * Rows of the file that can't be read are dropped only if {@code dropUnreadableRows} says so (see
+     * {@link #saveAllDroppingUnreadableRows(List)}).
+     *
+     * @return the question as saved
+     */
+    public Question update(Question shown, Question edited, boolean dropUnreadableRows) throws QuestionBankException {
+        if (shown == null || edited == null) {
+            throw new IllegalArgumentException("no question to change");
+        }
+        Question saved = edited.withId(shown.id());
+        String problem = saved.problem();
+        if (problem != null) {
+            throw failure("The question wasn't changed: " + problem + ".", null);
+        }
+        List<Question> questions = current();
+        int index = indexOf(questions, shown);
+        Difficulty level = questions.get(index).level();
+        if (saved.level() != level && lastOfItsLevel(questions, index)) {
+            throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
+                    + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
+                    + " question first.", null);
+        }
+        questions.set(index, saved);
+        save(questions, dropUnreadableRows);
+        return saved;
+    }
+
+    /**
+     * Deletes one question from the file (FR-47). {@code shown} is the question as the admin saw it, checked as in
+     * {@link #update(Question, Question, boolean)}. The delete is refused, and the file isn't changed, if fewer than
+     * {@link #MINIMUM_QUESTIONS} questions would be left, or none of the question's level (answer 82).
+     */
+    public void delete(Question shown, boolean dropUnreadableRows) throws QuestionBankException {
+        if (shown == null) {
+            throw new IllegalArgumentException("no question to delete");
+        }
+        List<Question> questions = current();
+        int index = indexOf(questions, shown);
+        if (questions.size() - 1 < MINIMUM_QUESTIONS) {
+            throw failure("The question wasn't deleted: the bank must keep at least " + MINIMUM_QUESTIONS
+                    + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.", null);
+        }
+        Difficulty level = questions.get(index).level();
+        if (lastOfItsLevel(questions, index)) {
+            throw failure("The question wasn't deleted: it is the last " + level.getCsvName()
+                    + " question, and question squares of that level need one. Add another "
+                    + level.getCsvName() + " question first.", null);
+        }
+        questions.remove(index);
+        save(questions, dropUnreadableRows);
+    }
+
+    /** The questions now in the file, to change and save again. Refused if the file can't be read at all. */
+    private List<Question> current() throws QuestionBankException {
+        Rows<Question> rows = load();
+        if (rows.error() != null) {
+            throw failure("The question file wasn't changed. " + rows.error(), null);
+        }
+        return new ArrayList<>(rows.records());
+    }
+
+    /** Whether no other question has the level of the one at this index; question squares of each level need one. */
+    private static boolean lastOfItsLevel(List<Question> questions, int index) {
+        Difficulty level = questions.get(index).level();
+        return questions.stream().filter(q -> q.level() == level).count() == 1;
+    }
+
+    /** Where this question is in the file, as the admin saw it. */
+    private int indexOf(List<Question> questions, Question shown) throws QuestionBankException {
+        for (int i = 0; i < questions.size(); i++) {
+            Question q = questions.get(i);
+            if (q.id() == shown.id()) {
+                if (!q.equals(shown)) {
+                    throw failure("Question " + shown.id() + " was changed in the question file after it was shown, "
+                            + "so nothing was saved. The list now shows the file's version; save again to replace it "
+                            + "with yours.", null);
+                }
+                return i;
+            }
+        }
+        throw failure("Question " + shown.id() + " is no longer in the question file, so nothing was saved. "
+                + "Copy your text if you need it, then press New to add it as a new question.", null);
+    }
+
+    private void save(List<Question> questions, boolean dropUnreadableRows) throws QuestionBankException {
+        if (dropUnreadableRows) {
+            saveAllDroppingUnreadableRows(questions);
+        } else {
+            saveAll(questions);
+        }
     }
 
     /**

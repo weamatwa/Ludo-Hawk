@@ -507,30 +507,49 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
 
     private void write(String text, boolean wholeFile) throws E {
         Path folder = path.toAbsolutePath().getParent();
+        String failed = wholeFile ? "Couldn't save the " + fileName : "Couldn't save the " + recordName + " to the " + fileName;
         Path temp = null;
+        Path backupTemp = null;
         try {
             Files.createDirectories(folder);
             temp = Files.createTempFile(folder, stem(), ".tmp");
             Files.writeString(temp, text, StandardCharsets.UTF_8);
             if (Files.exists(path)) {
-                Files.copy(path, folder.resolve(path.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
-            }
-            try {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException | SecurityException e) {
-            throw failure((wholeFile ? "Couldn't save the " + fileName : "Couldn't save the " + recordName + " to the " + fileName)
-                    + " (" + e.getMessage() + ").", e);
-        } finally {
-            if (temp != null) {
+                // The backup is written from the file's bytes into a new file, not copied: a copy keeps the file's
+                // attributes on Windows, so a read-only file would leave a read-only backup that blocks every later
+                // save. A backup the user made read-only is left as it is, and the save is refused.
+                Path backup = folder.resolve(path.getFileName() + ".bak");
+                backupTemp = Files.createTempFile(folder, stem(), ".tmp");
+                Files.write(backupTemp, Files.readAllBytes(path));
                 try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException ignored) {
-                    // nothing left to clean up
+                    moveInto(backupTemp, backup);
+                } catch (IOException e) {
+                    throw failure(failed + ": its backup, " + backup.getFileName() + ", couldn't be replaced ("
+                            + e.getMessage() + ").", e);
                 }
             }
+            moveInto(temp, path);
+        } catch (IOException | SecurityException e) {
+            throw failure(failed + " (" + e.getMessage() + ").", e);
+        } finally {
+            for (Path left : new Path[] {temp, backupTemp}) {
+                if (left != null) {
+                    try {
+                        Files.deleteIfExists(left);
+                    } catch (IOException ignored) {
+                        // nothing left to clean up
+                    }
+                }
+            }
+        }
+    }
+
+    /** Puts a finished temporary file in place of the target, atomically where the file system can. */
+    private static void moveInto(Path temp, Path target) throws IOException {
+        try {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
