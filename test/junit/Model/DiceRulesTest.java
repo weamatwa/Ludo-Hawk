@@ -117,17 +117,24 @@ class DiceRulesTest {
     }
 
     @Test
-    @DisplayName("a multiplier die showing more than its faces is accepted up to 6 and refused above 6 (FR-09 range)")
-    void multiplierAboveItsFacesAcceptedUpToSix() {
-        // Only the number of faces is checked when the dice are made; a roll is checked against 1 to 6 for any level.
-        DiceStrategy medium = new BoostDice(fixed(6, 4, 4, 4), fixed(3, 4, 5, 6));
-        for (int boost = 4; boost <= 6; boost++) {
-            DiceRoll r = medium.roll();
-            assertEquals(boost, r.multiplier(), "a 3-sided Boost die showing " + boost + " is taken as it is");
-            assertEquals(4 * (boost - 1), r.steps());
+    @DisplayName("a multiplier die showing a value outside its own faces is refused (FR-09 range)")
+    void multiplierOutsideItsFacesIsRefused() {
+        // each roll is checked against the die's own faces: Boost 1 to 3, UltraBoost 1 to 6
+        for (int boost = 4; boost <= 7; boost++) {
+            DiceStrategy medium = new BoostDice(fixed(6, 4), fixed(3, boost));
+            assertThrows(IllegalArgumentException.class, medium::roll, "a 3-sided Boost die showing " + boost);
         }
-        assertThrows(IllegalArgumentException.class, () -> new BoostDice(fixed(6, 4), fixed(3, 7)).roll());
+        assertThrows(IllegalArgumentException.class, () -> new BoostDice(fixed(6, 4), fixed(3, 0)).roll());
         assertThrows(IllegalArgumentException.class, () -> new UltraBoostDice(fixed(6, 4), fixed(6, 7)).roll());
+        assertThrows(IllegalArgumentException.class, () -> new UltraBoostDice(fixed(6, 4), fixed(6, 0)).roll());
+        DiceStrategy medium = new BoostDice(fixed(6, 4, 4, 4), fixed(3, 1, 2, 3));
+        DiceStrategy hard = new UltraBoostDice(fixed(6, 4, 4, 4, 4, 4, 4), fixed(6, 1, 2, 3, 4, 5, 6));
+        for (int face = 1; face <= 3; face++) {
+            assertEquals(face, medium.roll().multiplier(), "Boost " + face + " is one of its faces");
+        }
+        for (int face = 1; face <= 6; face++) {
+            assertEquals(face, hard.roll().multiplier(), "UltraBoost " + face + " is one of its faces");
+        }
     }
 
     @Test
