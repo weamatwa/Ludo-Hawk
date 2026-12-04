@@ -252,7 +252,9 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      * Nothing is written, and the file stays exactly as it was, if any of the questions is invalid, if two have the
      * same id, or if the file now holds rows that can't be read: writing it again would lose those rows, so the
      * message names their lines and they must be fixed in the file, or dropped with
-     * {@link #saveAllDroppingUnreadableRows(List)}.
+     * {@link #saveAllDroppingUnreadableRows(List)}. The minimum size and the one question of each level that
+     * {@link #delete(Question, boolean)} keeps are kept here too (FR-47), so no caller can get round them by saving a
+     * shorter list.
      */
     public void saveAll(List<Question> questions) throws QuestionBankException {
         replaceAll(questions);
@@ -287,6 +289,31 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
     @Override
     protected boolean allowsRewrite() {
         return true;
+    }
+
+    /**
+     * The delete rules hold for every rewrite of a bank that meets them, not only for {@link #delete(Question, boolean)}
+     * (FR-47, answer 82). When the file has at least {@link #MINIMUM_QUESTIONS} questions, a rewrite may not leave
+     * fewer than that, and may not leave a level that has questions now with none. A file that is already below the
+     * minimum (made by hand) can't be broken further by these rules, so it is rewritten as asked; deleting from it is
+     * still refused by {@link #delete(Question, boolean)}.
+     */
+    @Override
+    protected String replaceRefusal(List<Question> current, List<Question> questions) {
+        if (current.size() < MINIMUM_QUESTIONS) {
+            return null;
+        }
+        if (questions.size() < MINIMUM_QUESTIONS) {
+            return "the bank must keep at least " + MINIMUM_QUESTIONS + " questions, and this would leave "
+                    + questions.size();
+        }
+        for (Difficulty level : Difficulty.values()) {
+            boolean hadSome = current.stream().anyMatch(q -> q.level() == level);
+            if (hadSome && questions.stream().noneMatch(q -> q.level() == level)) {
+                return "this would leave no " + level.getCsvName() + " question, and question squares of that level need one";
+            }
+        }
+        return null;
     }
 
     @Override

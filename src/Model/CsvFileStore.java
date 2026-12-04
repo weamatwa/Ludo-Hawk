@@ -153,6 +153,15 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         return null;
     }
 
+    /**
+     * Why the file may not be written again with these records in place of the records now in it, or null if it may.
+     * Asked by {@link #replaceAll(List)} after the records were checked one by one, so a rule about the file as a whole
+     * (like the question bank's minimum size) holds whoever calls it. No such rule by default.
+     */
+    protected String replaceRefusal(List<R> current, List<R> records) {
+        return null;
+    }
+
     // ---- template methods ----
 
     /** Reads every record in the file, in file order. A missing or empty file means no records yet. Never changes the file. */
@@ -260,6 +269,10 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
                 throw failure("The " + fileName + " wasn't changed: " + problem + ".", null);
             }
             kept.add(record);
+        }
+        String refused = replaceRefusal(current.records(), kept);
+        if (refused != null) {
+            throw failure("The " + fileName + " wasn't changed: " + refused + ".", null);
         }
         StringBuilder out = new StringBuilder(Csv.join(header())).append(NEWLINE);
         for (R record : kept) {
