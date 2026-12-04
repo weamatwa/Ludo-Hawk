@@ -2,11 +2,13 @@ package View;
 
 import Model.AnswerResult;
 import Model.Board;
+import Model.DiceStrategy;
 import Model.Difficulty;
 import Model.Piece;
 import Model.PieceCounts;
 import Model.Player;
 import Model.Question;
+import Model.StepDie;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -24,6 +26,8 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -49,6 +53,8 @@ public class GamePanel extends JPanel {
     private final JLabel stepCaption = new JLabel("STEP");
     private final JLabel multiplierCaption = new JLabel("BOOST");
     private final JPanel multiplierBox = new JPanel();
+    /** Name of the multiplier die of this game's dice rule, for its tooltip: "Boost" or "UltraBoost". */
+    private String multiplierName = "Boost";
     /** The latest capture or answer, so nobody misses it (FR-18, FR-30). */
     private final NameFitLabel news = new NameFitLabel();
     private final RoundButton rollButton = new RoundButton("Roll", true);
@@ -217,8 +223,20 @@ public class GamePanel extends JPanel {
         return card;
     }
 
-    /** Sets up the screen for a new game. */
+    /**
+     * Sets up the screen for a new game with the level's own dice rule. For a screen shown without a running game;
+     * the controller passes the game's dice, see {@link #showGame(Board, List, Difficulty, DiceStrategy)}.
+     */
     public void showGame(Board board, List<Player> players, Difficulty difficulty) {
+        showGame(board, players, difficulty,
+                DiceStrategy.forDifficulty(difficulty, new StepDie(new Random()), new Random()));
+    }
+
+    /**
+     * Sets up the screen for a new game. Whether the multiplier die shows, and its caption, come from the game's dice
+     * rule ({@link DiceStrategy}, FR-09), so the screen doesn't decide it from the level.
+     */
+    public void showGame(Board board, List<Player> players, Difficulty difficulty, DiceStrategy dice) {
         boardView.setBoard(board, players);
         level.setText(difficulty.toString());
         playerList.removeAll();
@@ -230,9 +248,12 @@ public class GamePanel extends JPanel {
         }
         dieView.setValue(0);
         multiplierView.setValue(0);
-        boolean multiplier = difficulty != Difficulty.EASY;
+        boolean multiplier = dice.hasMultiplier();
         multiplierBox.setVisible(multiplier);
-        multiplierCaption.setText(difficulty == Difficulty.HARD ? "ULTRABOOST" : "BOOST");
+        if (multiplier) {
+            multiplierName = dice.multiplierName();
+            multiplierCaption.setText(multiplierName.toUpperCase(Locale.ROOT));
+        }
         stepCaption.setText(multiplier ? "STEP" : "DIE");
         rollInfo.clear();
         rollText = "";
@@ -266,8 +287,7 @@ public class GamePanel extends JPanel {
         dieView.setPipColor(pips);
         multiplierView.setValue(multiplier);
         multiplierView.setPipColor(pips);
-        String die = "ULTRABOOST".equals(multiplierCaption.getText()) ? "UltraBoost" : "Boost";
-        multiplierView.setToolTipText(multiplier == 0 ? "Not rolled yet" : die + " die shows " + multiplier);
+        multiplierView.setToolTipText(multiplier == 0 ? "Not rolled yet" : multiplierName + " die shows " + multiplier);
         rollInfo.show(new String[] {roller.getName(), " rolled " + worth}, new boolean[] {true, false});
         rollText = rollInfo.whole();
     }

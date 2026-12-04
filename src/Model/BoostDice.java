@@ -8,4 +8,9 @@ public class BoostDice extends MultiplierDice {
     public BoostDice(Die stepDie, Die boostDie) {
         super(stepDie, boostDie, FACES);
     }
+
+    @Override
+    public String multiplierName() {
+        return "Boost";
+    }
 }

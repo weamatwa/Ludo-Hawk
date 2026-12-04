@@ -21,9 +21,22 @@ public abstract class MultiplierDice implements DiceStrategy {
         this.faces = faces;
     }
 
+    /**
+     * Rolls the step die and the multiplier die. The multiplier must be one of this die's own faces (1 to 3 for
+     * Boost, 1 to 6 for UltraBoost, FR-09). A fair die always is; anything else is refused, so a 3-sided Boost die
+     * can't hand out a 5, and a 0 can't pass for the "no multiplier" of Easy.
+     *
+     * @throws IllegalArgumentException if the multiplier die shows a value outside 1 to its faces
+     */
     @Override
     public DiceRoll roll() {
-        return new DiceRoll(stepDie.roll(), multiplierDie.roll());
+        int step = stepDie.roll();
+        int multiplier = multiplierDie.roll();
+        if (multiplier < 1 || multiplier > faces) {
+            throw new IllegalArgumentException(getClass().getSimpleName() + " die result out of range 1 to " + faces
+                    + ": " + multiplier);
+        }
+        return new DiceRoll(step, multiplier);
     }
 
     @Override
