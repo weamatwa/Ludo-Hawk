@@ -18,7 +18,12 @@ import Model.Player;
 import Model.PlayerColor;
 import Model.QuestionBankFile;
 import Model.TestKit;
+import View.ResultsPanel;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,9 +42,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Saving a finished game to the history from the results screen. The file is written away from the event thread, so
- * the window never freezes on a slow or locked file (CR-9).
+ * the window never freezes on a slow or locked file (CR-9), and a failed save can be tried again (CR-13, FR-42).
  */
-@DisplayName("Saving a finished game to the history (CR-9)")
+@DisplayName("Saving a finished game to the history (CR-9, CR-13)")
 class HistorySaveTest {
 
     @TempDir
@@ -125,7 +131,126 @@ class HistorySaveTest {
         assertEquals(3, Files.readAllLines(file, StandardCharsets.UTF_8).size(), "both games were saved");
     }
 
+    @Test
+    @DisplayName("CR-13: a failed save shows Retry; Retry runs the same save and the message says it worked")
+    void retryAfterAFailedSave() throws Exception {
+        Files.createDirectories(file); // a folder where the file should be: like a file Excel keeps locked
+        List<Runnable> saves = new ArrayList<>();
+        AppController app = onEdt(() -> {
+            AppController a = app(new HistoryFile(file));
+            a.runSavesOn(saves::add);
+            playToTheEnd(a);
+            return a;
+        });
+        ResultsPanel results = app.resultsPanel();
+        saves.get(0).run();
+        String failed = onEdt(() -> {
+            assertTrue(results.isRetryShown(), "Retry shows after the failed save");
+            return results.getSaveStatus();
+        });
+        assertFalse(failed.isBlank() || failed.startsWith("Saved"), failed);
+
+        Files.delete(file); // the player closes Excel
+        onEdt(() -> {
+            retryButton(results).doClick();
+            assertFalse(results.isRetryShown(), "no second click while the retry is saving");
+            assertEquals("Saving to history...", results.getSaveStatus());
+            return null;
+        });
+        assertEquals(2, saves.size(), "Retry runs the save again, in the background too");
+        saves.get(1).run();
+        onEdt(() -> {
+            String status = results.getSaveStatus();
+            assertTrue(status.startsWith("Saved to history as game 1"), status);
+            assertFalse(results.isRetryShown(), "Retry goes away once the game is saved");
+            return null;
+        });
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertEquals(2, lines.size(), "header and the one game");
+        assertTrue(lines.get(1).contains("Mor"), lines.get(1));
+    }
+
+    @Test
+    @DisplayName("CR-13: Retry stays while the save keeps failing, and never shows after a good save")
+    void retryOnlyWhenNeeded() throws Exception {
+        Files.createDirectories(file);
+        List<Runnable> saves = new ArrayList<>();
+        AppController app = onEdt(() -> {
+            AppController a = app(new HistoryFile(file));
+            a.runSavesOn(saves::add);
+            playToTheEnd(a);
+            return a;
+        });
+        ResultsPanel results = app.resultsPanel();
+        saves.get(0).run();
+        onEdt(() -> {
+            retryButton(results).doClick();
+            return null;
+        });
+        saves.get(1).run();
+        assertTrue(onEdt(results::isRetryShown), "still failing: Retry is offered again");
+
+        Path good = dir.resolve("good").resolve("history.csv");
+        List<Runnable> goodSaves = new ArrayList<>();
+        AppController other = onEdt(() -> {
+            AppController a = app(new HistoryFile(good));
+            a.runSavesOn(goodSaves::add);
+            playToTheEnd(a);
+            return a;
+        });
+        goodSaves.get(0).run();
+        assertFalse(onEdt(other.resultsPanel()::isRetryShown), "a good save offers no Retry");
+    }
+
+    @Test
+    @DisplayName("CR-13: with Retry and a long error the results screen still fits a small window")
+    void retryFits() throws Exception {
+        onEdt(() -> {
+            AppController a = app(new HistoryFile(file));
+            a.runSavesOn(save -> { });
+            playToTheEnd(a);
+            ResultsPanel p = a.resultsPanel();
+            p.setSaveStatus("Couldn't save the game: history.csv is open in another program. Close it and try again.",
+                    false, file.toString());
+            p.setRetryShown(true);
+            for (int[] s : new int[][] {{900, 650}, {984, 543}}) {
+                p.setSize(s[0], s[1]);
+                layoutAll(p);
+                AbstractButton retry = retryButton(p);
+                Point at = SwingUtilities.convertPoint(retry.getParent(), retry.getLocation(), p);
+                Rectangle r = new Rectangle(at.x, at.y, retry.getWidth(), retry.getHeight());
+                assertTrue(retry.getWidth() > 0 && new Rectangle(0, 0, s[0], s[1]).contains(r),
+                        "Retry is visible inside " + s[0] + "x" + s[1] + ": " + r);
+            }
+            return null;
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static AbstractButton retryButton(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof AbstractButton b && "Retry".equals(b.getText())) {
+                return b;
+            }
+            if (c instanceof Container k) {
+                AbstractButton found = retryButton(k);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void layoutAll(Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) {
+            if (child instanceof Container k) {
+                layoutAll(k);
+            }
+        }
+    }
 
     private AppController app(HistoryFile history) {
         AppController a = new AppController(history,

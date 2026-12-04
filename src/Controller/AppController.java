@@ -82,6 +82,7 @@ public class AppController {
         gameController = new GameController(gamePanel, this::showMenu, this::showResults);
         results.onMainMenu(e -> showMenu());
         results.onNewGame(e -> frame.showScreen(SETUP));
+        results.onRetrySave(e -> retrySave());
 
         menu.onNewGame(e -> frame.showScreen(SETUP));
         menu.onHistory(e -> showHistory());
@@ -164,6 +165,7 @@ public class AppController {
      */
     private void saveToHistory(GameResult result) {
         shownResult = result;
+        results.setRetryShown(false);
         if (!SwingUtilities.isEventDispatchThread()) {
             showSaved(result, saveNow(result));
             return;
@@ -188,6 +190,17 @@ public class AppController {
     private void showSaved(GameResult result, HistoryController.Saved saved) {
         if (result == shownResult) {
             results.setSaveStatus(saved.message(), saved.ok(), saved.file());
+            results.setRetryShown(!saved.ok());
+        }
+    }
+
+    /**
+     * The Retry button on the results screen, shown when the save failed, for example while Excel keeps history.csv
+     * open (FR-42). It runs the same save again; a game already in the file is never added twice.
+     */
+    private void retrySave() {
+        if (shownResult != null) {
+            saveToHistory(shownResult);
         }
     }
 
