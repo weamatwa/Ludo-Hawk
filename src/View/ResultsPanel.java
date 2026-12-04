@@ -32,7 +32,7 @@ public class ResultsPanel extends JPanel {
     private static final Color SILVER = new Color(0x9AA5B5);
     private static final Color BRONZE = new Color(0xC07A3E);
 
-    private final JLabel title = new JLabel(" ");
+    private final JLabel title = Theme.plainText(new JLabel());
     private final JPanel chips = new JPanel();
     private final JPanel rows = new JPanel(new GridLayout(0, 1, 0, 8));
     private final JLabel saveStatus = new JLabel(" ");
@@ -246,7 +246,8 @@ public class ResultsPanel extends JPanel {
             };
             dot.setPreferredSize(new Dimension(20, 20));
 
-            JLabel name = new JLabel(player.getName());
+            JLabel name = Theme.plainText(new JLabel());
+            name.setText(player.getName());
             name.setFont(player.getPlace() == 1 ? Theme.bold(17) : Theme.body(16));
             name.setForeground(Theme.TEXT);
             JLabel place = new JLabel(ordinal(player.getPlace()));

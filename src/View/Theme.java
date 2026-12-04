@@ -2,6 +2,7 @@ package View;
 
 import java.awt.Color;
 import java.awt.Font;
+import javax.swing.JComponent;
 import Model.PlayerColor;
 
 /** Shared colors and fonts so every screen looks the same. */
@@ -59,6 +60,16 @@ public final class Theme {
                 (int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
                 (int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
                 (int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    /**
+     * Shows the component's text exactly as typed. Swing draws a text starting with "&lt;html&gt;" as markup, and player
+     * names are typed by the players: a name like "&lt;html&gt;&lt;font size=7&gt;Mor" must show as those characters, not
+     * as a huge "Mor" that pushes Leave Game off the screen. Call it before the text is set.
+     */
+    public static <T extends JComponent> T plainText(T component) {
+        component.putClientProperty("html.disable", Boolean.TRUE);
+        return component;
     }
 
     public static Color of(PlayerColor color) {
