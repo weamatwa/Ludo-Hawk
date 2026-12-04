@@ -325,4 +325,71 @@ class GameObserverTest {
         assertSame(mor, r.first(Type.PLAYER_FINISHED).player());
         assertTrue(g.isOver(), "told after the game is over");
     }
+
+    // ---------------------------------------------------------------- edge cases
+
+    @Test
+    @DisplayName("a listener that rolls while it is being told: the new roll's events wait, so every listener hears one order")
+    void nestedRollKeepsOneOrder() {
+        Game g = easy(3, 3);
+        List<String> heard = new ArrayList<>();
+        boolean[] rolled = new boolean[1];
+        // A rolls for Noy as soon as it hears the turn pass to Noy, before B and C have heard that turn change
+        GameListener a = e -> {
+            heard.add("A " + e.type() + " " + e.player().getName());
+            if (e.type() == Type.TURN_CHANGED && e.player() == noy && !rolled[0]) {
+                rolled[0] = true;
+                g.roll(noy);
+            }
+        };
+        GameListener b = e -> heard.add("B " + e.type() + " " + e.player().getName());
+        GameListener c = e -> heard.add("C " + e.type() + " " + e.player().getName());
+        g.addListener(a);
+        g.addListener(b);
+        g.addListener(c);
+
+        g.roll(mor);
+
+        assertTrue(rolled[0], "test setup: the nested roll happened");
+        assertEquals(List.of(
+                "A DICE_ROLLED Mor", "B DICE_ROLLED Mor", "C DICE_ROLLED Mor",
+                "A TURN_CHANGED Noy", "B TURN_CHANGED Noy", "C TURN_CHANGED Noy",
+                "A DICE_ROLLED Noy", "B DICE_ROLLED Noy", "C DICE_ROLLED Noy",
+                "A TURN_CHANGED Mor", "B TURN_CHANGED Mor", "C TURN_CHANGED Mor"), heard,
+                "each event reaches every listener before the next one, and the nested roll comes after Mor's events");
+        assertSame(mor, g.getCurrentPlayer(), "both 3s passed the turn");
+    }
+
+    /** What a listener that breaks the {@link GameListener} rule throws. */
+    private static class ListenerFailure extends RuntimeException {
+        ListenerFailure() {
+            super("listener failed");
+        }
+    }
+
+    @Test
+    @DisplayName("a listener that throws breaks the GameListener contract: the exception reaches the caller and the rest of the action's events are lost (D4)")
+    void throwingListener() {
+        Game g = easy(3, 3);
+        List<Type> first = new ArrayList<>();
+        GameListener thrower = e -> {
+            first.add(e.type());
+            if (e.type() == Type.DICE_ROLLED) {
+                throw new ListenerFailure();
+            }
+        };
+        Recorder second = new Recorder();
+        g.addListener(thrower);
+        g.addListener(second);
+
+        assertThrows(ListenerFailure.class, () -> g.roll(mor), "the exception propagates out of roll()");
+        assertEquals(List.of(Type.DICE_ROLLED), first, "the thrower hears nothing after it threw");
+        assertTrue(second.events.isEmpty(), "the second listener gets nothing, not even the roll");
+        assertSame(noy, g.getCurrentPlayer(), "the roll itself is done: the 3 with every piece home passed the turn");
+
+        g.removeListener(thrower);
+        g.roll(noy);
+        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED), second.types(),
+                "the next action is told normally; the lost events are not sent late");
+    }
 }

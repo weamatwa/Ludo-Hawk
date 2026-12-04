@@ -10,6 +10,7 @@ import Model.BoostDice;
 import Model.Die;
 import Model.Difficulty;
 import Model.Game;
+import Model.GameResult;
 import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
@@ -360,5 +361,36 @@ class GameEventsScreenTest {
         assertEquals(2, threads.size(), "the dice and the capture");
         assertTrue(threads.stream().allMatch(b -> b), threads.toString());
         c.stop();
+    }
+
+    @Test
+    @DisplayName("after game over the controller stays registered on the finished game until the next start() or stop() (T2.10, FR-39)")
+    void listenerAfterGameOver() throws Exception {
+        Game g = game(Difficulty.EASY);
+        g.setDice(new StepOnlyDice(always(6, 6)));
+        int finish = g.getBoard().stepsToFinish(PlayerColor.GREEN);
+        for (int i = 2; i <= 4; i++) {
+            put(mor, i, finish).reachHome();
+        }
+        Piece last = put(mor, 1, finish - 6);
+        List<GameResult> results = new ArrayList<>();
+        GameController c = new GameController(new GamePanel(), () -> { }, results::add);
+        c.setStepDelay(0);
+        c.start(g);
+        c.roll();
+        c.pieceChosen(last);
+        assertTrue(g.isOver(), "test setup: Mor's last piece got home and the game is over");
+        SwingUtilities.invokeAndWait(c::afterPause);
+        assertEquals(1, results.size(), "the result was sent");
+        assertEquals(1, g.getListeners().size(), "today the controller still listens to the finished game");
+
+        Game next = new Game(Difficulty.EASY, List.of(new Player("Safa", PlayerColor.BLUE), new Player("Dana", PlayerColor.RED)),
+                Clock.systemUTC(), new Random(2));
+        next.start();
+        c.start(next);
+        assertEquals(0, g.getListeners().size(), "the next start() lets go of the finished game");
+        assertEquals(1, next.getListeners().size());
+        c.stop();
+        assertEquals(0, next.getListeners().size(), "and stop() lets go of the game on screen");
     }
 }
