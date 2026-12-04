@@ -43,23 +43,23 @@ class GameEventsScreenTest {
         final List<String> answers = new ArrayList<>();
 
         @Override
-        public void setDice(Player roller, int step, int multiplier, String info) {
+        public void setDice(Player roller, int step, int multiplier, String worth) {
             onEdt.add(SwingUtilities.isEventDispatchThread());
-            super.setDice(roller, step, multiplier, info);
+            super.setDice(roller, step, multiplier, worth);
         }
 
         @Override
-        public void showCaptureNews(String text, Player capturer) {
+        public void showCaptureNews(Player capturer, Player victim) {
             onEdt.add(SwingUtilities.isEventDispatchThread());
-            captures.add(text);
-            super.showCaptureNews(text, capturer);
+            super.showCaptureNews(capturer, victim);
+            captures.add(getNews());
         }
 
         @Override
-        public void showAnswerNews(String text, boolean correct) {
+        public void showAnswerNews(Player player, boolean correct, int moved) {
             onEdt.add(SwingUtilities.isEventDispatchThread());
-            answers.add(text);
-            super.showAnswerNews(text, correct);
+            super.showAnswerNews(player, correct, moved);
+            answers.add(getNews());
         }
     }
 

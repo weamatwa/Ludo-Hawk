@@ -335,16 +335,15 @@ public class GameController {
         switch (event.type()) {
             case DICE_ROLLED -> {
                 DiceRoll roll = event.roll();
-                view.setDice(event.player(), roll.step(), roll.multiplier(), rollText(event.player(), roll));
+                view.setDice(event.player(), roll.step(), roll.multiplier(), rollWorth(roll));
                 view.clearNews();
             }
             case PIECE_CAPTURED -> {
-                Player victim = ownerOf(event.piece());
                 view.refreshPieces();
-                view.showCaptureNews(captureText(event.player(), victim), event.player());
+                view.showCaptureNews(event.player(), ownerOf(event.piece()));
             }
-            case QUESTION_ANSWERED -> view.showAnswerNews(answerText(event.player(), event.answer()),
-                    event.answer().correct());
+            case QUESTION_ANSWERED -> view.showAnswerNews(event.player(), event.answer().correct(),
+                    event.answer().moved());
             default -> {
                 // turns, moves, questions, pieces home and places are shown by the turn card as the turn goes on
             }
@@ -373,16 +372,15 @@ public class GameController {
     }
 
     /**
-     * What a roll is worth, on the line under the dice. Easy: the step die. Medium and Hard: the step die times the
-     * Boost or UltraBoost die minus 1 (FR-09); the dice above the line carry their names. That a 6 worth 0 steps
-     * still brings a piece out (FR-10) is said by the turn text, which then asks to bring a piece out.
+     * What a roll is worth, for the line under the dice ("Mor rolled ..."). Easy: the step die. Medium and Hard: the
+     * step die times the Boost or UltraBoost die minus 1 (FR-09); the dice above the line carry their names. That a 6
+     * worth 0 steps still brings a piece out (FR-10) is said by the turn text, which then asks to bring a piece out.
      */
-    static String rollText(Player player, DiceRoll roll) {
+    static String rollWorth(DiceRoll roll) {
         if (!roll.hasMultiplier()) {
-            return player.getName() + " rolled " + roll.step();
+            return String.valueOf(roll.step());
         }
-        return player.getName() + " rolled " + roll.step() + " \u00d7 (" + roll.multiplier() + " \u2212 1) = "
-                + squares(roll.steps());
+        return roll.step() + " \u00d7 (" + roll.multiplier() + " \u2212 1) = " + squares(roll.steps());
     }
 
     /**
@@ -403,20 +401,6 @@ public class GameController {
             return "Rolled a 6: bring a piece out, or move one";
         }
         return out ? "Pick a piece to bring out" : "Pick a piece to move";
-    }
-
-    /** The news line of a capture (FR-18): the captured piece is back in its castle on the board. */
-    static String captureText(Player capturer, Player victim) {
-        return capturer.getName() + " captured " + (victim == null ? "a" : victim.getName() + "'s") + " piece";
-    }
-
-    /** The news line of an answer (FR-30): right or wrong, and how far the piece went. */
-    static String answerText(Player player, AnswerResult r) {
-        String how = r.correct() ? " answered right, " : " answered wrong, ";
-        if (r.moved() == 0) {
-            return player.getName() + how + "piece stays";
-        }
-        return player.getName() + how + squares(r.moved()) + (r.correct() ? " forward" : " back");
     }
 
     private static String squares(int n) {

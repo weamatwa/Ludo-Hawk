@@ -47,14 +47,14 @@ public class GamePanel extends JPanel {
     private final JLabel multiplierCaption = new JLabel("BOOST");
     private final JPanel multiplierBox = new JPanel();
     /** The latest capture or answer, so nobody misses it (FR-18, FR-30). */
-    private final JLabel news = new JLabel(" ");
+    private final NameFitLabel news = new NameFitLabel();
     private final RoundButton rollButton = new RoundButton("Roll", true);
     private final RoundButton leaveButton = new RoundButton("Leave Game", false);
     private final JLabel clock = new JLabel("00:00:00");
     private final JLabel level = new JLabel();
     private final JLabel turnName = new JLabel(" ");
     private final JLabel turnStatus = new JLabel(" ");
-    private final JLabel rollInfo = new JLabel(" ");
+    private final NameFitLabel rollInfo = new NameFitLabel();
     private final ColorStripe turnStripe = new ColorStripe();
     private final JPanel playerList = new JPanel(new GridLayout(0, 1, 0, 4));
     private final List<PlayerItem> items = new ArrayList<>();
@@ -231,8 +231,9 @@ public class GamePanel extends JPanel {
         multiplierBox.setVisible(multiplier);
         multiplierCaption.setText(difficulty == Difficulty.HARD ? "ULTRABOOST" : "BOOST");
         stepCaption.setText(multiplier ? "STEP" : "DIE");
-        rollInfo.setText(" ");
-        news.setText(" ");
+        rollInfo.clear();
+        rollText = "";
+        clearNews();
         clock.setText("00:00:00");
         revalidate();
         repaint();
@@ -252,10 +253,11 @@ public class GamePanel extends JPanel {
 
     /**
      * Shows a roll in the color of the player who made it, so it stays clear after the turn moves on: the step die
-     * and, on Medium and Hard, the Boost or UltraBoost die ({@code multiplier} 0 shows none). {@code info} says what
-     * the roll is worth, on one line; the tooltip has it in full if the line is too long.
+     * and, on Medium and Hard, the Boost or UltraBoost die ({@code multiplier} 0 shows none). {@code worth} says what
+     * the roll is worth, e.g. "4 \u00d7 (3 \u2212 1) = 8 squares"; the line reads "Mor rolled ...", and a long name is
+     * shortened so that what the roll is worth always shows.
      */
-    public void setDice(Player roller, int step, int multiplier, String info) {
+    public void setDice(Player roller, int step, int multiplier, String worth) {
         Color pips = Theme.darker(Theme.of(roller.getColor()), 0.1);
         dieView.setValue(step);
         dieView.setPipColor(pips);
@@ -263,32 +265,42 @@ public class GamePanel extends JPanel {
         multiplierView.setPipColor(pips);
         String die = "ULTRABOOST".equals(multiplierCaption.getText()) ? "UltraBoost" : "Boost";
         multiplierView.setToolTipText(multiplier == 0 ? "Not rolled yet" : die + " die shows " + multiplier);
-        rollInfo.setText(info);
-        rollInfo.setToolTipText(info);
-        rollText = info;
+        rollInfo.show(new String[] {roller.getName(), " rolled " + worth}, new boolean[] {true, false});
+        rollText = rollInfo.whole();
     }
 
-    /** A capture, in the turn card, in the color of the player who captured (FR-18). */
-    public void showCaptureNews(String text, Player capturer) {
-        setNews(text, Theme.darker(Theme.of(capturer.getColor()), 0.15));
+    /**
+     * A capture, in the turn card, in the color of the player who captured (FR-18): "Mor captured Noy's piece".
+     * {@code victim} null says "a piece".
+     */
+    public void showCaptureNews(Player capturer, Player victim) {
+        if (victim == null) {
+            news.show(new String[] {capturer.getName(), " captured a piece"}, new boolean[] {true, false});
+        } else {
+            news.show(new String[] {capturer.getName(), " captured ", victim.getName(), "'s piece"},
+                    new boolean[] {true, false, true, false});
+        }
+        news.setForeground(Theme.darker(Theme.of(capturer.getColor()), 0.15));
+        newsText = news.whole();
     }
 
-    /** How an answer went, in the turn card: green when right, red when wrong (FR-30). */
-    public void showAnswerNews(String text, boolean correct) {
-        setNews(text, correct ? Theme.darker(Theme.GREEN, 0.15) : Theme.ERROR);
+    /**
+     * How an answer went, in the turn card (FR-30), green when right and red when wrong:
+     * "Mor answered right, 2 squares forward", or "... piece stays" when the piece couldn't move.
+     */
+    public void showAnswerNews(Player player, boolean correct, int moved) {
+        String result = moved == 0 ? "piece stays" : squares(moved) + (correct ? " forward" : " back");
+        news.show(new String[] {player.getName(), (correct ? " answered right, " : " answered wrong, ") + result},
+                new boolean[] {true, false});
+        news.setForeground(correct ? Theme.darker(Theme.GREEN, 0.15) : Theme.ERROR);
+        newsText = news.whole();
     }
 
     /** Takes the latest capture or answer off the turn card. */
     public void clearNews() {
-        setNews(null, Theme.TEXT);
-    }
-
-    /** One plain line, so the turn card keeps its height; a line too long for the card ends in "..." and the tooltip has it. */
-    private void setNews(String text, Color color) {
-        news.setText(text == null ? " " : text);
-        news.setToolTipText(text);
-        news.setForeground(color);
-        newsText = text == null ? "" : text;
+        news.clear();
+        news.setForeground(Theme.TEXT);
+        newsText = "";
     }
 
     public void setRollEnabled(boolean enabled) {
@@ -414,6 +426,16 @@ public class GamePanel extends JPanel {
     /** The latest capture or answer shown in the turn card, "" for none. */
     public String getNews() {
         return newsText;
+    }
+
+    /** The roll line under the dice, as drawn (a long name shortened), so tests can check what fits. */
+    JLabel rollLine() {
+        return rollInfo;
+    }
+
+    /** The news line in the turn card, as drawn. */
+    JLabel newsLine() {
+        return news;
     }
 
     /** The "n/4 home" text shown next to a player in the list. */
