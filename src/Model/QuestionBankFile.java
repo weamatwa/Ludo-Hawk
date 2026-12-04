@@ -67,24 +67,31 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      *
      * @return true if the file was created, false if something was already there
      * @throws QuestionBankException if the file was missing and couldn't be created (for example, the folder can't be
-     *     written to); nothing is left behind
+     *     written to; the message then says so in plain words); nothing is left behind
      */
     public boolean createIfMissing(List<Question> questions) throws QuestionBankException {
-        Path path = getPath();
-        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+        if (!isMissing()) {
             return false;
         }
+        return withWriteLock(() -> createLocked(questions), false);
+    }
+
+    private boolean createLocked(List<Question> questions) throws QuestionBankException {
+        if (!isMissing()) {
+            return false;
+        }
+        Path path = getPath();
         StringBuilder text = new StringBuilder(Csv.join(HEADER)).append(NEWLINE);
         for (Question q : questions) {
             String problem = q.problem();
             if (problem != null) {
                 throw new IllegalArgumentException("built-in question " + q.id() + ": " + problem);
             }
-            text.append(Csv.join(toFields(q))).append(NEWLINE);
+            text.append(row(q)).append(NEWLINE);
         }
         Path temp = null;
+        Path folder = path.toAbsolutePath().getParent();
         try {
-            Path folder = path.toAbsolutePath().getParent();
             temp = Files.createTempFile(folder, "questions", ".tmp");
             Files.writeString(temp, text, StandardCharsets.UTF_8);
             Rows<Question> back = new QuestionBankFile(temp).load();
@@ -99,7 +106,10 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             }
             temp = null;
             return true;
-        } catch (IOException | SecurityException | UnsupportedOperationException e) {
+        } catch (IOException e) {
+            throw failure("The question file " + path.getFileName() + " was missing and couldn't be created: "
+                    + whyNotCreated(e, folder) + ".", e);
+        } catch (SecurityException | UnsupportedOperationException e) {
             throw failure("The question file " + path.getFileName() + " was missing and couldn't be created ("
                     + e.getMessage() + ").", e);
         } finally {
@@ -145,17 +155,19 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         if (problem != null) {
             throw failure("The question wasn't changed: " + problem + ".", null);
         }
-        List<Question> questions = current();
-        int index = indexOf(questions, shown);
-        Difficulty level = questions.get(index).level();
-        if (saved.level() != level && lastOfItsLevel(questions, index)) {
-            throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
-                    + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
-                    + " question first.", null);
-        }
-        questions.set(index, saved);
-        save(questions, dropUnreadableRows);
-        return saved;
+        return withWriteLock(() -> {
+            List<Question> questions = current();
+            int index = indexOf(questions, shown);
+            Difficulty level = questions.get(index).level();
+            if (saved.level() != level && lastOfItsLevel(questions, index)) {
+                throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
+                        + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
+                        + " question first.", null);
+            }
+            questions.set(index, saved);
+            replaceLocked(questions, dropUnreadableRows);
+            return saved;
+        }, true);
     }
 
     /**
@@ -167,20 +179,47 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         if (shown == null) {
             throw new IllegalArgumentException("no question to delete");
         }
-        List<Question> questions = current();
-        int index = indexOf(questions, shown);
+        withWriteLock(() -> {
+            List<Question> questions = current();
+            int index = indexOf(questions, shown);
+            String refused = deleteRefusalAt(questions, index);
+            if (refused != null) {
+                throw failure(refused, null);
+            }
+            questions.remove(index);
+            replaceLocked(questions, dropUnreadableRows);
+            return null;
+        }, true);
+    }
+
+    /**
+     * Why the question with this id can't be deleted from these questions, or null if it can (FR-47, answer 82): fewer
+     * than {@link #MINIMUM_QUESTIONS} questions would be left, or none of its level. The management screen asks this
+     * before it asks the admin to confirm a delete, so a delete that would be refused is never confirmed first;
+     * {@link #delete(Question, boolean)} checks the same rules again against the file. Null also when the id isn't
+     * among the questions: the delete itself then says so.
+     */
+    public static String deleteRefusal(List<Question> questions, int id) {
+        for (int i = 0; i < questions.size(); i++) {
+            if (questions.get(i).id() == id) {
+                return deleteRefusalAt(questions, i);
+            }
+        }
+        return null;
+    }
+
+    private static String deleteRefusalAt(List<Question> questions, int index) {
         if (questions.size() - 1 < MINIMUM_QUESTIONS) {
-            throw failure("The question wasn't deleted: the bank must keep at least " + MINIMUM_QUESTIONS
-                    + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.", null);
+            return "The question wasn't deleted: the bank must keep at least " + MINIMUM_QUESTIONS
+                    + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.";
         }
         Difficulty level = questions.get(index).level();
         if (lastOfItsLevel(questions, index)) {
-            throw failure("The question wasn't deleted: it is the last " + level.getCsvName()
+            return "The question wasn't deleted: it is the last " + level.getCsvName()
                     + " question, and question squares of that level need one. Add another "
-                    + level.getCsvName() + " question first.", null);
+                    + level.getCsvName() + " question first.";
         }
-        questions.remove(index);
-        save(questions, dropUnreadableRows);
+        return null;
     }
 
     /** The questions now in the file, to change and save again. Refused if the file can't be read at all. */
@@ -215,20 +254,14 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
                 + "Copy your text if you need it, then press New to add it as a new question.", null);
     }
 
-    private void save(List<Question> questions, boolean dropUnreadableRows) throws QuestionBankException {
-        if (dropUnreadableRows) {
-            saveAllDroppingUnreadableRows(questions);
-        } else {
-            saveAll(questions);
-        }
-    }
-
     /**
      * Writes the file again with exactly these questions, for example after one was edited or deleted (FR-46 to FR-48).
      * Nothing is written, and the file stays exactly as it was, if any of the questions is invalid, if two have the
      * same id, or if the file now holds rows that can't be read: writing it again would lose those rows, so the
      * message names their lines and they must be fixed in the file, or dropped with
-     * {@link #saveAllDroppingUnreadableRows(List)}.
+     * {@link #saveAllDroppingUnreadableRows(List)}. The minimum size and the one question of each level that
+     * {@link #delete(Question, boolean)} keeps are kept here too (FR-47), so no caller can get round them by saving a
+     * shorter list.
      */
     public void saveAll(List<Question> questions) throws QuestionBankException {
         replaceAll(questions);
@@ -265,6 +298,31 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         return true;
     }
 
+    /**
+     * The delete rules hold for every rewrite of a bank that meets them, not only for {@link #delete(Question, boolean)}
+     * (FR-47, answer 82). When the file has at least {@link #MINIMUM_QUESTIONS} questions, a rewrite may not leave
+     * fewer than that, and may not leave a level that has questions now with none. A file that is already below the
+     * minimum (made by hand) can't be broken further by these rules, so it is rewritten as asked; deleting from it is
+     * still refused by {@link #delete(Question, boolean)}.
+     */
+    @Override
+    protected String replaceRefusal(List<Question> current, List<Question> questions) {
+        if (current.size() < MINIMUM_QUESTIONS) {
+            return null;
+        }
+        if (questions.size() < MINIMUM_QUESTIONS) {
+            return "the bank must keep at least " + MINIMUM_QUESTIONS + " questions, and this would leave "
+                    + questions.size();
+        }
+        for (Difficulty level : Difficulty.values()) {
+            boolean hadSome = current.stream().anyMatch(q -> q.level() == level);
+            if (hadSome && questions.stream().noneMatch(q -> q.level() == level)) {
+                return "this would leave no " + level.getCsvName() + " question, and question squares of that level need one";
+            }
+        }
+        return null;
+    }
+
     @Override
     protected String encodingAdvice() {
         return "Save it as UTF-8: in Excel use Save As and choose \"CSV UTF-8 (Comma delimited)\".";
@@ -290,7 +348,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             int id = Integer.parseInt(fields.get(0).trim());
             Difficulty level = Difficulty.fromCsv(fields.get(1));
             int correct = Integer.parseInt(fields.get(7).trim()) - 1;
-            Question q = new Question(id, fields.get(2), level, fields.subList(3, 7), correct);
+            List<String> answers = fields.subList(3, 7).stream().map(CsvFileStore::unescapeSpreadsheetText).toList();
+            Question q = new Question(id, unescapeSpreadsheetText(fields.get(2)), level, answers, correct);
             return q.isValid() ? q : null;
         } catch (NumberFormatException e) {
             return null;
@@ -302,8 +361,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         List<String> fields = new ArrayList<>();
         fields.add(String.valueOf(question.id()));
         fields.add(question.level().getCsvName());
-        fields.add(question.text());
-        fields.addAll(question.answers());
+        fields.add(escapeSpreadsheetText(question.text()));
+        question.answers().stream().map(CsvFileStore::escapeSpreadsheetText).forEach(fields::add);
         fields.add(String.valueOf(question.correctAnswer() + 1));
         return fields;
     }

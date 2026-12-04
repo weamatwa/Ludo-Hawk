@@ -19,6 +19,7 @@ import View.SegmentedControl;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,6 +65,7 @@ class QuestionManagementTest {
     private AppController newApp() {
         AppController a = new AppController(new HistoryFile(dir.resolve("history.csv")),
                 new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME))), new QuestionBankFile(bankFile));
+        a.adminController().setLoginExecutor(Runnable::run);
         a.onQuestionFileWarning(w -> { });
         a.adminController().setConfirm((title, text) -> {
             confirmations.add(title);
@@ -82,7 +84,11 @@ class QuestionManagementTest {
                 t.setText("test");
             }
         }
-        click(app.adminLoginPanel(), "Log In");
+        try {
+            SwingUtilities.invokeAndWait(() -> click(app.adminLoginPanel(), "Log In"));
+        } catch (InterruptedException | InvocationTargetException e) {
+            throw new AssertionError(e);
+        }
         assertTrue(app.isShowing(AppController.ADMIN));
     }
 
@@ -308,6 +314,24 @@ class QuestionManagementTest {
         assertEquals("Changed in the file", panel.getCellText(2, 2), "the list now shows the file as it is");
     }
 
+    /** CR-10: after a failed save the form shows the text the way a save would keep it, as everywhere else. */
+    @Test
+    @DisplayName("after a failed save the form keeps what was typed with line breaks made spaces, as saving does")
+    void failedSaveKeepsTheTextOnOneLine() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
+        logIn();
+        panel.selectRow(2);
+        List<Question> meanwhile = new ArrayList<>(BuiltInQuestions.all());
+        Question q3 = meanwhile.get(2);
+        meanwhile.set(2, new Question(3, "Changed in the file", q3.level(), q3.answers(), q3.correctAnswer()));
+        new QuestionBankFile(bankFile).saveAll(meanwhile);
+
+        of(JTextArea.class).get(0).setText("My edit\nover two lines");
+        click(panel, "Save Changes");
+        assertTrue(panel.getMessage().contains("was changed in the question file"), panel.getMessage());
+        assertEquals("My edit over two lines", of(JTextArea.class).get(0).getText());
+    }
+
     // ---- deleting (FR-47) ----
 
     @Test
@@ -354,6 +378,44 @@ class QuestionManagementTest {
         assertTrue(panel.getMessage().contains("at least 30 questions"), panel.getMessage());
         assertArrayEquals(before, bytes());
         assertEquals(30, panel.getRowCount());
+    }
+
+    /** CR-4 (audit F2): the refusal used to come only after "This can't be undone" was answered Yes. */
+    @Test
+    @DisplayName("at 30 questions Delete is refused at once with the reason, without asking to confirm first (FR-47)")
+    void deleteAtThirtyRefusedBeforeAsking() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all().subList(0, 30));
+        logIn();
+        byte[] before = bytes();
+        panel.selectRow(0);
+        click(panel, "Delete");
+        assertEquals(List.of(), confirmations, "no confirmation for a delete that would be refused");
+        assertTrue(panel.getMessage().contains("at least 30 questions"), panel.getMessage());
+        assertArrayEquals(before, bytes());
+        assertEquals(30, panel.getRowCount());
+    }
+
+    @Test
+    @DisplayName("the last question of a level is refused at once with the reason, without asking to confirm first (FR-47)")
+    void deleteLastOfLevelRefusedBeforeAsking() throws Exception {
+        List<Question> bank = new ArrayList<>();
+        for (int id = 1; id <= 35; id++) {
+            bank.add(new Question(id, "Question " + id + "?", id % 2 == 0 ? Difficulty.EASY : Difficulty.MEDIUM, ANSWERS, 0));
+        }
+        bank.add(new Question(36, "The only hard one?", Difficulty.HARD, ANSWERS, 0));
+        new QuestionBankFile(bankFile).createIfMissing(bank);
+        logIn();
+        byte[] before = bytes();
+        panel.selectRow(35);
+        click(panel, "Delete");
+        assertEquals(List.of(), confirmations);
+        assertTrue(panel.getMessage().contains("it is the last hard question"), panel.getMessage());
+        assertArrayEquals(before, bytes());
+
+        panel.selectRow(0);
+        click(panel, "Delete");
+        assertEquals(List.of("Delete question 1"), confirmations, "a delete the rules allow still asks first");
+        assertEquals(35, fileQuestions().size());
     }
 
     // ---- file problems (NFR-04) ----

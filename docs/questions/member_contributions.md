@@ -37,17 +37,18 @@ The course leaves each question's level to whoever sets it (TA answer 72). A mem
 
 ## Validation
 
-Every question in the bank:
-- loads through `QuestionBankFile` with no skipped rows;
-- has 4 different answers and exactly one correct one;
-- is a single line, with no duplicate question;
-- has its correct answer checked against the cited slide.
+`BuiltInQuestionsTest` checks that every question loads through `QuestionBankFile` with no skipped rows, fits on one line, has unique question text, and has four distinct answers with one valid answer index. Comparing the marked answers with the cited slides requires a slide review.
 
-These checks are covered by `BuiltInQuestionsTest`. Validation says the question is correct. It says nothing about who wrote it.
+## Question review
 
-## Member review
+| Member | Questions | Reviewed by | Date |
+|---|---|---|---|
+| Weam Atwa | Q1-Q8 | | |
+| Mohammed Majdoub | Q9-Q16 | | |
+| Fawzi Saied Ahmad | Q17-Q24 | | |
+| Samir Elias | Q25-Q32 | | |
 
-A member records their review here when they have read their set: the date, and either "approved" or the changes they asked for. A member who rewrites a question in their set can be recorded as its author for that question only.
+After checking a set against the cited slides, record the reviewer and date. Record any requested changes with the review. If a member rewrites a question, record authorship for that question only.
 
 ## Earlier plan and what replaced it
 

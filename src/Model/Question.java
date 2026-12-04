@@ -22,14 +22,22 @@ public record Question(int id, String text, Difficulty level, List<String> answe
     public static final int ANSWERS = 4;
 
     public Question {
-        text = text == null ? "" : text.strip();
+        text = cleanText(text);
         List<String> cleaned = new ArrayList<>();
         if (answers != null) {
             for (String a : answers) {
-                cleaned.add(a == null ? "" : a.strip());
+                cleaned.add(cleanText(a));
             }
         }
         answers = List.copyOf(cleaned);
+    }
+
+    /** Strips surrounding space, keeping a leading tab or carriage return in the question file (FR-45). */
+    private static String cleanText(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.startsWith("\t") || text.startsWith("\r") ? text.stripTrailing() : text.strip();
     }
 
     /** A question that isn't in the bank yet; the question file gives it its id when it is added. */

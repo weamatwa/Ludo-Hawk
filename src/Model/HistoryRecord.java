@@ -25,7 +25,7 @@ public record HistoryRecord(int gameId, Difficulty difficulty, LocalDateTime tim
     public HistoryRecord {
         List<String> padded = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            String n = names != null && i < names.size() && names.get(i) != null ? names.get(i).trim() : "";
+            String n = names != null && i < names.size() ? Player.cleanName(names.get(i)) : "";
             padded.add(n);
         }
         names = List.copyOf(padded);
@@ -78,7 +78,7 @@ public record HistoryRecord(int gameId, Difficulty difficulty, LocalDateTime tim
         fields.add(String.valueOf(gameId));
         fields.add(difficulty.getCsvName());
         fields.add(timestamp.format(WRITE_TIME));
-        fields.addAll(names);
+        names.stream().map(CsvFileStore::escapeSpreadsheetText).forEach(fields::add);
         fields.add(formatDuration(duration));
         return fields;
     }
@@ -96,7 +96,8 @@ public record HistoryRecord(int gameId, Difficulty difficulty, LocalDateTime tim
             Difficulty level = Difficulty.fromCsv(fields.get(1));
             LocalDateTime time = LocalDateTime.parse(fields.get(2).trim().replace("; ", ";"), READ_TIME);
             Duration duration = parseDuration(fields.get(7).trim());
-            HistoryRecord r = new HistoryRecord(id, level, time, fields.subList(3, 7), duration);
+            List<String> names = fields.subList(3, 7).stream().map(CsvFileStore::unescapeSpreadsheetText).toList();
+            HistoryRecord r = new HistoryRecord(id, level, time, names, duration);
             return r.problem() == null ? r : null;
         } catch (NumberFormatException | DateTimeParseException e) {
             return null;

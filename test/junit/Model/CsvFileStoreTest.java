@@ -167,13 +167,13 @@ class CsvFileStoreTest {
     }
 
     @Test
-    @DisplayName("names that start like a spreadsheet formula (=, +, -, @) are saved as typed and read back exactly (DATA-02)")
+    @DisplayName("formula-like names are protected in CSV and read back exactly (DATA-02)")
     void formulaLikeNamesRoundTrip() throws Exception {
         Path file = dir.resolve(HistoryFile.FILE_NAME);
         HistoryFile history = new HistoryFile(file, ZoneOffset.UTC);
         Instant end = Instant.parse("2026-11-27T10:00:00Z");
         List<String> first = List.of("=1+2", "+SUM(A1:A9)", "-3", "@admin");
-        List<String> second = List.of("=HYPERLINK(\"http://x\",\"go\")", "=cmd|' /C calc'!A0", "+", "-");
+        List<String> second = List.of("=\"one,two\"", "\tTabbed", "\rReturn", "'=literal");
         List<List<String>> games = List.of(first, second);
         List<HistoryRecord> saved = new ArrayList<>();
         for (List<String> names : games) {
@@ -186,13 +186,30 @@ class CsvFileStoreTest {
         assertEquals(first, saved.get(0).names());
         assertEquals(second, saved.get(1).names());
         assertEquals(String.join(",", HistoryRecord.HEADER) + "\r\n"
-                + "1,hard,27/11/2026;10:00:00,=1+2,+SUM(A1:A9),-3,@admin,01:02:05\r\n"
-                + "2,hard,27/11/2026;10:00:00,\"=HYPERLINK(\"\"http://x\"\",\"\"go\"\")\",=cmd|' /C calc'!A0,+,-,01:02:05\r\n",
-                Files.readString(file, StandardCharsets.UTF_8), "stored plain: no quote mark or space is put in front");
+                + "1,hard,27/11/2026;10:00:00,'=1+2,'+SUM(A1:A9),'-3,'@admin,01:02:05\r\n"
+                + "2,hard,27/11/2026;10:00:00,\"'=\"\"one,two\"\"\",'\tTabbed,\"'\rReturn\",''=literal,01:02:05\r\n",
+                Files.readString(file, StandardCharsets.UTF_8), "formula-like fields have a protection prefix");
         HistoryFile.Loaded loaded = new HistoryFile(file, ZoneOffset.UTC).load();
         assertEquals(saved, loaded.records());
         assertEquals(0, loaded.skippedRows());
         assertNull(loaded.error());
+    }
+
+    @Test
+    @DisplayName("question text and answers are protected on creation and append (FR-45)")
+    void formulaLikeQuestionsRoundTrip() throws Exception {
+        Path file = dir.resolve(QuestionBankFile.FILE_NAME);
+        QuestionBankFile bank = new QuestionBankFile(file);
+        Question first = new Question(1, "=Which?", Difficulty.EASY, List.of("+one", "-two", "@three", "'=four"), 1);
+        assertTrue(bank.createIfMissing(List.of(first)));
+        assertEquals(Csv.join(QuestionBankFile.HEADER) + "\r\n1,easy,'=Which?,'+one,'-two,'@three,''=four,2\r\n",
+                Files.readString(file, StandardCharsets.UTF_8));
+        Question draft = Question.draft("\tWhich?", Difficulty.HARD, List.of("\rReturn", "B", "C", "D"), 2);
+        Question second = bank.add(draft);
+        assertEquals("\tWhich?", second.text());
+        assertEquals("\rReturn", second.answers().get(0));
+        assertTrue(Files.readString(file).contains("\"'\tWhich?\",\"'\rReturn\""));
+        assertEquals(List.of(first, second), bank.load().records());
     }
 
     @Test

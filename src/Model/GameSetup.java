@@ -87,7 +87,7 @@ public class GameSetup {
         }
         List<Player> players = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
-            players.add(new Player(names.get(i).trim(), colors.get(i)));
+            players.add(new Player(Player.cleanName(names.get(i)), colors.get(i)));
         }
         return new Game(difficulty, players);
     }

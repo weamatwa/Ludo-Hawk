@@ -29,8 +29,17 @@ public class AdminAccountFile {
     static final String HEADER = "# Ludo admin account. Only a salted PBKDF2-HMAC-SHA256 hash of the password is kept.\r\n"
             + "# username:" + AdminCredential.SCHEME + ":iterations:salt:hash\r\n";
 
-    /** The account read from the file, or why there isn't one. {@code created} if the file was just written. */
-    public record Loaded(AdminCredential credential, String error, boolean created) {
+    /**
+     * The account read from the file, or why there isn't one. {@code created} if the file was just written.
+     * {@code warning} is set when the account can be used but something about the file needs the admin's attention,
+     * like a predefined account that couldn't be written to the file; otherwise null.
+     */
+    public record Loaded(AdminCredential credential, String error, boolean created, String warning) {
+
+        public Loaded(AdminCredential credential, String error, boolean created) {
+            this(credential, error, created, null);
+        }
+
         public boolean ok() {
             return credential != null;
         }
@@ -89,12 +98,12 @@ public class AdminAccountFile {
     /**
      * Writes the predefined admin to a new file: to a temp file first, then renamed into place, so a half-written file
      * is never left behind and an existing file is never overwritten. If the folder can't be written to, the
-     * predefined admin is still used for this run.
+     * predefined admin is still used for this run, and the result's warning says that the file wasn't written and why.
      */
     private Loaded createPredefined() {
         Path temp = null;
+        Path folder = path.toAbsolutePath().getParent();
         try {
-            Path folder = path.toAbsolutePath().getParent();
             temp = Files.createTempFile(folder, "admin", ".tmp");
             Files.writeString(temp, HEADER + AdminCredential.PREDEFINED.toLine() + "\r\n", StandardCharsets.UTF_8);
             try {
@@ -113,7 +122,9 @@ public class AdminAccountFile {
             } catch (IOException | SecurityException ignored) {
                 // nothing more to clean up
             }
-            return new Loaded(AdminCredential.PREDEFINED, null, false);
+            String why = e instanceof IOException io ? CsvFileStore.whyNotCreated(io, folder) : e.getMessage();
+            return new Loaded(AdminCredential.PREDEFINED, null, false, path.getFileName() + " couldn't be created: "
+                    + why + ". The predefined admin account works until the game is closed, but it isn't saved.");
         }
     }
 

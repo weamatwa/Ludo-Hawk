@@ -295,9 +295,27 @@ class QuestionFlowTest {
     void existingFileIsNeverReplaced(@TempDir Path dir) throws Exception {
         Path f = dir.resolve(QuestionBankFile.FILE_NAME);
         Files.write(f, HEADER.getBytes(StandardCharsets.UTF_8));
-        Game g = start(app(dir, f));
+        AppController app = app(dir, f);
+        List<String> warnings = new ArrayList<>();
+        app.onQuestionFileWarning(warnings::add);
+        Game g = start(app);
         assertTrue(g.getQuestions().isEmpty(), "a header-only file stays the bank, so there are no questions");
         assertArrayEquals(HEADER.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(f));
+        assertEquals(1, warnings.size(), "since PK-6 the empty bank is warned about");
+    }
+
+    /** PK-6: an empty questions.csv used to give a game without questions and no warning. */
+    @Test
+    @DisplayName("an empty questions.csv (0 bytes, or only the header) is warned about and left exactly as it is")
+    void emptyFileWarns(@TempDir Path dir) throws Exception {
+        for (String content : List.of("", HEADER, "\uFEFF" + HEADER + "\n\n")) {
+            List<String> warnings = warningsFor(dir.resolve("case" + content.length()), content.getBytes(StandardCharsets.UTF_8));
+            assertEquals(1, warnings.size(), "content " + content.length() + " chars");
+            assertTrue(warnings.get(0).startsWith("The question file has no questions in it"), warnings.get(0));
+            assertTrue(warnings.get(0).contains("left as it is"), warnings.get(0));
+        }
+        assertNull(AppController.questionFileWarning(new Model.CsvFileStore.Rows<>(BANK.subList(0, 1), List.of(), null)),
+                "one question is a bank: question squares of the other levels say so themselves (FR-32)");
     }
 
     @Test
@@ -347,11 +365,11 @@ class QuestionFlowTest {
     }
 
     @Test
-    @DisplayName("missing (then created), empty or header-only questions.csv, or a valid one: no warning")
-    void noWarning(@TempDir Path dir) throws Exception {
+    @DisplayName("only the empty and header-only banks warn when all files can be read")
+    void warningForEmptyBankOnly(@TempDir Path dir) throws Exception {
         assertEquals(List.of(), warningsFor(dir.resolve("missing"), null));
-        assertEquals(List.of(), warningsFor(dir.resolve("empty"), new byte[0]));
-        assertEquals(List.of(), warningsFor(dir.resolve("header"), HEADER.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(1, warningsFor(dir.resolve("empty"), new byte[0]).size());
+        assertEquals(1, warningsFor(dir.resolve("header"), HEADER.getBytes(StandardCharsets.UTF_8)).size());
         assertEquals(List.of(), warningsFor(dir.resolve("valid"),
                 (HEADER + "1,easy,Q,a,b,c,d,1\n").getBytes(StandardCharsets.UTF_8)));
     }
