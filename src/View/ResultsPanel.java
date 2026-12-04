@@ -38,6 +38,7 @@ public class ResultsPanel extends JPanel {
     private final JLabel saveStatus = new JLabel(" ");
     private final RoundButton menuButton = new RoundButton("Main Menu", false);
     private final RoundButton newGameButton = new RoundButton("New Game", true);
+    private final RoundButton retryButton = new RoundButton("Retry", false);
     private final List<String> rowTexts = new ArrayList<>();
     private final List<String> chipTexts = new ArrayList<>();
 
@@ -74,7 +75,14 @@ public class ResultsPanel extends JPanel {
         card.add(Box.createVerticalStrut(10));
         saveStatus.setFont(Theme.body(12));
         saveStatus.setForeground(Theme.MUTED);
-        card.add(left(saveStatus));
+        retryButton.setFont(Theme.bold(13));
+        retryButton.setBorder(BorderFactory.createEmptyBorder(4, 16, 4, 16));
+        retryButton.setVisible(false);
+        JPanel saveRow = new JPanel(new BorderLayout(10, 0));
+        saveRow.setOpaque(false);
+        saveRow.add(saveStatus, BorderLayout.CENTER);
+        saveRow.add(retryButton, BorderLayout.EAST);
+        card.add(left(saveRow));
         card.add(Box.createVerticalStrut(12));
         card.add(left(rows));
         card.add(Box.createVerticalStrut(26));
@@ -99,6 +107,7 @@ public class ResultsPanel extends JPanel {
         addChip(result.standings().size() + " players");
 
         setSaveStatus(" ", true);
+        setRetryShown(false);
         rows.removeAll();
         rowTexts.clear();
         for (Player p : result.standings()) {
@@ -120,6 +129,21 @@ public class ResultsPanel extends JPanel {
         saveStatus.setForeground(ok ? Theme.MUTED : Theme.ERROR);
         String tip = file == null ? (ok ? null : text) : (ok ? file : text + " " + file);
         saveStatus.setToolTipText(tip);
+    }
+
+    /** Shows the Retry button next to the save line, for when the game couldn't be saved (FR-42). */
+    public void setRetryShown(boolean shown) {
+        retryButton.setVisible(shown);
+        revalidate();
+        repaint();
+    }
+
+    public boolean isRetryShown() {
+        return retryButton.isVisible();
+    }
+
+    public void onRetrySave(ActionListener listener) {
+        retryButton.addActionListener(listener);
     }
 
     public String getSaveTooltip() {
