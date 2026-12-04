@@ -212,7 +212,11 @@ public class BoardView extends JComponent {
         moving = piece;
         movingAt = path.get(0);
         repaint();
-        moveTimer = new Timer(stepMs, e -> {
+        Timer timer = new Timer(stepMs, null);
+        timer.addActionListener(e -> {
+            if (moveTimer != timer) {
+                return; // a step already queued when this walk was stopped or replaced
+            }
             index[0]++;
             if (index[0] < path.size()) {
                 movingAt = path.get(index[0]);
@@ -222,14 +226,16 @@ public class BoardView extends JComponent {
                 done.run();
             }
         });
-        moveTimer.start();
+        moveTimer = timer;
+        timer.start();
     }
 
     public boolean isAnimating() {
         return moving != null;
     }
 
-    private void stopAnimation() {
+    /** Ends the walk on screen, if one is running. Its {@code done} callback is never called. */
+    public void stopAnimation() {
         if (moveTimer != null) {
             moveTimer.stop();
             moveTimer = null;

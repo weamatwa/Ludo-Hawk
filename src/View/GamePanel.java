@@ -362,6 +362,11 @@ public class GamePanel extends JPanel {
         boardView.animateMove(piece, path, stepMs, done);
     }
 
+    /** Ends a walk that is still on screen; the walk's {@code done} callback is not called. */
+    public void stopAnimation() {
+        boardView.stopAnimation();
+    }
+
     public void onRoll(ActionListener listener) {
         rollButton.addActionListener(listener);
     }
