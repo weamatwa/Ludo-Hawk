@@ -68,6 +68,22 @@ class BoardCreatorTest {
         assertEquals(boardClass, viaFactory.getClass().getSimpleName());
     }
 
+    @ParameterizedTest(name = "{0} gives a {1}")
+    @CsvSource({"EASY, EasyBoard", "MEDIUM, MediumBoard", "HARD, HardBoard"})
+    @DisplayName("T2.2: Game.start() builds the board of the level's creator, a new one every game")
+    void gameStartUsesTheLevelsCreator(Difficulty level, String boardClass) {
+        List<Player> players = List.of(new Player("Mor", PlayerColor.GREEN), new Player("Noy", PlayerColor.YELLOW));
+        Game g = new Game(level, players, java.time.Clock.systemUTC(), new Random(1));
+        g.start();
+        Board first = g.getBoard();
+        assertEquals(BoardFactory.creatorFor(level).newBoard(new Random(1)).getClass(), first.getClass());
+        assertEquals(boardClass, first.getClass().getSimpleName());
+        assertEquals(level, first.getDifficulty());
+        g.start();
+        assertNotSame(first, g.getBoard(), "every start builds a new board");
+        assertEquals(first.getClass(), g.getBoard().getClass());
+    }
+
     @ParameterizedTest(name = "{0}: {1} protected, {2} questions of each level, {3} surprises")
     @CsvSource({"EASY, 4, 0, 0", "MEDIUM, 8, 2, 2", "HARD, 12, 3, 3"})
     @DisplayName("each board class gives its level's special-square quota from the SRS table")

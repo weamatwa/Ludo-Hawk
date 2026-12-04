@@ -542,6 +542,66 @@ class QuestionSquareTest {
     }
 
     @Test
+    @DisplayName("FR-32 in a chain: a correct answer lands on a hard question square with no hard question; the piece stays and the turn ends")
+    void missingLevelInsideAChain() {
+        List<Question> noHard = BANK.stream().filter(q -> q.level() != Difficulty.HARD).toList();
+
+        Game g = plainEasy(PlayerColor.GREEN);
+        g.useQuestions(noHard);
+        Player p = g.getCurrentPlayer();
+        mark(g, PlayerColor.GREEN, 20, Difficulty.MEDIUM);
+        mark(g, PlayerColor.GREEN, 22, Difficulty.HARD);
+        Piece piece = put(p, 1, 18);
+        g.setDice(dice(Difficulty.EASY, 2));
+        rollAndMove(g, piece);
+        assertEquals(Difficulty.MEDIUM, g.getPendingQuestion().level());
+        g.answer(p, RIGHT);
+        assertEquals(22, piece.getSteps(), "the answer's move is made");
+        assertEquals(Difficulty.HARD, g.getMissingQuestionLevel());
+        assertNull(g.getPendingQuestion(), "nothing is asked from another level");
+        assertEquals(TurnOutcome.MOVED, g.getOutcome());
+        assertFalse(g.getCurrentPlayer() == p, "without a 6 the turn passes");
+
+        Game six = plainEasy(PlayerColor.GREEN);
+        six.useQuestions(noHard);
+        Player q = six.getCurrentPlayer();
+        mark(six, PlayerColor.GREEN, 20, Difficulty.MEDIUM);
+        mark(six, PlayerColor.GREEN, 22, Difficulty.HARD);
+        Piece other = put(q, 1, 14);
+        six.setDice(dice(Difficulty.EASY, 6));
+        rollAndMove(six, other);
+        six.answer(q, RIGHT);
+        assertEquals(22, other.getSteps());
+        assertEquals(Difficulty.HARD, six.getMissingQuestionLevel());
+        assertEquals(TurnOutcome.ROLL_AGAIN, six.getOutcome(), "after a 6 the same player rolls again");
+        assertSame(q, six.getCurrentPlayer());
+        assertTrue(six.canRoll(q));
+    }
+
+    @Test
+    @DisplayName("FR-21, FR-25: a short stop before an opponent's double block that lands on a question square asks its question")
+    void shortStopOnAQuestion() {
+        Game g = plainEasy(PlayerColor.GREEN);
+        Player green = g.getCurrentPlayer();
+        Player red = playerOf(g, PlayerColor.RED);
+        mark(g, PlayerColor.GREEN, 18, Difficulty.MEDIUM);
+        Square blockSq = g.getBoard().squareAt(PlayerColor.GREEN, 19);
+        int redStep = g.getBoard().getRoute(PlayerColor.RED).indexOf(blockSq);
+        put(red, 1, redStep);
+        put(red, 2, redStep);
+        Piece piece = put(green, 1, 15);
+        g.setDice(dice(Difficulty.EASY, 5));
+        g.roll(green);
+        assertEquals(List.of(new Move(piece, 15, 18)), g.getLegalMoves(), "15 + 5 is cut by the block on 19: stop on 18");
+        g.move(green, g.getLegalMoves().get(0));
+        assertEquals(18, piece.getSteps());
+        assertEquals(TurnOutcome.QUESTION, g.getOutcome());
+        assertEquals(TurnPhase.ANSWER, g.getPhase());
+        assertSame(piece, g.getQuestionPiece());
+        assertEquals(Difficulty.MEDIUM, g.getPendingQuestion().level());
+    }
+
+    @Test
     @DisplayName("an empty bank (no questions.csv yet) never blocks the game")
     void emptyBank() {
         Game g = plainEasy(PlayerColor.GREEN);
