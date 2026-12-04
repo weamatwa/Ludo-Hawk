@@ -298,7 +298,7 @@ class BigBoardViewTest {
     }
 
     @Test
-    @DisplayName("the three question levels look different: 1, 2 or 3 dots under the ?")
+    @DisplayName("the three question levels look different: 1, 2 or 3 dots under the ?, on the level's color")
     void questionLevelsDiffer() {
         Board b = BoardFactory.create(Difficulty.HARD, new Random(11));
         BoardView v = new BoardView();
@@ -311,7 +311,7 @@ class BigBoardViewTest {
                 Rectangle2D r = v.cellBounds(sq.getCell());
                 Rectangle2D bottom = new Rectangle2D.Double(r.getX() + 2, r.getY() + r.getHeight() * 0.74,
                         r.getWidth() - 4, r.getHeight() * 0.18);
-                int ink = darkPixels(img, bottom, 0);
+                int ink = inkPixels(img, bottom, BoardView.questionInk(sq.getQuestionLevel()));
                 int lvl = sq.getQuestionLevel().ordinal();
                 if (dotsInk[lvl] == 0) {
                     dotsInk[lvl] = ink;
@@ -454,6 +454,22 @@ class BigBoardViewTest {
     /** Pixels clearly darker than a square's light fill, inside a rectangle kept clear of its outline. */
     private static int darkPixels(BufferedImage img, Rectangle2D r) {
         return darkPixels(img, r, 3);
+    }
+
+    /** Pixels drawn in the mark's own ink: question squares now have a colored fill, so "dark" no longer means ink. */
+    private static int inkPixels(BufferedImage img, Rectangle2D r, Color ink) {
+        int count = 0;
+        for (int y = (int) Math.ceil(r.getMinY()); y < (int) r.getMaxY(); y++) {
+            for (int x = (int) Math.ceil(r.getMinX()); x < (int) r.getMaxX(); x++) {
+                Color c = new Color(img.getRGB(x, y));
+                int d = Math.abs(c.getRed() - ink.getRed()) + Math.abs(c.getGreen() - ink.getGreen())
+                        + Math.abs(c.getBlue() - ink.getBlue());
+                if (d < 90) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     private static int darkPixels(BufferedImage img, Rectangle2D r, int inset) {
