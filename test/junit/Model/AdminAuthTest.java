@@ -103,6 +103,18 @@ class AdminAuthTest {
         }
 
         @Test
+        @DisplayName("after logging out, requireLoggedIn refuses again, also after a second log out (FR-43)")
+        void requireLoggedInAfterLogout() {
+            assertEquals(AdminAuth.Result.LOGGED_IN, right());
+            assertDoesNotThrow(auth::requireLoggedIn);
+            auth.logOut();
+            assertThrows(SecurityException.class, auth::requireLoggedIn);
+            auth.logOut();
+            assertFalse(auth.isLoggedIn());
+            assertThrows(SecurityException.class, auth::requireLoggedIn);
+        }
+
+        @Test
         @DisplayName("nothing is allowed before a login, and a failed login ends an earlier one")
         void notLoggedIn() {
             assertThrows(SecurityException.class, auth::requireLoggedIn);
@@ -231,6 +243,21 @@ class AdminAuthTest {
                 clock.advance(AdminAuth.LOCKOUT);
             }
             assertEquals(AdminAuth.Result.LOGGED_IN, right());
+        }
+
+        @Test
+        @DisplayName("the lock lives in memory: a new AdminAuth on the same admin file starts unlocked (NFR-06)")
+        void newAuthStartsUnlocked() throws IOException {
+            Path file = dir.resolve(AdminAccountFile.FILE_NAME);
+            byte[] before = Files.readAllBytes(file);
+            wrongTimes(AdminAuth.MAX_FAILURES);
+            assertEquals(AdminAuth.Result.LOCKED, right(), "the old one is locked");
+            AdminAuth fresh = new AdminAuth(new AdminAccountFile(file), clock);
+            assertEquals(0, fresh.failures());
+            assertEquals(AdminAuth.Result.LOGGED_IN, fresh.logIn("boss", "s3cret!".toCharArray()).result(),
+                    "no time has passed, and the new one still lets the admin in");
+            assertEquals(AdminAuth.Result.LOCKED, right(), "the old one stays locked until its 60 seconds are over");
+            assertArrayEquals(before, Files.readAllBytes(file), "the lock is never written to the admin file");
         }
     }
 }
