@@ -7,13 +7,13 @@ cd /d "%~dp0"
 if exist out rmdir /s /q out
 mkdir out
 
-dir /s /b src\*.java > out\sources.txt
-javac --release 19 -encoding UTF-8 -d out @out\sources.txt
+rem Relative wildcards, not a list file: javac would split absolute paths at spaces and
+rem misread non-English folder names (cmd writes list files in the OEM code page).
+javac --release 19 -encoding UTF-8 -d out src\Controller\*.java src\Model\*.java src\View\*.java
 if errorlevel 1 (
     echo Build failed.
     exit /b 1
 )
-del out\sources.txt
 
 java -m jdk.jartool/sun.tools.jar.Main --create --file LudoHawk.jar --main-class Controller.Main -C out .
 if errorlevel 1 exit /b 1
