@@ -15,7 +15,7 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
     public static final String FILE_NAME = "history.csv";
 
     private final ZoneId zone;
-    /** The game being saved, or null when none is. Its row is built only once the file was read, as in iteration 1. */
+    /** The game being saved, guarded by the file's write lock. Its row is built only after the file was read. */
     private GameResult saving;
 
     /** What reading the file gave: the good rows, how many broken rows were skipped, and any error. */
@@ -61,12 +61,14 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
         if (result == null) {
             throw new IllegalArgumentException("only a finished game can be saved");
         }
-        saving = result;
-        try {
-            return append(null);
-        } finally {
-            saving = null;
-        }
+        return withWriteLock(() -> {
+            saving = result;
+            try {
+                return appendLocked(null);
+            } finally {
+                saving = null;
+            }
+        }, true);
     }
 
     @Override

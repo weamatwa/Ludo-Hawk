@@ -48,7 +48,7 @@ public class AdminAuth {
     private final Clock clock;
     private int failures;
     private Instant lockedUntil;
-    private boolean loggedIn;
+    private volatile boolean loggedIn;
 
     public AdminAuth(AdminAccountFile file) {
         this(file, Clock.systemUTC());
@@ -62,9 +62,10 @@ public class AdminAuth {
 
     /**
      * Tries to log in. A new attempt first ends any earlier login. The password array isn't kept or changed: the
-     * caller clears it when done.
+     * caller clears it when done. Attempts and logout are serialized so a background login keeps the same
+     * failure count and lockout rules (NFR-06).
      */
-    public Attempt logIn(String username, char[] password) {
+    public synchronized Attempt logIn(String username, char[] password) {
         loggedIn = false;
         Instant now = clock.instant();
         if (lockedUntil != null) {
@@ -104,7 +105,7 @@ public class AdminAuth {
     }
 
     /** Ends the login. Leaving management does this, so coming back needs a new login (FR-48). */
-    public void logOut() {
+    public synchronized void logOut() {
         loggedIn = false;
     }
 
@@ -120,7 +121,7 @@ public class AdminAuth {
     }
 
     /** Wrong logins in a row so far, for the tests. */
-    int failures() {
+    synchronized int failures() {
         return failures;
     }
 }
