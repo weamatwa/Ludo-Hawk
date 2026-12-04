@@ -305,7 +305,7 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
      * The text of one row. In a strict file a row with a line break inside a field gets every field quoted, which is
      * what lets it run over several lines when it is read (see {@link Csv#rows(String, boolean, java.util.function.Predicate)}).
      */
-    private String row(R record) {
+    protected final String row(R record) {
         List<String> fields = toFields(record);
         if (fieldsMaySpanLines()) {
             for (String field : fields) {
@@ -315,6 +315,27 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
             }
         }
         return Csv.join(fields);
+    }
+
+    /**
+     * Protects a text column when a spreadsheet opens the CSV (DATA-02, NFR-04). A literal apostrophe before a
+     * formula-like value is escaped as well so newly written text can always be read back exactly.
+     */
+    static String escapeSpreadsheetText(String text) {
+        return formulaAfterApostrophes(text) ? "'" + text : text;
+    }
+
+    /** Removes just the protection prefix. Unprefixed values, including formulas in older files, are read as typed. */
+    static String unescapeSpreadsheetText(String text) {
+        return text.startsWith("'") && formulaAfterApostrophes(text) ? text.substring(1) : text;
+    }
+
+    private static boolean formulaAfterApostrophes(String text) {
+        int start = 0;
+        while (start < text.length() && text.charAt(start) == '\'') {
+            start++;
+        }
+        return start < text.length() && "=+-@\t\r".indexOf(text.charAt(start)) >= 0;
     }
 
     /** Why text that was about to be written wouldn't read back as intended. */

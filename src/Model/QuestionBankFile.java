@@ -80,7 +80,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             if (problem != null) {
                 throw new IllegalArgumentException("built-in question " + q.id() + ": " + problem);
             }
-            text.append(Csv.join(toFields(q))).append(NEWLINE);
+            text.append(row(q)).append(NEWLINE);
         }
         Path temp = null;
         Path folder = path.toAbsolutePath().getParent();
@@ -344,7 +344,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             int id = Integer.parseInt(fields.get(0).trim());
             Difficulty level = Difficulty.fromCsv(fields.get(1));
             int correct = Integer.parseInt(fields.get(7).trim()) - 1;
-            Question q = new Question(id, fields.get(2), level, fields.subList(3, 7), correct);
+            List<String> answers = fields.subList(3, 7).stream().map(CsvFileStore::unescapeSpreadsheetText).toList();
+            Question q = new Question(id, unescapeSpreadsheetText(fields.get(2)), level, answers, correct);
             return q.isValid() ? q : null;
         } catch (NumberFormatException e) {
             return null;
@@ -356,8 +357,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         List<String> fields = new ArrayList<>();
         fields.add(String.valueOf(question.id()));
         fields.add(question.level().getCsvName());
-        fields.add(question.text());
-        fields.addAll(question.answers());
+        fields.add(escapeSpreadsheetText(question.text()));
+        question.answers().stream().map(CsvFileStore::escapeSpreadsheetText).forEach(fields::add);
         fields.add(String.valueOf(question.correctAnswer() + 1));
         return fields;
     }

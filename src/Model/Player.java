@@ -14,6 +14,15 @@ public class Player {
     private final List<Piece> pieces = new ArrayList<>();
     private int place;
 
+    /** Trims the name, keeping a leading tab or lone carriage return in the line-based history (DATA-02). */
+    static String cleanName(String name) {
+        String trimmed = name == null ? "" : name.trim();
+        if (!trimmed.isEmpty() && name.indexOf('\n') < 0 && (name.startsWith("\t") || name.startsWith("\r"))) {
+            return name.stripTrailing();
+        }
+        return trimmed;
+    }
+
     public Player(String name, PlayerColor color) {
         this.name = name;
         this.color = color;
