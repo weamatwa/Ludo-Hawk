@@ -2,9 +2,12 @@ package Model;
 
 import static Model.DiceRulesTest.fixed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
@@ -96,5 +99,40 @@ class BigBoardGameTest {
         Move crossing = fromTrack.getLegalMoves().get(0);
         assertEquals(187, crossing.to(), "from the track the whole roll counts: 177 + 2 x 5 lands exactly in the finish");
         assertTrue(fromTrack.reachesFinish(crossing));
+    }
+
+    /**
+     * T2.13 (B7): the end of a game on the bigger boards. Three of Mor's pieces are home and the fourth is 3 squares
+     * before the finish, in the home lane, where only the step die counts (FR-22); a 3 brings it home.
+     */
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    @DisplayName("Medium and Hard: the last piece home ends a 2-player game with standings, the winner in 1st place (FR-38, FR-39)")
+    void mediumAndHardEndWithStandings(Difficulty level) {
+        DiceStrategy dice = level == Difficulty.MEDIUM
+                ? new BoostDice(fixed(6, 3), fixed(3, 3))
+                : new UltraBoostDice(fixed(6, 3), fixed(6, 6));
+        Game g = started(level, dice);
+        int finish = g.getBoard().stepsToFinish(PlayerColor.GREEN);
+        onlyPieceOut(finish - 3);
+        List<GameEvent.Type> events = new ArrayList<>();
+        g.addListener(e -> events.add(e.type()));
+
+        g.roll(mor);
+        Move last = g.getLegalMoves().get(0);
+        assertEquals(finish, last.to(), "3 squares in the lane, the multiplier doesn't count there");
+        g.move(mor, last);
+
+        assertEquals(TurnOutcome.GAME_OVER, g.getOutcome());
+        assertTrue(g.isOver());
+        assertEquals(GameEvent.Type.GAME_OVER, events.get(events.size() - 1), "the last event is the end of the game");
+        assertEquals(List.of(mor, noy), g.getStandings(), "with one player left, Noy takes the last place");
+        assertEquals(1, mor.getPlace());
+        assertEquals(2, noy.getPlace());
+        GameResult result = g.getResult();
+        assertNotNull(result);
+        assertSame(mor, result.winner(), "the winner is place 1");
+        assertEquals(level, result.difficulty(), "the result keeps the level for the history (FR-40)");
+        assertEquals(List.of(mor, noy), result.standings());
     }
 }
