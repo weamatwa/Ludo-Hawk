@@ -120,8 +120,10 @@ public class AppController {
 
     /**
      * What to tell the players when questions.csv couldn't be read, or only in part (NFR-04), so a damaged file never
-     * looks like an empty bank. Null when the file was read in full, and also when it is missing or has no questions
-     * yet: then each question square says there is no question of its level (FR-32). The file itself is never changed.
+     * looks like an empty bank, and when it has no questions at all (empty, or only the header line), so a game without
+     * questions never starts without a word. Null when the file was read in full and has questions. A level with no
+     * questions isn't warned about: then each question square of that level says so (FR-32). The file itself is
+     * never changed, not even an empty one.
      */
     static String questionFileWarning(CsvFileStore.Rows<Question> rows) {
         if (rows.error() != null) {
@@ -135,6 +137,11 @@ public class AppController {
             return which + ", so " + (lines.size() == 1 ? "that question was" : "those questions were")
                     + " left out of this game.\nThe other " + rows.records().size() + " "
                     + (rows.records().size() == 1 ? "question is" : "questions are") + " used.";
+        }
+        if (rows.records().isEmpty()) {
+            return "The question file has no questions in it (it is empty, or has only its header line), so question "
+                    + "squares won't ask any questions in this game.\nThe file was left as it is. Add questions on the "
+                    + "Manage Questions screen, or delete the file to start again from the built-in questions.";
         }
         return null;
     }
