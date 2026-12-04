@@ -130,7 +130,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      * Replaces one question of the file with its edited version, keeping its id and its place (FR-46). {@code shown} is
      * the question as the admin saw it: if the file now holds something else under that id, or no longer holds it,
      * nothing is saved, so a change made meanwhile is never overwritten. An invalid edit isn't saved and the file isn't
-     * changed. Rows of the file that can't be read are dropped only if {@code dropUnreadableRows} says so (see
+     * changed. Moving the last question of a level to another level is refused, as deleting it is (FR-47, answer 82).
+     * Rows of the file that can't be read are dropped only if {@code dropUnreadableRows} says so (see
      * {@link #saveAllDroppingUnreadableRows(List)}).
      *
      * @return the question as saved
@@ -146,6 +147,12 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         }
         List<Question> questions = current();
         int index = indexOf(questions, shown);
+        Difficulty level = questions.get(index).level();
+        if (saved.level() != level && lastOfItsLevel(questions, index)) {
+            throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
+                    + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
+                    + " question first.", null);
+        }
         questions.set(index, saved);
         save(questions, dropUnreadableRows);
         return saved;
@@ -167,7 +174,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
                     + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.", null);
         }
         Difficulty level = questions.get(index).level();
-        if (questions.stream().filter(q -> q.level() == level).count() == 1) {
+        if (lastOfItsLevel(questions, index)) {
             throw failure("The question wasn't deleted: it is the last " + level.getCsvName()
                     + " question, and question squares of that level need one. Add another "
                     + level.getCsvName() + " question first.", null);
@@ -185,20 +192,27 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         return new ArrayList<>(rows.records());
     }
 
+    /** Whether no other question has the level of the one at this index; question squares of each level need one. */
+    private static boolean lastOfItsLevel(List<Question> questions, int index) {
+        Difficulty level = questions.get(index).level();
+        return questions.stream().filter(q -> q.level() == level).count() == 1;
+    }
+
     /** Where this question is in the file, as the admin saw it. */
     private int indexOf(List<Question> questions, Question shown) throws QuestionBankException {
         for (int i = 0; i < questions.size(); i++) {
             Question q = questions.get(i);
             if (q.id() == shown.id()) {
                 if (!q.equals(shown)) {
-                    throw failure("Question " + shown.id() + " was changed in the question file after the list was "
-                            + "shown, so nothing was saved. Reload the list and try again.", null);
+                    throw failure("Question " + shown.id() + " was changed in the question file after it was shown, "
+                            + "so nothing was saved. The list now shows the file's version; save again to replace it "
+                            + "with yours.", null);
                 }
                 return i;
             }
         }
         throw failure("Question " + shown.id() + " is no longer in the question file, so nothing was saved. "
-                + "Reload the list.", null);
+                + "Copy your text if you need it, then press New to add it as a new question.", null);
     }
 
     private void save(List<Question> questions, boolean dropUnreadableRows) throws QuestionBankException {

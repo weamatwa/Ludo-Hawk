@@ -9,6 +9,8 @@ import Model.QuestionBankException;
 import Model.QuestionBankFile;
 import View.AdminLoginPanel;
 import View.AdminPanel;
+import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -259,7 +261,7 @@ public class AdminController {
         } catch (QuestionBankException e) {
             reload();
             reselectEditing();
-            panel.showMessage(e.getMessage(), true);
+            panel.showMessage(withAdvice(e), true);
         }
     }
 
@@ -295,7 +297,7 @@ public class AdminController {
         } catch (QuestionBankException e) {
             reload();
             reselectEditing();
-            panel.showMessage(e.getMessage(), true);
+            panel.showMessage(withAdvice(e), true);
         }
     }
 
@@ -375,6 +377,21 @@ public class AdminController {
      */
     static String oneLine(String text) {
         return text == null ? "" : text.replaceAll("\\R", " ");
+    }
+
+    /**
+     * The message of a failed change. When the file itself couldn't be read or written, it also says how to fix that
+     * (NFR-04, NFR-08); the other messages already say what to do.
+     */
+    private String withAdvice(QuestionBankException e) {
+        Throwable cause = e.getCause();
+        boolean fileProblem = cause instanceof SecurityException
+                || cause instanceof IOException && !(cause instanceof CharacterCodingException);
+        if (!fileProblem) {
+            return e.getMessage();
+        }
+        return e.getMessage() + " Close " + bank.getPath().getFileName() + " if it is open in another program such as "
+                + "Excel, check that the file and its folder aren't read-only, then try again.";
     }
 
     /** Like "Line 4" or "Lines 4, 7". */

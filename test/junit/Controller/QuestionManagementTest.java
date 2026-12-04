@@ -18,16 +18,21 @@ import View.AdminPanel;
 import View.SegmentedControl;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
+import javax.swing.JLabel;
 import javax.swing.JPasswordField;
 import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
+import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -416,6 +421,120 @@ class QuestionManagementTest {
         assertTrue(panel.getMessage().contains("couldn't be created"), panel.getMessage());
         assertFalse(Files.exists(bankFile.getParent()));
         assertTrue(app.isShowing(AppController.ADMIN));
+    }
+
+    @Test
+    @DisplayName("the last question of a level can't be moved to another level, as it can't be deleted (FR-47, answer 82)")
+    void editCannotEmptyALevel() throws Exception {
+        List<Question> bank = new ArrayList<>(BuiltInQuestions.all().subList(0, 36));
+        bank.removeIf(q -> q.level() == Difficulty.HARD);
+        int id = 100;
+        while (bank.size() < 35) {
+            Question e = BuiltInQuestions.all().get(0);
+            bank.add(new Question(id++, "Copy " + id + " " + e.text(), e.level(), e.answers(), e.correctAnswer()));
+        }
+        Question onlyHard = new Question(id, "The only hard question", Difficulty.HARD, ANSWERS, 0);
+        bank.add(onlyHard);
+        new QuestionBankFile(bankFile).createIfMissing(bank);
+        logIn();
+        byte[] before = bytes();
+        panel.selectRow(bank.size() - 1);
+        type("The only hard question", Difficulty.EASY, ANSWERS, 0);
+        click(panel, "Save Changes");
+        assertTrue(panel.getMessage().startsWith("The question wasn't changed: it is the last hard question"),
+                panel.getMessage());
+        assertArrayEquals(before, bytes());
+
+        type("The only hard question, reworded", Difficulty.HARD, ANSWERS, 0);
+        click(panel, "Save Changes");
+        assertEquals("The only hard question, reworded", fileQuestions().get(bank.size() - 1).text(),
+                "its text can still be edited");
+    }
+
+    @Test
+    @DisplayName("a question deleted from the file while it was open: nothing is saved, and the message says what to do")
+    void deletedMeanwhile() throws Exception {
+        List<Question> bank = new ArrayList<>(BuiltInQuestions.all());
+        new QuestionBankFile(bankFile).createIfMissing(bank);
+        logIn();
+        panel.selectRow(7);
+        bank.remove(7);
+        new QuestionBankFile(bankFile).saveAll(bank);
+        byte[] before = bytes();
+        of(JTextArea.class).get(0).setText("My edit");
+        click(panel, "Save Changes");
+        assertTrue(panel.getMessage().contains("is no longer in the question file")
+                && panel.getMessage().contains("press New"), panel.getMessage());
+        assertArrayEquals(before, bytes());
+        assertEquals(35, panel.getRowCount());
+    }
+
+    @Test
+    @DisplayName("a read-only questions.csv (or one Excel keeps open): the change isn't saved, and the message says how to fix it (NFR-08)")
+    void readOnlyFile() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
+        logIn();
+        Assumptions.assumeTrue(bankFile.toFile().setReadOnly() && !Files.isWritable(bankFile), "read-only not supported here");
+        try {
+            byte[] before = bytes();
+            panel.selectRow(0);
+            of(JTextArea.class).get(0).setText("Edited while read-only");
+            click(panel, "Save Changes");
+            assertTrue(panel.getMessage().contains("Close questions.csv if it is open in another program such as Excel, "
+                    + "check that the file and its folder aren't read-only, then try again."), panel.getMessage());
+            assertArrayEquals(before, bytes());
+            assertTrue(app.isShowing(AppController.ADMIN), "the app keeps working");
+            assertEquals("Edited while read-only", of(JTextArea.class).get(0).getText(), "what was typed is kept");
+        } finally {
+            bankFile.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    @DisplayName("a message that needs no fix keeps its own text, without the file advice")
+    void noAdviceForRules() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all().subList(0, 30));
+        logIn();
+        panel.selectRow(0);
+        click(panel, "Delete");
+        assertFalse(panel.getMessage().contains("read-only"), panel.getMessage());
+    }
+
+    // ---- layout at the smallest window ----
+
+    @Test
+    @DisplayName("at the smallest window size the buttons and a long message are fully in view, and ids up to 300 fit")
+    void smallestWindow() {
+        logIn();
+        panel.selectRow(3);
+        panel.showMessage("Question 3 was changed in the question file after it was shown, so nothing was saved. "
+                + "The list now shows the file's version; save again to replace it with yours.", true);
+        panel.setSize(984, 661);
+        layout(panel);
+        layout(panel);
+        for (String b : List.of("Log Out", "New", "Delete", "Save Changes")) {
+            Component button = all(panel).stream().filter(c -> c instanceof AbstractButton a && b.equals(a.getText()))
+                    .findFirst().orElseThrow();
+            Rectangle r = SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), panel);
+            assertTrue(r.y >= 0 && r.y + r.height <= panel.getHeight(), b + " is cut off at " + r);
+        }
+        JLabel message = all(panel).stream().filter(c -> c instanceof JLabel l && l.getText().contains("save again"))
+                .map(c -> (JLabel) c).findFirst().orElseThrow();
+        assertTrue(message.getHeight() >= message.getPreferredSize().height && message.getHeight() > 30,
+                "the message wraps onto more lines instead of being cut off");
+        assertTrue(message.getPreferredSize().width <= message.getParent().getWidth());
+        JTable table = all(panel).stream().filter(c -> c instanceof JTable).map(c -> (JTable) c).findFirst().orElseThrow();
+        int idWidth = table.getFontMetrics(table.getFont()).stringWidth("300") + 20;
+        assertTrue(table.getColumnModel().getColumn(0).getWidth() >= idWidth, "the id column fits 300");
+    }
+
+    private static void layout(Container c) {
+        c.doLayout();
+        for (Component k : c.getComponents()) {
+            if (k instanceof Container cc) {
+                layout(cc);
+            }
+        }
     }
 
     // ---- persistence and games (FR-48, answer 53, T2.8) ----

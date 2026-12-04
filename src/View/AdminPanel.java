@@ -12,6 +12,7 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.awt.geom.RoundRectangle2D;
@@ -31,10 +32,13 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
+import javax.swing.text.View;
 
 /**
  * The question management screen, shown only to the logged-in admin (FR-43 to FR-47). On the left, every question in
@@ -54,7 +58,7 @@ public class AdminPanel extends JPanel {
     private final JLabel account = new JLabel("Logged in as the administrator. Log out when you're done.");
     private final JLabel count = new JLabel(" ");
     private final RoundButton logOutButton = new RoundButton("Log Out", false);
-    private final JLabel notice = new JLabel();
+    private final JLabel notice = new WrapLabel("");
 
     private final Rows model = new Rows();
     private final JTable table = new JTable(model);
@@ -65,7 +69,7 @@ public class AdminPanel extends JPanel {
     private final List<JTextField> answers = new ArrayList<>();
     private final List<JRadioButton> correct = new ArrayList<>();
     private final ButtonGroup correctGroup = new ButtonGroup();
-    private final JLabel message = new JLabel(" ");
+    private final JLabel message = new WrapLabel(" ");
     private final RoundButton newButton = new RoundButton("New", false);
     private final RoundButton deleteButton = new RoundButton("Delete", false);
     private final RoundButton saveButton = new RoundButton("Add Question", true);
@@ -141,9 +145,12 @@ public class AdminPanel extends JPanel {
         head.setDefaultRenderer(new HeaderCell());
         Cell cell = new Cell();
         int[] widths = {44, 74, 330, 200};
+        // ids up to 300 (NFR-03) and "Medium" stay readable at the smallest window size
+        int[] minWidths = {48, 86, 80, 80};
         for (int i = 0; i < COLUMNS.length; i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(cell);
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+            table.getColumnModel().getColumn(i).setMinWidth(minWidths[i]);
         }
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -156,7 +163,7 @@ public class AdminPanel extends JPanel {
     }
 
     private JComponent formCard() {
-        JPanel form = new JPanel(new GridBagLayout());
+        FormPanel form = new FormPanel();
         form.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
@@ -227,11 +234,13 @@ public class AdminPanel extends JPanel {
             c.gridwidth = 2;
         }
 
-        message.setFont(Theme.body(13));
         c.gridy++;
-        c.insets = new Insets(8, 0, 8, 0);
-        form.add(message, c);
+        c.weighty = 1;
+        form.add(Box.createVerticalGlue(), c);
 
+        // the message and the buttons stay under the fields, always in view; only the fields scroll
+        message.setFont(Theme.body(13));
+        message.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         for (RoundButton b : List.of(newButton, deleteButton, saveButton)) {
@@ -239,18 +248,23 @@ public class AdminPanel extends JPanel {
             b.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
             buttons.add(b);
         }
-        c.gridy++;
-        c.insets = new Insets(0, 0, 0, 0);
-        form.add(buttons, c);
-
-        c.gridy++;
-        c.weighty = 1;
-        form.add(Box.createVerticalGlue(), c);
+        JPanel actions = new JPanel(new BorderLayout());
+        actions.setOpaque(false);
+        actions.add(message, BorderLayout.CENTER);
+        actions.add(buttons, BorderLayout.SOUTH);
 
         JPanel card = roundCard(new BorderLayout());
         card.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
         card.setPreferredSize(new Dimension(400, 10));
-        card.add(form, BorderLayout.CENTER);
+        card.add(actions, BorderLayout.SOUTH);
+        // on a short window the fields scroll instead of being cut off
+        JScrollPane scroll = new JScrollPane(form, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(20);
+        card.add(scroll, BorderLayout.CENTER);
         return card;
     }
 
@@ -318,8 +332,7 @@ public class AdminPanel extends JPanel {
     /** A message under the form: an error in red, or what was just done in green. Null clears it. */
     public void showMessage(String text, boolean error) {
         message.setForeground(error ? Theme.ERROR : OK);
-        message.setText(text == null ? " " : "<html><div style='width:330px'>" + escape(text).replace("\n", "<br>")
-                + "</div></html>");
+        message.setText(text == null ? " " : "<html>" + escape(text).replace("\n", "<br>") + "</html>");
         messageText = text == null ? "" : text;
     }
 
@@ -439,6 +452,71 @@ public class AdminPanel extends JPanel {
         };
         card.setOpaque(false);
         return card;
+    }
+
+    /** The form; it is as wide as the card, and scrolls when the window is too short for it. */
+    private static final class FormPanel extends JPanel implements Scrollable {
+        FormPanel() {
+            super(new GridBagLayout());
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return 20;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(20, visible.height - 20);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
+        }
+    }
+
+    /**
+     * A label whose text wraps at the width its container gives it, and that asks for the height the wrapped text needs,
+     * so a long message or warning is never cut off.
+     */
+    private static final class WrapLabel extends JLabel {
+        WrapLabel(String text) {
+            super(text);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            View html = (View) getClientProperty(BasicHTML.propertyKey);
+            if (html == null || getParent() == null) {
+                return size;
+            }
+            Insets parent = getParent().getInsets();
+            int width = getParent().getWidth() - parent.left - parent.right;
+            if (width <= 0) {
+                return size;
+            }
+            Insets own = getInsets();
+            html.setSize(Math.max(1, width - own.left - own.right), 0);
+            int height = (int) Math.ceil(html.getPreferredSpan(View.Y_AXIS)) + own.top + own.bottom;
+            return new Dimension(Math.min(size.width, width), height);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, getPreferredSize().height);
+        }
     }
 
     /** The questions behind the list. */

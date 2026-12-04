@@ -143,6 +143,35 @@ class QuestionBankEditTest {
     }
 
     @Test
+    @DisplayName("an edit can't move the last question of a level to another level; its text can still change (FR-47)")
+    void editKeepsEveryLevel() throws Exception {
+        List<Question> questions = new ArrayList<>();
+        int id = 1;
+        for (Question q : BANK) {
+            if (q.level() != Difficulty.HARD) {
+                questions.add(q.withId(id++));
+            }
+        }
+        Question lastHard = new Question(id, "The only hard question", Difficulty.HARD, BANK.get(0).answers(), 0);
+        questions.add(lastHard);
+        QuestionBankFile file = bankWith(questions);
+        byte[] before = Files.readAllBytes(file.getPath());
+        for (Difficulty other : List.of(Difficulty.EASY, Difficulty.MEDIUM)) {
+            QuestionBankException e = assertThrows(QuestionBankException.class, () -> file.update(lastHard,
+                    Question.draft(lastHard.text(), other, lastHard.answers(), 0), false));
+            assertTrue(e.getMessage().startsWith("The question wasn't changed: it is the last hard question"), e.getMessage());
+            assertArrayEquals(before, Files.readAllBytes(file.getPath()));
+        }
+        Question reworded = file.update(lastHard, edited(lastHard, "Still the only hard question"), false);
+        assertEquals(reworded, file.load().records().get(questions.size() - 1));
+
+        Question easy = questions.get(0);
+        Question moved = file.update(easy, Question.draft(easy.text(), Difficulty.HARD, easy.answers(), easy.correctAnswer()), false);
+        assertEquals(Difficulty.HARD, file.load().records().get(0).level(), "a level with others left can give one away");
+        assertEquals(easy.id(), moved.id());
+    }
+
+    @Test
     @DisplayName("rows that can't be read stop an edit or delete, unless the admin chose to drop them; then they are kept aside")
     void unreadableRows() throws Exception {
         QuestionBankFile file = bankWith(BANK);
