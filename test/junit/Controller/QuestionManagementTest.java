@@ -470,7 +470,7 @@ class QuestionManagementTest {
     }
 
     @Test
-    @DisplayName("a read-only questions.csv (or one Excel keeps open): the change isn't saved, and the message says how to fix it (NFR-08)")
+    @DisplayName("a read-only questions.csv: the change isn't saved, the message says how to fix it, and once fixed saving works (NFR-08)")
     void readOnlyFile() throws Exception {
         new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
         logIn();
@@ -481,10 +481,19 @@ class QuestionManagementTest {
             of(JTextArea.class).get(0).setText("Edited while read-only");
             click(panel, "Save Changes");
             assertTrue(panel.getMessage().contains("Close questions.csv if it is open in another program such as Excel, "
-                    + "check that the file and its folder aren't read-only, then try again."), panel.getMessage());
+                    + "check that questions.csv, questions.csv.bak and their folder aren't read-only, then try again."),
+                    panel.getMessage());
             assertArrayEquals(before, bytes());
             assertTrue(app.isShowing(AppController.ADMIN), "the app keeps working");
             assertEquals("Edited while read-only", of(JTextArea.class).get(0).getText(), "what was typed is kept");
+
+            // the admin follows the advice, and the same Save Changes now works (Stage B: the backup used to stay read-only)
+            assertTrue(bankFile.toFile().setWritable(true));
+            click(panel, "Save Changes");
+            assertEquals("Question 1 was saved. It is used from the next game.", panel.getMessage());
+            assertEquals("Edited while read-only", fileQuestions().get(0).text());
+            assertArrayEquals(before, Files.readAllBytes(dir.resolve(QuestionBankFile.FILE_NAME + ".bak")),
+                    "the backup is the file before this save");
         } finally {
             bankFile.toFile().setWritable(true);
         }

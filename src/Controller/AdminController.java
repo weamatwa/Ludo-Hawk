@@ -390,8 +390,9 @@ public class AdminController {
         if (!fileProblem) {
             return e.getMessage();
         }
-        return e.getMessage() + " Close " + bank.getPath().getFileName() + " if it is open in another program such as "
-                + "Excel, check that the file and its folder aren't read-only, then try again.";
+        String name = bank.getPath().getFileName().toString();
+        return e.getMessage() + " Close " + name + " if it is open in another program such as Excel, check that " + name
+                + ", " + name + ".bak and their folder aren't read-only, then try again.";
     }
 
     /** Like "Line 4" or "Lines 4, 7". */
