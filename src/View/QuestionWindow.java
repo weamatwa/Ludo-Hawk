@@ -62,7 +62,8 @@ public class QuestionWindow extends JDialog {
      */
     public static int ask(Component parent, String playerName, Question question) {
         String heading = question.level() + " question for " + playerName;
-        JLabel title = new JLabel(heading);
+        JLabel title = Theme.plainText(new JLabel());
+        title.setText(heading);
         List<JRadioButton> options = new ArrayList<>();
         JPanel content = questionContent(question, title, options);
         while (true) {
@@ -164,7 +165,9 @@ public class QuestionWindow extends JDialog {
         Color color = result.correct() ? Theme.GREEN : Theme.ERROR;
         JPanel content = new JPanel(new BorderLayout());
         content.setOpaque(false);
-        content.add(band(color, new JLabel(title), q.level() + " question"), BorderLayout.NORTH);
+        JLabel heading = Theme.plainText(new JLabel());
+        heading.setText(title);
+        content.add(band(color, heading, q.level() + " question"), BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
         layout(content, ok);
         getRootPane().setDefaultButton(ok);
@@ -184,7 +187,7 @@ public class QuestionWindow extends JDialog {
         setContentPane(root);
     }
 
-    private static JPanel band(Color color, JLabel t, String subtitle) {
+    static JPanel band(Color color, JLabel t, String subtitle) {
         JPanel band = new JPanel();
         band.setLayout(new BoxLayout(band, BoxLayout.Y_AXIS));
         band.setBackground(color);
@@ -201,10 +204,14 @@ public class QuestionWindow extends JDialog {
         return band;
     }
 
-    /** Dark text on the yellow band, white on the others, so the title is always readable. */
-    private static Color textOn(Color background) {
-        double luminance = 0.299 * background.getRed() + 0.587 * background.getGreen() + 0.114 * background.getBlue();
-        return luminance > 150 ? Theme.TEXT : Color.WHITE;
+    /**
+     * White or dark text on a band, whichever reads better by the WCAG contrast ratio (the rule the news line uses):
+     * white on red, dark on yellow and green. Every band then reaches 4.5:1, the WCAG AA level for normal text; the
+     * band keeps its level's color (FR-28).
+     */
+    static Color textOn(Color background) {
+        return GamePanel.contrast(Color.WHITE, background) >= GamePanel.contrast(Theme.TEXT, background)
+                ? Color.WHITE : Theme.TEXT;
     }
 
     private static JPanel body() {

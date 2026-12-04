@@ -372,8 +372,12 @@ public class HistoryPanel extends JPanel {
         }
     }
 
-    /** Padding, soft stripes, the winner in bold with a small gold dot. */
+    /** Padding, soft stripes, the winner in bold with a small gold dot. Names are shown as typed, never as HTML. */
     private static class Cell extends DefaultTableCellRenderer {
+        Cell() {
+            Theme.plainText(this);
+        }
+
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focused,
                                                        int row, int column) {

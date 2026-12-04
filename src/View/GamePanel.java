@@ -12,9 +12,12 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.awt.geom.Ellipse2D;
@@ -52,8 +55,8 @@ public class GamePanel extends JPanel {
     private final RoundButton leaveButton = new RoundButton("Leave Game", false);
     private final JLabel clock = new JLabel("00:00:00");
     private final JLabel level = new JLabel();
-    private final JLabel turnName = new JLabel(" ");
-    private final JLabel turnStatus = new JLabel(" ");
+    private final JLabel turnName = Theme.plainText(new JLabel());
+    private final StatusLabel turnStatus = new StatusLabel();
     private final NameFitLabel rollInfo = new NameFitLabel();
     private final ColorStripe turnStripe = new ColorStripe();
     private final JPanel playerList = new JPanel(new GridLayout(0, 1, 0, 4));
@@ -65,6 +68,7 @@ public class GamePanel extends JPanel {
 
     public GamePanel() {
         super(null);
+        turnName.setText(" ");
         setBackground(Theme.BACKGROUND);
         add(boardView);
 
@@ -140,7 +144,6 @@ public class GamePanel extends JPanel {
         JLabel turnLabel = small("TURN");
         turnName.setFont(Theme.title(20));
         turnName.setForeground(Theme.TEXT);
-        turnStatus.setFont(Theme.body(13));
         turnStatus.setForeground(Theme.MUTED);
         for (JComponent c : new JComponent[] {turnLabel, turnName, turnStatus}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
@@ -475,6 +478,16 @@ public class GamePanel extends JPanel {
         return news;
     }
 
+    /** What the current player should do, as drawn under their name. */
+    JLabel statusLine() {
+        return turnStatus;
+    }
+
+    /** The current player's name in the turn card. */
+    JLabel turnNameLine() {
+        return turnName;
+    }
+
     /** The "n/4 home" text shown next to a player in the list. */
     /** The four counters next to a player, as text: "Castle 3 | Track 1 | Home lane 0 | Finished 0". */
     public String getCountsText(Player player) {
@@ -532,6 +545,71 @@ public class GamePanel extends JPanel {
         return l;
     }
 
+    /**
+     * The line under the player's name saying what to do, always whole: the card is 240 px wide on every window, and
+     * the longest status ("Rolled a 6: bring a piece out, or move one", FR-10) needs a little more in the 13 pt body
+     * font. A status that doesn't fit is drawn a point or two smaller instead of being cut off with "...". The line
+     * keeps the height of the 13 pt font, so the card never changes height and nothing below it moves.
+     */
+    static final class StatusLabel extends JLabel {
+        static final int SIZE = 13;
+        static final int SMALLEST = 11;
+
+        StatusLabel() {
+            setFont(Theme.body(SIZE));
+            setText(" ");
+        }
+
+        @Override
+        public void setText(String text) {
+            super.setText(text);
+            fit();
+        }
+
+        /** Asks for no width of its own; its height is that of the full-size font. */
+        @Override
+        public Dimension getPreferredSize() {
+            Insets in = getInsets();
+            return new Dimension(0, getFontMetrics(Theme.body(SIZE)).getHeight() + in.top + in.bottom);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Short.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void reshape(int x, int y, int w, int h) {
+            super.reshape(x, y, w, h);
+            fit();
+        }
+
+        private void fit() {
+            Insets in = getInsets();
+            int room = getWidth() - in.left - in.right;
+            String text = getText();
+            if (room <= 0 || text == null) {
+                return;
+            }
+            int size = SIZE;
+            Font font = Theme.body(size);
+            while (size > SMALLEST && width(font, text) > room) {
+                size--;
+                font = Theme.body(size);
+            }
+            if (!font.equals(getFont())) {
+                setFont(font);
+            }
+            setToolTipText(size < SIZE ? text : null);
+        }
+
+        private int width(Font font, String text) {
+            FontMetrics fm = getFontMetrics(font);
+            return fm.stringWidth(text);
+        }
+    }
+
     /** Thin rounded bar in the current player's color. */
     private static class ColorStripe extends JComponent {
         private Color color = Theme.BORDER;
@@ -565,7 +643,7 @@ public class GamePanel extends JPanel {
 
         private final Player player;
         private final Board board;
-        private final JLabel name = new JLabel();
+        private final JLabel name = Theme.plainText(new JLabel());
         private final JLabel[] values = new JLabel[4];
         private boolean current;
 

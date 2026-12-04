@@ -4,11 +4,12 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Insets;
 import javax.swing.JLabel;
+import javax.swing.JToolTip;
 
 /**
  * A one-line label made of parts, some of them player names. When the line is wider than the label, the longest name
  * is shortened with "..." until it fits, so the rest of the line (how far a roll goes, who was captured) always shows.
- * Names may be 30 characters long (FR-02). The tooltip has the whole line.
+ * Names may be 30 characters long (FR-02). The tooltip has the whole line. Names are shown as typed, never as HTML.
  */
 class NameFitLabel extends JLabel {
 
@@ -18,7 +19,16 @@ class NameFitLabel extends JLabel {
     private boolean[] names = {false};
 
     NameFitLabel() {
-        super(" ");
+        Theme.plainText(this);
+        setText(" ");
+    }
+
+    /** The tooltip holds the whole line, names included, so it never reads them as HTML either. */
+    @Override
+    public JToolTip createToolTip() {
+        JToolTip tip = Theme.plainText(new JToolTip());
+        tip.setComponent(this);
+        return tip;
     }
 
     /** Shows the parts in order; {@code names[i]} says whether part {@code i} is a name that may be shortened. */
