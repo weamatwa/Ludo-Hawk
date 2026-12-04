@@ -19,6 +19,7 @@ import View.SegmentedControl;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,6 +65,7 @@ class QuestionManagementTest {
     private AppController newApp() {
         AppController a = new AppController(new HistoryFile(dir.resolve("history.csv")),
                 new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME))), new QuestionBankFile(bankFile));
+        a.adminController().setLoginExecutor(Runnable::run);
         a.onQuestionFileWarning(w -> { });
         a.adminController().setConfirm((title, text) -> {
             confirmations.add(title);
@@ -82,7 +84,11 @@ class QuestionManagementTest {
                 t.setText("test");
             }
         }
-        click(app.adminLoginPanel(), "Log In");
+        try {
+            SwingUtilities.invokeAndWait(() -> click(app.adminLoginPanel(), "Log In"));
+        } catch (InterruptedException | InvocationTargetException e) {
+            throw new AssertionError(e);
+        }
         assertTrue(app.isShowing(AppController.ADMIN));
     }
 

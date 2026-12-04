@@ -16,8 +16,11 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import javax.swing.SwingUtilities;
 
 /**
  * Question management behind the admin login (FR-43 to FR-48, NFR-05, NFR-06). Manage Questions opens the login; only
@@ -46,6 +49,13 @@ public class AdminController {
     private final Consumer<String> showScreen;
     private final Runnable toMenu;
     private Confirm confirm;
+    private Executor loginExecutor = task -> {
+        Thread worker = new Thread(task, "admin-login");
+        worker.setDaemon(true);
+        worker.start();
+    };
+    private boolean loginPending;
+    private boolean loginAbandoned;
 
     /** The questions in the list, in its order. */
     private List<Question> shown = List.of();
@@ -78,18 +88,53 @@ public class AdminController {
     void open() {
         endSession();
         login.clear();
+        login.setBusy(loginPending);
         showScreen.accept(AppController.ADMIN_LOGIN);
         login.focusUsername();
     }
 
-    /** Log In: checks the fields with the model, never in the screen. */
+    /** Log In: checks the credentials off the event thread and applies the result on it (FR-43). */
     void submit() {
+        if (loginPending) {
+            return;
+        }
+        String username = login.getUsername();
         char[] password = login.takePassword();
-        AdminAuth.Attempt attempt;
+        loginPending = true;
+        loginAbandoned = false;
+        login.setBusy(true);
         try {
-            attempt = auth.logIn(login.getUsername(), password);
+            loginExecutor.execute(() -> checkLogin(username, password));
+        } catch (RejectedExecutionException e) {
+            Arrays.fill(password, '\0');
+            finishLogin(null);
+        }
+    }
+
+    private void checkLogin(String username, char[] password) {
+        AdminAuth.Attempt attempt = null;
+        try {
+            attempt = auth.logIn(username, password);
         } finally {
             Arrays.fill(password, '\0');
+            AdminAuth.Attempt result = attempt;
+            if (SwingUtilities.isEventDispatchThread()) {
+                finishLogin(result);
+            } else {
+                SwingUtilities.invokeLater(() -> finishLogin(result));
+            }
+        }
+    }
+
+    private void finishLogin(AdminAuth.Attempt attempt) {
+        loginPending = false;
+        login.setBusy(false);
+        if (loginAbandoned || attempt == null) {
+            auth.logOut();
+            if (!loginAbandoned) {
+                login.showMessage("Can't log in. Try again.");
+            }
+            return;
         }
         switch (attempt.result()) {
             case LOGGED_IN -> {
@@ -126,6 +171,9 @@ public class AdminController {
      * @throws SecurityException if the admin isn't logged in
      */
     void requireAdmin() {
+        if (loginPending) {
+            throw new SecurityException("only the logged-in admin can do this");
+        }
         auth.requireLoggedIn();
     }
 
@@ -140,7 +188,11 @@ public class AdminController {
      * calls it whenever the main menu is shown.
      */
     void endSession() {
-        auth.logOut();
+        if (loginPending) {
+            loginAbandoned = true;
+        } else {
+            auth.logOut();
+        }
         shown = List.of();
         unreadableLines = List.of();
         readable = false;
@@ -154,7 +206,7 @@ public class AdminController {
     }
 
     boolean isLoggedIn() {
-        return auth.isLoggedIn();
+        return !loginPending && auth.isLoggedIn();
     }
 
     // ---- the question list (FR-44) ----
@@ -419,6 +471,11 @@ public class AdminController {
     /** The tests answer confirmations themselves instead of a dialog. */
     void setConfirm(Confirm confirm) {
         this.confirm = confirm;
+    }
+
+    /** The tests control when the login task runs. */
+    void setLoginExecutor(Executor loginExecutor) {
+        this.loginExecutor = loginExecutor;
     }
 
     /** The questions in the list, for the tests. */

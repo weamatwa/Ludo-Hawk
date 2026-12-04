@@ -18,14 +18,19 @@ import View.RoundButton;
 import java.awt.Component;
 import java.awt.Container;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,12 +58,57 @@ class AdminFlowTest {
         historyFile = dir.resolve("history.csv");
         AdminAuth auth = new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME)), clock);
         app = new AppController(new HistoryFile(historyFile), auth);
+        app.adminController().setLoginExecutor(Runnable::run);
         login = app.adminLoginPanel();
     }
 
     private void logIn(String username, String password) {
-        type(username, password);
-        click(login, "Log In");
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                type(username, password);
+                click(login, "Log In");
+            });
+        } catch (InterruptedException | InvocationTargetException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    @DisplayName("login disables the form while authentication is queued and opens management on the event thread")
+    void loginRunsInBackground() throws Exception {
+        Queue<Runnable> tasks = new ArrayDeque<>();
+        app.adminController().setLoginExecutor(tasks::add);
+        AtomicBoolean enabledOnEventThread = new AtomicBoolean();
+        SwingUtilities.invokeAndWait(() -> {
+            click(app.menuPanel(), "Manage Questions");
+            passwordField().addPropertyChangeListener("enabled", e -> {
+                if (Boolean.TRUE.equals(e.getNewValue())) {
+                    enabledOnEventThread.set(SwingUtilities.isEventDispatchThread());
+                }
+            });
+        });
+        logIn("test", "test123");
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(app.isShowing(AppController.ADMIN_LOGIN));
+            assertFalse(app.adminController().isLoggedIn());
+            assertTrue(login.getMessage().contains("Signing in"));
+            for (Component c : all(login)) {
+                if (c instanceof JTextField || c instanceof RoundButton) {
+                    assertFalse(c.isEnabled());
+                }
+            }
+            app.adminController().submit();
+        });
+        assertTrue(Files.notExists(dir.resolve(AdminAccountFile.FILE_NAME)), "the worker has not run yet");
+        assertEquals(1, tasks.size(), "there is only one pending attempt");
+        tasks.remove().run();
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(app.isShowing(AppController.ADMIN));
+            assertTrue(enabledOnEventThread.get());
+            assertTrue(passwordField().isEnabled());
+        });
     }
 
     /** Types into the login screen's own fields, as a user would. */
@@ -257,6 +307,7 @@ class AdminFlowTest {
     void unwritableAdminFileIsReported() {
         AdminAuth auth = new AdminAuth(new AdminAccountFile(dir.resolve("no-such-folder").resolve(AdminAccountFile.FILE_NAME)), clock);
         app = new AppController(new HistoryFile(historyFile), auth);
+        app.adminController().setLoginExecutor(Runnable::run);
         login = app.adminLoginPanel();
         click(app.menuPanel(), "Manage Questions");
         logIn("test", "test123");

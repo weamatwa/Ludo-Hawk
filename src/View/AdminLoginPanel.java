@@ -117,6 +117,16 @@ public class AdminLoginPanel extends JPanel {
         message.setText(text == null || text.isEmpty() ? " " : text);
     }
 
+    /** Keeps the form from being used again until the credentials have been checked (FR-43). */
+    public void setBusy(boolean busy) {
+        usernameField.setEnabled(!busy);
+        passwordField.setEnabled(!busy);
+        logInButton.setEnabled(!busy);
+        backButton.setEnabled(!busy);
+        message.setForeground(busy ? Theme.MUTED : Theme.ERROR);
+        showMessage(busy ? "Signing in…" : null);
+    }
+
     public String getMessage() {
         return message.getText().isBlank() ? "" : message.getText();
     }
