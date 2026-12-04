@@ -117,6 +117,20 @@ class DiceRulesTest {
     }
 
     @Test
+    @DisplayName("a multiplier die showing more than its faces is accepted up to 6 and refused above 6 (FR-09 range)")
+    void multiplierAboveItsFacesAcceptedUpToSix() {
+        // Only the number of faces is checked when the dice are made; a roll is checked against 1 to 6 for any level.
+        DiceStrategy medium = new BoostDice(fixed(6, 4, 4, 4), fixed(3, 4, 5, 6));
+        for (int boost = 4; boost <= 6; boost++) {
+            DiceRoll r = medium.roll();
+            assertEquals(boost, r.multiplier(), "a 3-sided Boost die showing " + boost + " is taken as it is");
+            assertEquals(4 * (boost - 1), r.steps());
+        }
+        assertThrows(IllegalArgumentException.class, () -> new BoostDice(fixed(6, 4), fixed(3, 7)).roll());
+        assertThrows(IllegalArgumentException.class, () -> new UltraBoostDice(fixed(6, 4), fixed(6, 7)).roll());
+    }
+
+    @Test
     @DisplayName("Boost and UltraBoost refuse a multiplier die with the wrong number of faces")
     void wrongMultiplierDieIsRefused() {
         Die step = new StepDie(new Random(1));

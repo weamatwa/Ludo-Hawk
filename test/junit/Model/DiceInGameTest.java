@@ -151,4 +151,46 @@ class DiceInGameTest {
         assertTrue(g.getLegalMoves().stream().allMatch(Move::leavesCastle),
                 "50 + 12 is past the finish at 56, so only castle pieces can move");
     }
+
+    @Test
+    @DisplayName("a 6 that lands on a question counts towards three 6s: answer it, then 6 and 6 again is the third 6 (FR-11, answer 45)")
+    void thirdSixAfterAQuestion() {
+        Game g = game(Difficulty.MEDIUM, boost(new int[] {6, 6, 6}, new int[] {2, 2, 2}));
+        g.useQuestions(List.of(new Question(1, "q", Difficulty.EASY, List.of("a", "b", "c", "d"), 1)));
+        onePieceOut(0, true);
+        Square square = g.getBoard().squareAt(PlayerColor.GREEN, 6);
+        assertTrue(square.isNormal(), "test setup: green step 6 of the seed 1 Easy board is plain");
+        square.markQuestion(Difficulty.EASY);
+
+        g.roll(mor);
+        g.move(mor, g.getLegalMoves().get(0));
+        assertEquals(TurnOutcome.QUESTION, g.getOutcome(), "the first 6 lands on the question square");
+        g.answer(mor, 1);
+        assertEquals(7, mor.getPiece(1).getSteps(), "a right easy answer moves 1 forward");
+        assertEquals(TurnOutcome.ROLL_AGAIN, g.getOutcome(), "after the answer the 6 still gives another roll");
+
+        g.roll(mor);
+        g.move(mor, g.getLegalMoves().get(0));
+        assertEquals(TurnOutcome.ROLL_AGAIN, g.getOutcome(), "second 6 in a row");
+        g.roll(mor);
+        assertEquals(TurnOutcome.THIRD_SIX, g.getOutcome());
+        assertEquals(13, mor.getPiece(1).getSteps(), "the third 6 doesn't move the piece");
+        assertSame(noy, g.getCurrentPlayer(), "and the turn passes");
+    }
+
+    @Test
+    @DisplayName("three 6s with a Boost of 1: 0 steps each time, still the third roll is the third 6 (FR-11, FR-09)")
+    void thirdSixWithMultiplierOne() {
+        Game g = game(Difficulty.MEDIUM, boost(new int[] {6, 6, 6}, new int[] {1, 1, 1}));
+        onePieceOut(5, true);
+        for (int i = 0; i < 2; i++) {
+            g.roll(mor);
+            assertEquals(TurnOutcome.ROLL_AGAIN, g.getOutcome(), "6 x (1 - 1) is 0 steps, but a 6 rolls again");
+            assertSame(mor, g.getCurrentPlayer());
+        }
+        g.roll(mor);
+        assertEquals(TurnOutcome.THIRD_SIX, g.getOutcome());
+        assertEquals(5, mor.getPiece(1).getSteps(), "the piece never moved");
+        assertSame(noy, g.getCurrentPlayer());
+    }
 }
