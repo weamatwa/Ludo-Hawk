@@ -583,7 +583,7 @@ public class BoardView extends JComponent {
         Rectangle2D r = cellBounds(sq.getCell());
         Color fill = switch (sq.getType()) {
             case START -> tone(sq.getOwner());
-            case QUESTION -> QUESTION_FILL;
+            case QUESTION -> questionFill(sq.getQuestionLevel());
             case SURPRISE -> SURPRISE_FILL;
             default -> Color.WHITE;
         };
@@ -740,6 +740,19 @@ public class BoardView extends JComponent {
     }
 
     /**
+     * The fill of a question square: green for easy, yellow for medium, red for hard, the same colors as the question
+     * window's band (spec "Question squares", FR-28). A square with no level yet keeps the neutral fill.
+     */
+    static Color questionFill(Difficulty level) {
+        return level == null ? QUESTION_FILL : QuestionWindow.levelColor(level);
+    }
+
+    /** The "?" and the dots on a question square: white or dark, whichever reads better on the fill. */
+    static Color questionInk(Difficulty level) {
+        return level == null ? QUESTION : QuestionWindow.textOn(questionFill(level));
+    }
+
+    /**
      * A question mark with one, two or three dots under it for an easy, medium or hard question, so the level
      * can be read without relying on color (NFR-08).
      */
@@ -747,7 +760,7 @@ public class BoardView extends JComponent {
         Font f = Theme.bold((float) (cellSize() * 0.56));
         g2.setFont(f);
         FontMetrics fm = g2.getFontMetrics();
-        g2.setColor(QUESTION);
+        g2.setColor(questionInk(level));
         float x = (float) (r.getCenterX() - fm.stringWidth("?") / 2.0);
         float y = (float) (r.getCenterY() - r.getHeight() * 0.1 + (fm.getAscent() - fm.getDescent()) / 2.0);
         g2.drawString("?", x, y);
