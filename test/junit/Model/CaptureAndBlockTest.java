@@ -161,6 +161,27 @@ class CaptureAndBlockTest {
         }
 
         @Test
+        @DisplayName("a third color landing on a protected square with one piece each of two other colors eats nothing; all three stay (FR-19, FR-20)")
+        void threeColoursOnAProtectedSquare() {
+            Game g = easy(3);
+            assertGreenSquare(g, 14, SquareType.PROTECTED);
+            Square square = g.getBoard().squareAt(PlayerColor.GREEN, 14);
+            Piece mine = put(mor, 1, 11);
+            Piece yellow = putOnGreenStep(g, noy, 1, 14);
+            Piece blue = putOnGreenStep(g, safa, 1, 14);
+            int yellowSteps = yellow.getSteps();
+            int blueSteps = blue.getSteps();
+            g.roll(mor);
+            g.move(mor, moveOf(g, mine));
+            assertEquals(14, mine.getSteps(), "two colors with one piece each are no block");
+            assertNull(g.getLastCaptured());
+            assertEquals(yellowSteps, yellow.getSteps());
+            assertEquals(blueSteps, blue.getSteps());
+            assertEquals(3, g.piecesOn(square).size());
+            assertEquals(TurnOutcome.MOVED, g.getOutcome());
+        }
+
+        @Test
         @DisplayName("a surprise square is protected too (Medium, answer 54)")
         void noCaptureOnASurpriseSquare() {
             Game g = medium(3);
@@ -745,6 +766,24 @@ class CaptureAndBlockTest {
         }
 
         @Test
+        @DisplayName("moving back across an opponent's block stops on the square after it; nothing behind the block is reached (FR-20, answer 46)")
+        void backwardsStopsAtABlock() {
+            Game g = easy();
+            Piece block1 = putOnGreenStep(g, noy, 1, 7);
+            Piece block2 = putOnGreenStep(g, noy, 2, 7);
+            Piece beyond = putOnGreenStep(g, safa, 1, 5);
+            int blockSteps = block1.getSteps();
+            int beyondSteps = beyond.getSteps();
+            Piece mine = put(mor, 1, 12);
+            assertEquals(new Move(mine, 12, 8), g.moveBackward(mine, 7), "would be 5, behind the block at 7");
+            assertEquals(8, mine.getSteps());
+            assertNull(g.getLastCaptured(), "the lone blue piece at 5 is never reached");
+            assertEquals(beyondSteps, beyond.getSteps());
+            assertEquals(blockSteps, block1.getSteps());
+            assertEquals(blockSteps, block2.getSteps());
+        }
+
+        @Test
         @DisplayName("a block on the start square stops it one square after the start; an own block doesn't stop it")
         void blockOnTheStartSquare() {
             Game g = easy();
@@ -883,6 +922,35 @@ class CaptureAndBlockTest {
             assertTrue(inCastle.isInCastle());
             Game notStarted = new Game(Difficulty.EASY, List.of(mor, noy));
             assertThrows(IllegalStateException.class, () -> notStarted.moveBackward(mine, 1));
+        }
+    
+
+        @Test
+        @DisplayName("after GAME_OVER it still moves a piece of the last player back; the game stays over (FR-26, FR-39)")
+        void backwardsAfterGameOver() {
+            Game g = new Game(Difficulty.EASY, List.of(mor, noy), Clock.systemUTC(), new Random(1));
+            g.start(BoardFactory.create(Difficulty.EASY, new Random(1)));
+            g.setDice(new StepOnlyDice(fixed(6, 1)));
+            int finish = g.getBoard().stepsToFinish(PlayerColor.GREEN);
+            for (int n = 1; n < Player.PIECES; n++) {
+                mor.getPiece(n).reachHome();
+            }
+            Piece last = put(mor, Player.PIECES, finish - 1);
+            Piece theirs = put(noy, 1, 10);
+            g.roll(mor);
+            g.move(mor, moveOf(g, last));
+            assertEquals(TurnOutcome.GAME_OVER, g.getOutcome());
+            assertTrue(g.isOver());
+            List<Player> standings = List.copyOf(g.getStandings());
+            assertEquals(List.of(mor, noy), standings);
+
+            // today nothing refuses it once the game is over
+            assertEquals(new Move(theirs, 10, 7), g.moveBackward(theirs, 3));
+            assertEquals(7, theirs.getSteps());
+            assertTrue(g.isOver());
+            assertEquals(TurnOutcome.GAME_OVER, g.getOutcome());
+            assertEquals(standings, g.getStandings());
+            assertThrows(IllegalStateException.class, () -> g.moveBackward(last, 1), "a piece at home can't go back");
         }
     }
 }
