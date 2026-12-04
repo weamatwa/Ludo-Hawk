@@ -280,8 +280,40 @@ public class GamePanel extends JPanel {
             news.show(new String[] {capturer.getName(), " captured ", victim.getName(), "'s piece"},
                     new boolean[] {true, false, true, false});
         }
-        news.setForeground(Theme.darker(Theme.of(capturer.getColor()), 0.15));
+        news.setForeground(readableShade(Theme.of(capturer.getColor())));
         newsText = news.whole();
+    }
+
+    /** WCAG AA contrast for normal-size text against the card. */
+    static final double MIN_TEXT_CONTRAST = 4.5;
+
+    /**
+     * The player's color as news text: a darker shade of the same color, just dark enough to read on the white card
+     * (at least {@link #MIN_TEXT_CONTRAST}:1). Green, blue and red already are at the usual 15% darker; yellow needs
+     * more.
+     */
+    static Color readableShade(Color color) {
+        Color shade = Theme.darker(color, 0.15);
+        for (int step = 4; contrast(shade, Theme.SURFACE) < MIN_TEXT_CONTRAST && step <= 20; step++) {
+            shade = Theme.darker(color, step * 0.05);
+        }
+        return shade;
+    }
+
+    /** WCAG contrast ratio of two colors, 1 to 21. */
+    static double contrast(Color a, Color b) {
+        double x = luminance(a);
+        double y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double luminance(Color c) {
+        return 0.2126 * channel(c.getRed()) + 0.7152 * channel(c.getGreen()) + 0.0722 * channel(c.getBlue());
+    }
+
+    private static double channel(int value) {
+        double v = value / 255.0;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
     }
 
     /**
