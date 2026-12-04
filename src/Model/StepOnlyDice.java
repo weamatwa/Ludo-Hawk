@@ -18,4 +18,9 @@ public class StepOnlyDice implements DiceStrategy {
     public int multiplierFaces() {
         return 0;
     }
+
+    @Override
+    public String multiplierName() {
+        return "";
+    }
 }

@@ -54,6 +54,23 @@ class DiceRulesTest {
     }
 
     @Test
+    @DisplayName("each dice rule says itself whether it has a multiplier die and what it is called (FR-09)")
+    void multiplierDiePerStrategy() {
+        Die step = new StepDie(new Random(1));
+        DiceStrategy easy = new StepOnlyDice(step);
+        assertFalse(easy.hasMultiplier(), "Easy rolls the step die only");
+        assertEquals("", easy.multiplierName());
+
+        DiceStrategy medium = new BoostDice(step, new FairDie(BoostDice.FACES, new Random(1)));
+        assertTrue(medium.hasMultiplier());
+        assertEquals("Boost", medium.multiplierName());
+
+        DiceStrategy hard = new UltraBoostDice(step, new FairDie(UltraBoostDice.FACES, new Random(1)));
+        assertTrue(hard.hasMultiplier());
+        assertEquals("UltraBoost", hard.multiplierName());
+    }
+
+    @Test
     @DisplayName("Easy: the piece moves what the step die shows")
     void easyMovesTheStepDie() {
         DiceStrategy easy = new StepOnlyDice(fixed(6, 1, 4, 6));

@@ -130,7 +130,7 @@ public class GameController {
         game.addListener(listener);
         running = true;
         resultSent = false;
-        view.showGame(game.getBoard(), game.getPlayers(), game.getDifficulty());
+        view.showGame(game.getBoard(), game.getPlayers(), game.getDifficulty(), game.getDice());
         showTurn();
         showClock();
         clockTimer.start();
