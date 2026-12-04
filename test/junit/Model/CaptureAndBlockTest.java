@@ -926,7 +926,7 @@ class CaptureAndBlockTest {
     
 
         @Test
-        @DisplayName("after GAME_OVER it still moves a piece of the last player back; the game stays over (FR-26, FR-39)")
+        @DisplayName("after GAME_OVER moving a piece back is refused and nothing changes (FR-26, FR-39)")
         void backwardsAfterGameOver() {
             Game g = new Game(Difficulty.EASY, List.of(mor, noy), Clock.systemUTC(), new Random(1));
             g.start(BoardFactory.create(Difficulty.EASY, new Random(1)));
@@ -944,9 +944,9 @@ class CaptureAndBlockTest {
             List<Player> standings = List.copyOf(g.getStandings());
             assertEquals(List.of(mor, noy), standings);
 
-            // today nothing refuses it once the game is over
-            assertEquals(new Move(theirs, 10, 7), g.moveBackward(theirs, 3));
-            assertEquals(7, theirs.getSteps());
+            // refused like roll, move and answer once the game is over
+            assertThrows(IllegalStateException.class, () -> g.moveBackward(theirs, 3));
+            assertEquals(10, theirs.getSteps(), "the losing player's piece stays where it was");
             assertTrue(g.isOver());
             assertEquals(TurnOutcome.GAME_OVER, g.getOutcome());
             assertEquals(standings, g.getStandings());
