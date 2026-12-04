@@ -3,9 +3,40 @@
 Ludo, built for the Software Engineering and Software Quality Assurance course at the University of Haifa.
 Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 
+## For graders
+
+**Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows, Mac or Linux.
+
+**Before you start:** extract the zip to a folder whose path has English letters only, for example
+`C:\iteration2_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
+outside the PC's code page (for example a Hebrew folder name on an English Windows).
+
+**Start the game** (any one of these):
+1. Double-click `LudoHawk.jar`.
+2. Double-click `run.bat` (Windows). It starts the jar from its own folder with a relative path, so it works even in a
+   folder the launcher can't open by full path, and it says so if Java is missing.
+3. From a terminal in the project folder: `java -jar LudoHawk.jar`
+
+**Admin login** (Manage Questions on the main menu): username `test`, password `test123`. There is one predefined
+administrator and no registration. After 5 wrong logins in a row, logging in is blocked for 60 seconds.
+
+**Files the game creates**, always next to `LudoHawk.jar` (not in the folder Java was started from):
+- `questions.csv` - when the first game starts, filled with the 36 built-in questions if it isn't there yet
+- `history.csv` - when the first game is finished; one row per finished game
+- `admin.txt` - at the first admin login attempt; holds only a salted hash of the password
+
+If saving a finished game fails (for example while `history.csv` is open in Excel), the results screen says why and
+offers Retry.
+
+**Build and test** (JDK 19+ on PATH; JUnit is included in `lib/`):
+```
+build.bat       ./build.sh       (builds LudoHawk.jar)
+test.bat        ./test.sh        (runs all tests; ends with "All tests passed.")
+```
+
 ## Running it
 
-You need JDK 19 or newer.
+You need JDK 19 or newer to build. To only play, see "For graders" above.
 
 Windows:
 ```
