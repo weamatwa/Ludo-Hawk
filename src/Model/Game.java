@@ -9,10 +9,18 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 /**
  * One game session. Turn order is the order the players were entered in (FR-03).
  * The clock and the random source are injectable so tests can control time and the board.
+ * <p>
+ * The game is the subject of the Observer pattern (T2.10): {@link GameListener}s registered with
+ * {@link #addListener} are told about every roll, move, capture, question, answer, piece home, finished player and
+ * turn change as a {@link GameEvent}. Events are collected while an action ({@link #roll}, {@link #move},
+ * {@link #answer}, {@link #moveBackward}) runs and sent when it is done, in the order things happened, so a listener
+ * always reads the game in its new state.
  */
 public class Game {
 
@@ -39,6 +47,15 @@ public class Game {
     private Question pendingQuestion;
     private Piece questionPiece;
     private Difficulty missingQuestionLevel;
+
+    /** The observers (T2.10). A copy-on-write list, so a listener may add or remove listeners while being told. */
+    private final CopyOnWriteArrayList<GameListener> listeners = new CopyOnWriteArrayList<>();
+    /** Events of the action now running, sent when it is done. */
+    private final List<GameEvent> pending = new ArrayList<>();
+    /** How many actions are running inside each other (an answer moves a piece back with {@link #moveBackward}). */
+    private int depth;
+    /** True while events are being sent, so an action a listener starts sends its events after the current ones. */
+    private boolean sending;
 
     public Game(Difficulty difficulty, List<Player> players) {
         this(difficulty, players, Clock.systemDefaultZone());
@@ -115,8 +132,89 @@ public class Game {
         lastCaptured = null;
         clearQuestion();
         missingQuestionLevel = null;
+        pending.clear();
         startTime = clock.instant();
         endTime = null;
+    }
+
+    /**
+     * Registers an observer. Adding the same listener twice changes nothing, so no event is ever delivered to it twice.
+     *
+     * @return true if it was added, false if it was already registered
+     */
+    public boolean addListener(GameListener listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("listener is required");
+        }
+        return listeners.addIfAbsent(listener);
+    }
+
+    /**
+     * Unregisters an observer. It gets no further event, from the next one on, also while an action's events are
+     * being sent.
+     *
+     * @return true if it was registered
+     */
+    public boolean removeListener(GameListener listener) {
+        return listeners.remove(listener);
+    }
+
+    /** The registered observers, in the order they were added. */
+    public List<GameListener> getListeners() {
+        return List.copyOf(listeners);
+    }
+
+    /**
+     * Runs one action and then sends the events it caused. If the action throws, its events are dropped; the public
+     * methods check an action is allowed before anything changes, so a refused action changes and sends nothing.
+     */
+    private <T> T action(Supplier<T> body) {
+        depth++;
+        boolean done = false;
+        try {
+            T result = body.get();
+            done = true;
+            return result;
+        } finally {
+            if (--depth == 0) {
+                if (done) {
+                    send();
+                } else {
+                    pending.clear();
+                }
+            }
+        }
+    }
+
+    private void send() {
+        if (sending) {
+            return;
+        }
+        sending = true;
+        try {
+            while (!pending.isEmpty()) {
+                List<GameEvent> batch = List.copyOf(pending);
+                pending.clear();
+                for (GameEvent event : batch) {
+                    for (GameListener listener : listeners) {
+                        listener.gameChanged(event);
+                    }
+                }
+            }
+        } finally {
+            sending = false;
+            pending.clear();
+        }
+    }
+
+    /** The player whose piece this is. */
+    private Player ownerOf(Piece piece) {
+        for (Player p : players) {
+            if (p.getColor() == piece.getColor()) {
+                return p;
+            }
+        }
+        throw new IllegalArgumentException(piece + " isn't a piece of this game");
     }
 
     /** Stops the clock. Called once the game is over. */
@@ -209,7 +307,12 @@ public class Game {
         if (!canRoll(player)) {
             throw new IllegalStateException(player + " can't roll now");
         }
+        return action(() -> rollDice(player));
+    }
+
+    private DiceRoll rollDice(Player player) {
         lastRoll = dice.roll();
+        pending.add(GameEvent.rolled(player, lastRoll));
         missingQuestionLevel = null;
         if (lastRoll.isSix() && ++sixesInRow == 3) {
             outcome = TurnOutcome.THIRD_SIX;
@@ -262,14 +365,23 @@ public class Game {
         if (!legalMoves.contains(move)) {
             throw new IllegalArgumentException(move + " is not a legal move for this roll");
         }
+        action(() -> {
+            makeMove(player, move);
+            return null;
+        });
+    }
+
+    private void makeMove(Player player, Move move) {
         lastCaptured = null;
         missingQuestionLevel = null;
+        pending.add(GameEvent.moved(player, move, GameEvent.MoveCause.ROLL));
         if (move.leavesCastle()) {
             move.piece().enterBoard();
         } else {
             land(move.piece(), move.to());
             if (reachesFinish(move)) {
                 move.piece().reachHome();
+                pending.add(GameEvent.home(player, move.piece()));
             }
         }
         legalMoves = List.of();
@@ -297,6 +409,10 @@ public class Game {
         if (chosen < 0 || chosen >= Question.ANSWERS) {
             throw new IllegalArgumentException("no answer " + chosen);
         }
+        return action(() -> answerWith(player, chosen));
+    }
+
+    private AnswerResult answerWith(Player player, int chosen) {
         Question question = pendingQuestion;
         Piece piece = questionPiece;
         boolean correct = question.isCorrect(chosen);
@@ -304,8 +420,11 @@ public class Game {
         clearQuestion();
         phase = TurnPhase.ROLL;
         missingQuestionLevel = null;
+        int answeredAt = pending.size();
         Move moved = correct ? moveForward(piece, steps) : moveBackward(piece, steps);
         AnswerResult result = new AnswerResult(question, chosen, correct, steps, moved);
+        // the answer comes before the move and any capture it caused
+        pending.add(answeredAt, GameEvent.answered(player, piece, result));
         if (moved != null && askQuestionAt(piece)) {
             return result;
         }
@@ -339,12 +458,14 @@ public class Game {
         List<Question> ofLevel = questions.stream().filter(q -> q.level() == level).toList();
         if (ofLevel.isEmpty()) {
             missingQuestionLevel = level;
+            pending.add(GameEvent.noQuestion(ownerOf(piece), piece, level));
             return false;
         }
         pendingQuestion = ofLevel.get(random.nextInt(ofLevel.size()));
         questionPiece = piece;
         phase = TurnPhase.ANSWER;
         outcome = TurnOutcome.QUESTION;
+        pending.add(GameEvent.asked(ownerOf(piece), piece, pendingQuestion));
         return true;
     }
 
@@ -374,11 +495,14 @@ public class Game {
         if (to <= from) {
             return null;
         }
+        Move move = new Move(piece, from, to);
+        pending.add(GameEvent.moved(ownerOf(piece), move, GameEvent.MoveCause.ANSWER_FORWARD));
         land(piece, to);
         if (to == board.stepsToFinish(piece.getColor())) {
             piece.reachHome();
+            pending.add(GameEvent.home(ownerOf(piece), piece));
         }
-        return new Move(piece, from, to);
+        return move;
     }
 
     /** After a move, and after the answer to any question it led to: the player's place, another roll, or the next player. */
@@ -402,11 +526,13 @@ public class Game {
      */
     private void finish(Player player) {
         place(player);
+        pending.add(GameEvent.finished(player, player.getPlace()));
         List<Player> left = players.stream().filter(p -> p.getPlace() == 0).toList();
         if (left.size() <= 1) {
             left.forEach(this::place);
             stop();
             outcome = TurnOutcome.GAME_OVER;
+            pending.add(GameEvent.over());
         } else {
             outcome = TurnOutcome.PLAYER_FINISHED;
             passTurn();
@@ -529,6 +655,10 @@ public class Game {
         if (steps < 0) {
             throw new IllegalArgumentException("steps back can't be negative: " + steps);
         }
+        return action(() -> walkBack(piece, steps));
+    }
+
+    private Move walkBack(Piece piece, int steps) {
         lastCaptured = null;
         int from = piece.getSteps();
         int to = Math.max(0, from - steps);
@@ -539,8 +669,10 @@ public class Game {
         if (to == from) {
             return null;
         }
+        Move move = new Move(piece, from, to);
+        pending.add(GameEvent.moved(ownerOf(piece), move, GameEvent.MoveCause.BACKWARD));
         land(piece, to);
-        return new Move(piece, from, to);
+        return move;
     }
 
     /**
@@ -559,6 +691,7 @@ public class Game {
         if (opponents.size() == 1) {
             lastCaptured = opponents.get(0);
             lastCaptured.sendToCastle();
+            pending.add(GameEvent.captured(ownerOf(piece), lastCaptured, piece));
         }
     }
 
@@ -618,6 +751,7 @@ public class Game {
      * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
      */
     private void passTurn() {
+        int before = currentIndex;
         for (int i = 1; i <= players.size(); i++) {
             int next = (currentIndex + i) % players.size();
             if (!players.get(next).isFinished()) {
@@ -628,6 +762,9 @@ public class Game {
         phase = TurnPhase.ROLL;
         legalMoves = List.of();
         sixesInRow = 0;
+        if (currentIndex != before) {
+            pending.add(GameEvent.turn(getCurrentPlayer()));
+        }
     }
 
     private boolean isRunning() {
