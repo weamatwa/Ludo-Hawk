@@ -35,7 +35,8 @@ import javax.swing.Timer;
  * <p>
  * It is the game's observer (Observer pattern, T2.10): while a game is on screen it is registered as a
  * {@link GameListener}, and the dice, captures and answers it shows come from the game's {@link GameEvent}s. Events
- * of a move are held until the piece has walked to its square, so a capture is told when the piece arrives. Swing is
+ * of a move are held until the piece has walked to its square, so a capture is told when the piece arrives. The
+ * captured piece stays on its square on screen until then, and goes to its castle together with the news. Swing is
  * only touched on the event dispatch thread.
  */
 public class GameController {
@@ -375,6 +376,7 @@ public class GameController {
         clockTimer.stop();
         passTimer.stop();
         view.stopAnimation();
+        view.releaseAllCaptured();
         if (game != null) {
             game.removeListener(listener);
         }
@@ -393,6 +395,11 @@ public class GameController {
         }
         if (holding) {
             held.add(event);
+            if (event.type() == GameEvent.Type.PIECE_CAPTURED) {
+                // the model has already sent the piece to its castle; on screen it waits for the attacker
+                Piece by = event.by();
+                view.keepCapturedOnSquare(event.piece(), game.getBoard().cellAt(by.getColor(), by.getSteps()));
+            }
         } else {
             show(event);
         }
@@ -421,6 +428,7 @@ public class GameController {
                 view.clearNews();
             }
             case PIECE_CAPTURED -> {
+                view.releaseCaptured(event.piece());
                 view.refreshPieces();
                 view.showCaptureNews(event.player(), ownerOf(event.piece()));
             }

@@ -74,6 +74,11 @@ public class BoardView extends JComponent {
     private Piece moving;
     private Cell movingAt;
     private Timer moveTimer;
+    /**
+     * Captured pieces still drawn on the square where they were taken. The model sends a captured piece to its castle
+     * at once; the screen keeps it in place until the attacker has walked there (CR-3).
+     */
+    private final Map<Piece, Cell> kept = new LinkedHashMap<>();
 
     public BoardView() {
         setPreferredSize(new Dimension(640, 640));
@@ -143,7 +148,34 @@ public class BoardView extends JComponent {
         this.playing = EnumSet.noneOf(PlayerColor.class);
         players.forEach(p -> playing.add(p.getColor()));
         this.selectable = Set.of();
+        kept.clear();
         repaint();
+    }
+
+    /** Keeps drawing {@code piece} on {@code cell}, wherever the model has put it, until it is released. */
+    public void keepOnSquare(Piece piece, Cell cell) {
+        kept.put(piece, cell);
+        repaint();
+    }
+
+    /** Draws {@code piece} where the model has it again, for example in its castle after a capture. */
+    public void releaseKept(Piece piece) {
+        if (kept.remove(piece) != null) {
+            repaint();
+        }
+    }
+
+    /** Releases every piece kept by {@link #keepOnSquare}. */
+    public void releaseAllKept() {
+        if (!kept.isEmpty()) {
+            kept.clear();
+            repaint();
+        }
+    }
+
+    /** The square a piece is kept on, or null when it is drawn where the model has it. */
+    public Cell getKeptSquare(Piece piece) {
+        return kept.get(piece);
     }
 
     /** Pieces the current player may pick get a ring and react to clicks. */
@@ -320,6 +352,11 @@ public class BoardView extends JComponent {
                 if (piece == moving && movingAt != null && !movingAt.equals(board.getFinish())) {
                     key = "moving";
                     Rectangle2D r = cellBounds(movingAt);
+                    center = new Point2D.Double(r.getCenterX(), r.getCenterY());
+                } else if (kept.containsKey(piece)) {
+                    Cell cell = kept.get(piece);
+                    key = "cell" + cell;
+                    Rectangle2D r = cellBounds(cell);
                     center = new Point2D.Double(r.getCenterX(), r.getCenterY());
                 } else if (piece.isInCastle()) {
                     key = "castle" + piece.getColor() + piece.getNumber();

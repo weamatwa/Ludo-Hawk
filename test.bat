@@ -8,7 +8,12 @@ set JUNIT=lib\junit-platform-console-standalone-1.10.2.jar
 if exist out-test rmdir /s /q out-test
 mkdir out-test
 
-dir /s /b src\*.java test\*.java > out-test\sources.txt
+rem The list holds relative paths only: absolute ones break javac when the folder
+rem name has a space (the argument file splits there) or non-ASCII letters
+rem (cmd writes the file in the OEM code page, javac reads it as UTF-8).
+type nul > out-test\sources.txt
+call :listSources src
+call :listSources test
 javac --release 19 -encoding UTF-8 -cp "%JUNIT%" -d out-test @out-test\sources.txt
 if errorlevel 1 (
     echo Test build failed.
@@ -27,3 +32,10 @@ if not %CHECKS%==0 exit /b 1
 if not %JUNIT_RESULT%==0 exit /b 1
 echo.
 echo All tests passed.
+exit /b 0
+
+rem Appends every .java file under the given folder to out-test\sources.txt, as a path relative to this folder.
+:listSources
+for %%f in ("%~1\*.java") do echo %%~f>> out-test\sources.txt
+for /d %%d in ("%~1\*") do call :listSources "%%~d"
+exit /b 0

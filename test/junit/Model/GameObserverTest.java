@@ -368,28 +368,89 @@ class GameObserverTest {
     }
 
     @Test
-    @DisplayName("a listener that throws breaks the GameListener contract: the exception reaches the caller and the rest of the action's events are lost (D4)")
+    @DisplayName("a listener that throws does not stop the others: every listener hears every event in order, then the exception reaches the caller (D4)")
     void throwingListener() {
         Game g = easy(3, 3);
         List<Type> first = new ArrayList<>();
+        ListenerFailure thrown = new ListenerFailure();
         GameListener thrower = e -> {
             first.add(e.type());
             if (e.type() == Type.DICE_ROLLED) {
-                throw new ListenerFailure();
+                throw thrown;
             }
         };
         Recorder second = new Recorder();
         g.addListener(thrower);
         g.addListener(second);
 
-        assertThrows(ListenerFailure.class, () -> g.roll(mor), "the exception propagates out of roll()");
-        assertEquals(List.of(Type.DICE_ROLLED), first, "the thrower hears nothing after it threw");
-        assertTrue(second.events.isEmpty(), "the second listener gets nothing, not even the roll");
+        ListenerFailure caught = assertThrows(ListenerFailure.class, () -> g.roll(mor),
+                "the exception still reaches the caller of roll(), so the bug is not hidden");
+        assertSame(thrown, caught, "it is the listener's own exception");
+        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED), first,
+                "the thrower is still told the events after the one it threw on");
+        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED), second.types(),
+                "the second listener hears the whole action, so its screen stays in step with the game");
         assertSame(noy, g.getCurrentPlayer(), "the roll itself is done: the 3 with every piece home passed the turn");
 
         g.removeListener(thrower);
         g.roll(noy);
-        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED), second.types(),
-                "the next action is told normally; the lost events are not sent late");
+        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED, Type.DICE_ROLLED, Type.TURN_CHANGED),
+                second.types(), "the next action is told normally and nothing is sent twice");
+    }
+
+    @Test
+    @DisplayName("two listeners that throw: the first exception reaches the caller with the later one suppressed, and the listener between them hears everything (D4)")
+    void twoThrowingListeners() {
+        Game g = easy(3, 3);
+        ListenerFailure early = new ListenerFailure();
+        ListenerFailure late = new ListenerFailure();
+        Recorder middle = new Recorder();
+        g.addListener(e -> {
+            if (e.type() == Type.DICE_ROLLED) {
+                throw early;
+            }
+        });
+        g.addListener(middle);
+        g.addListener(e -> {
+            if (e.type() == Type.TURN_CHANGED) {
+                throw late;
+            }
+        });
+
+        ListenerFailure caught = assertThrows(ListenerFailure.class, () -> g.roll(mor));
+        assertSame(early, caught, "the first failure in event order is the one thrown");
+        assertEquals(List.of(late), List.of(caught.getSuppressed()), "the later failure is attached, not lost");
+        assertEquals(List.of(Type.DICE_ROLLED, Type.TURN_CHANGED), middle.types(),
+                "the listener between them hears both events");
+    }
+
+    @Test
+    @DisplayName("a listener that throws while another one rolls inside the delivery: one global order is kept for everyone (D4)")
+    void throwingListenerKeepsTheNestedOrder() {
+        Game g = easy(3, 3);
+        List<String> heard = new ArrayList<>();
+        boolean[] rolled = new boolean[1];
+        GameListener a = e -> {
+            heard.add("A " + e.type() + " " + e.player().getName());
+            if (e.type() == Type.TURN_CHANGED && e.player() == noy && !rolled[0]) {
+                rolled[0] = true;
+                g.roll(noy);
+            }
+        };
+        GameListener b = e -> {
+            heard.add("B " + e.type() + " " + e.player().getName());
+            throw new ListenerFailure();
+        };
+        g.addListener(a);
+        g.addListener(b);
+
+        assertThrows(ListenerFailure.class, () -> g.roll(mor));
+        assertEquals(List.of(
+                "A DICE_ROLLED Mor", "B DICE_ROLLED Mor",
+                "A TURN_CHANGED Noy", "B TURN_CHANGED Noy",
+                "A DICE_ROLLED Noy", "B DICE_ROLLED Noy",
+                "A TURN_CHANGED Mor", "B TURN_CHANGED Mor"), heard,
+                "every event reaches both listeners, and the nested roll still comes after Mor's events");
+        assertSame(mor, g.getCurrentPlayer(), "both 3s passed the turn");
     }
 }

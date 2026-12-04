@@ -14,6 +14,7 @@ import Model.Question;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -37,6 +40,9 @@ import org.junit.jupiter.api.Test;
  * <p>
  * The window is modal, so it is opened with invokeLater and the test thread reads it and presses the key; whatever
  * happens, every window left open is disposed after the test.
+ * <p>
+ * CR-1: a very long question on a small screen. Both windows stay inside the screen, the question and answers scroll,
+ * and Confirm or Continue stays visible outside the scrolling part.
  */
 @DisplayName("Question result window (FR-30)")
 class QuestionWindowTest {
@@ -53,6 +59,7 @@ class QuestionWindowTest {
 
     @AfterEach
     void closeEverything() throws Exception {
+        QuestionWindow.screenForTests = null;
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }
@@ -109,6 +116,114 @@ class QuestionWindowTest {
         assertTrue(has(s, "3. Mars  (correct answer)"), s.lines().toString());
         assertTrue(has(s, "The piece can't move back, so it stays where it is."), s.lines().toString());
         assertTrue(s.closed());
+    }
+
+    // ---------------------------------------------------------------- long questions on a small screen (CR-1)
+
+    /** The usable part of a 1366x768 screen at 150 % scaling with the taskbar at the bottom, in Swing's pixels. */
+    private static final Rectangle SMALL_SCREEN = new Rectangle(0, 0, 910, 470);
+
+    /** Words repeated to {@code length} characters. */
+    private static String longText(String start, int length) {
+        StringBuilder b = new StringBuilder(start);
+        while (b.length() < length) {
+            b.append(" and a few more words");
+        }
+        return b.substring(0, length);
+    }
+
+    /** A question of 3,000 characters with four answers of 600 characters each; the bank sets no length limit. */
+    private static final Question LONG = new Question(2, longText("Which of these long answers is right", 3000),
+            Difficulty.HARD, List.of(longText("First", 600), longText("Second", 600), longText("Third", 600),
+                    longText("Fourth", 600)), 3);
+
+    @Test
+    @DisplayName("a 3,000-character question on a small screen: the window fits, the answers scroll, Confirm stays visible and works (CR-1)")
+    void longQuestionFitsTheScreen() throws Exception {
+        QuestionWindow.screenForTests = SMALL_SCREEN;
+        int[] chosen = {-1};
+        CountDownLatch answered = new CountDownLatch(1);
+        SwingUtilities.invokeLater(() -> {
+            chosen[0] = QuestionWindow.ask(null, "Mor", LONG);
+            answered.countDown();
+        });
+        JDialog d = dialog();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFits(d, "Confirm");
+            List<JRadioButton> options = new ArrayList<>();
+            collect(d.getContentPane(), JRadioButton.class, options);
+            assertEquals(4, options.size());
+            JRadioButton last = options.get(3);
+            assertTrue(SwingUtilities.getAncestorOfClass(JScrollPane.class, last) != null,
+                    "the answers are in the scrolling part");
+            last.scrollRectToVisible(new Rectangle(last.getSize()));
+            last.setSelected(true);
+            button(d, "Confirm").doClick();
+        });
+        assertTrue(answered.await(5, TimeUnit.SECONDS), "Confirm closed the window");
+        assertEquals(3, chosen[0], "the answer picked after scrolling down counts");
+    }
+
+    @Test
+    @DisplayName("the result of a 3,000-character question on a small screen: the window fits and Continue stays visible and closes it (CR-1)")
+    void longResultFitsTheScreen() throws Exception {
+        QuestionWindow.screenForTests = SMALL_SCREEN;
+        AnswerResult wrong = new AnswerResult(LONG, 0, false, 4, new Move(piece, 10, 6));
+        CountDownLatch closed = new CountDownLatch(1);
+        SwingUtilities.invokeLater(() -> {
+            QuestionWindow.showResult(null, "Mor", wrong, "The piece moves 4 squares back.");
+            closed.countDown();
+        });
+        JDialog d = dialog();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFits(d, "Continue");
+            button(d, "Continue").doClick();
+        });
+        assertTrue(closed.await(5, TimeUnit.SECONDS), "Continue closed the window");
+    }
+
+    @Test
+    @DisplayName("an answer that is one 1,500-letter word, wider than the screen: the window still fits and Continue stays visible (CR-1)")
+    void unbrokenWordFitsTheScreen() throws Exception {
+        QuestionWindow.screenForTests = SMALL_SCREEN;
+        Question wide = new Question(3, "Which word?", Difficulty.EASY,
+                List.of("x".repeat(1500), "short", "other", "last"), 1);
+        AnswerResult right = new AnswerResult(wide, 1, true, 1, new Move(piece, 10, 11));
+        CountDownLatch closed = new CountDownLatch(1);
+        SwingUtilities.invokeLater(() -> {
+            QuestionWindow.showResult(null, "Mor", right, "The piece moves 1 square forward.");
+            closed.countDown();
+        });
+        JDialog d = dialog();
+        SwingUtilities.invokeAndWait(() -> {
+            assertFits(d, "Continue");
+            button(d, "Continue").doClick();
+        });
+        assertTrue(closed.await(5, TimeUnit.SECONDS), "Continue closed the window");
+    }
+
+    /** The window is inside the small screen, scrolls, and its button is whole, visible and not in the scrolling part. */
+    private static void assertFits(JDialog d, String buttonText) {
+        assertTrue(SMALL_SCREEN.contains(d.getBounds()), "the window " + d.getBounds() + " fits " + SMALL_SCREEN);
+        List<JScrollPane> scrolls = new ArrayList<>();
+        collect(d.getContentPane(), JScrollPane.class, scrolls);
+        assertEquals(1, scrolls.size(), "the question and answers are in a scroll pane");
+        JScrollPane scroll = scrolls.get(0);
+        assertTrue(scroll.getVerticalScrollBar().isVisible() || scroll.getHorizontalScrollBar().isVisible(),
+                "the text is longer than the window, so it scrolls");
+        AbstractButton b = button(d, buttonText);
+        assertTrue(b.isShowing(), buttonText + " is showing");
+        assertTrue(SwingUtilities.getAncestorOfClass(JScrollPane.class, b) == null,
+                buttonText + " is outside the scrolling part, so it never scrolls away");
+        Rectangle onRoot = SwingUtilities.convertRectangle(b.getParent(), b.getBounds(), d.getRootPane());
+        assertTrue(new Rectangle(d.getRootPane().getSize()).contains(onRoot),
+                buttonText + " " + onRoot + " is whole inside the window " + d.getRootPane().getSize());
+    }
+
+    private static AbstractButton button(JDialog d, String text) {
+        List<AbstractButton> buttons = new ArrayList<>();
+        collect(d.getContentPane(), AbstractButton.class, buttons);
+        return buttons.stream().filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
     }
 
     /**

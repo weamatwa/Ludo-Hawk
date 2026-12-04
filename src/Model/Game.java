@@ -186,24 +186,41 @@ public class Game {
         }
     }
 
+    /**
+     * Tells every listener every waiting event, in order. A listener that throws does not stop the others: the event
+     * still reaches the listeners after it, and the events after it still reach everyone (D4). Once everything is
+     * sent, the first exception is thrown on to the caller, with any later ones added to it as suppressed.
+     */
     private void send() {
         if (sending) {
             return;
         }
         sending = true;
+        RuntimeException failure = null;
         try {
             while (!pending.isEmpty()) {
                 List<GameEvent> batch = List.copyOf(pending);
                 pending.clear();
                 for (GameEvent event : batch) {
                     for (GameListener listener : listeners) {
-                        listener.gameChanged(event);
+                        try {
+                            listener.gameChanged(event);
+                        } catch (RuntimeException e) {
+                            if (failure == null) {
+                                failure = e;
+                            } else if (failure != e) {
+                                failure.addSuppressed(e);
+                            }
+                        }
                     }
                 }
             }
         } finally {
             sending = false;
             pending.clear();
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 

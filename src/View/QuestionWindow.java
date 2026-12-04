@@ -6,8 +6,14 @@ import Model.Question;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -23,7 +29,9 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.WindowConstants;
 
 /**
@@ -33,6 +41,10 @@ import javax.swing.WindowConstants;
  * answer picked counts: Confirm with nothing picked, or closing the window, shows the question again with a hint, since
  * the turn can't go on without an answer. After the answer, the result window says whether it was right and which
  * answer is correct (FR-30).
+ * <p>
+ * A question and its answers can be of any length, so both windows fit inside the usable part of the screen (the
+ * screen without the taskbar): the question and answers scroll, while the band and the Confirm or Continue button
+ * always stay on screen (CR-1).
  */
 public class QuestionWindow extends JDialog {
 
@@ -47,6 +59,9 @@ public class QuestionWindow extends JDialog {
 
     /** Whether the last question window was left with Confirm (true) or closed (false). */
     private boolean confirmed;
+
+    /** The screen area the windows must fit in, set by the tests to try a small screen; null means the real screen. */
+    static Rectangle screenForTests;
 
     private QuestionWindow(Window owner, String title) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
@@ -83,7 +98,7 @@ public class QuestionWindow extends JDialog {
             w.layout(content, confirm);
             w.getRootPane().setDefaultButton(confirm);
             w.pack();
-            w.setLocationRelativeTo(parent);
+            w.fitToScreen(parent);
             w.setVisible(true);
             int picked = -1;
             for (int i = 0; i < options.size(); i++) {
@@ -103,8 +118,61 @@ public class QuestionWindow extends JDialog {
         QuestionWindow w = new QuestionWindow(owner(parent), result.correct() ? "Correct" : "Wrong answer");
         w.buildResult(playerName, result, movement);
         w.pack();
-        w.setLocationRelativeTo(parent);
+        w.fitToScreen(parent);
         w.setVisible(true);
+    }
+
+    /**
+     * Shrinks the packed window to the usable screen area if it is bigger and keeps it whole on that screen. Only the
+     * scrolling middle gets smaller, so the band and the button stay visible; a scroll bar that appears gets its room.
+     */
+    private void fitToScreen(Component parent) {
+        Rectangle area = usableArea(parent);
+        int width = getWidth();
+        int height = getHeight();
+        if (height > area.height) {
+            height = area.height;
+            JScrollPane scroll = find(getContentPane(), JScrollPane.class);
+            if (scroll != null) {
+                width += scroll.getVerticalScrollBar().getPreferredSize().width;
+            }
+        }
+        width = Math.min(width, area.width);
+        setSize(width, height);
+        setLocationRelativeTo(parent);
+        int x = Math.max(area.x, Math.min(getX(), area.x + area.width - width));
+        int y = Math.max(area.y, Math.min(getY(), area.y + area.height - height));
+        setLocation(x, y);
+    }
+
+    /** The part of the parent's screen (or the main screen) that windows may use, without the taskbar. */
+    static Rectangle usableArea(Component parent) {
+        if (screenForTests != null) {
+            return new Rectangle(screenForTests);
+        }
+        GraphicsConfiguration gc = parent == null ? null : parent.getGraphicsConfiguration();
+        if (gc == null) {
+            gc = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+        }
+        Rectangle bounds = gc.getBounds();
+        Insets taskbar = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        return new Rectangle(bounds.x + taskbar.left, bounds.y + taskbar.top,
+                bounds.width - taskbar.left - taskbar.right, bounds.height - taskbar.top - taskbar.bottom);
+    }
+
+    private static <T> T find(Component c, Class<T> type) {
+        if (type.isInstance(c)) {
+            return type.cast(c);
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T found = find(child, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static Window owner(Component parent) {
@@ -132,7 +200,7 @@ public class QuestionWindow extends JDialog {
         content.setOpaque(false);
         content.add(band(levelColor(question.level()), title,
                 "Answering right moves the piece forward, wrong moves it back"), BorderLayout.NORTH);
-        content.add(body, BorderLayout.CENTER);
+        content.add(scroll(body), BorderLayout.CENTER);
         return content;
     }
 
@@ -168,7 +236,7 @@ public class QuestionWindow extends JDialog {
         JLabel heading = Theme.plainText(new JLabel());
         heading.setText(title);
         content.add(band(color, heading, q.level() + " question"), BorderLayout.NORTH);
-        content.add(body, BorderLayout.CENTER);
+        content.add(scroll(body), BorderLayout.CENTER);
         layout(content, ok);
         getRootPane().setDefaultButton(ok);
     }
@@ -221,6 +289,18 @@ public class QuestionWindow extends JDialog {
         body.setBorder(BorderFactory.createEmptyBorder(18, 22, 14, 22));
         body.setMinimumSize(new Dimension(440, 10));
         return body;
+    }
+
+    /** The question and answers in a scroll pane, so a long question scrolls instead of growing past the screen. */
+    private static JScrollPane scroll(JPanel body) {
+        JScrollPane scroll = new JScrollPane(body, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.getHorizontalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     private static JLabel text(String s, java.awt.Font font, Color color) {
