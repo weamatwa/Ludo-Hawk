@@ -370,6 +370,21 @@ public class GamePanel extends JPanel {
         boardView.stopAnimation();
     }
 
+    /** Keeps a captured piece on the square it was taken on until {@link #releaseCaptured} (CR-3). */
+    public void keepCapturedOnSquare(Piece piece, Model.Cell cell) {
+        boardView.keepOnSquare(piece, cell);
+    }
+
+    /** Lets a captured piece go to its castle on screen. */
+    public void releaseCaptured(Piece piece) {
+        boardView.releaseKept(piece);
+    }
+
+    /** Lets every kept piece go to where the model has it. */
+    public void releaseAllCaptured() {
+        boardView.releaseAllKept();
+    }
+
     public void onRoll(ActionListener listener) {
         rollButton.addActionListener(listener);
     }

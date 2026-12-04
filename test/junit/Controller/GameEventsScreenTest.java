@@ -2,11 +2,13 @@ package Controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import Model.AnswerResult;
 import Model.Board;
 import Model.BoostDice;
+import Model.Cell;
 import Model.Die;
 import Model.Difficulty;
 import Model.Game;
@@ -19,7 +21,11 @@ import Model.Square;
 import Model.SquareType;
 import Model.StepOnlyDice;
 import Model.UltraBoostDice;
+import View.BoardView;
 import View.GamePanel;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -234,6 +240,93 @@ class GameEventsScreenTest {
         assertEquals("Mor captured Noy's piece", onEdt(view::getNews));
         assertEquals(List.of("Mor captured Noy's piece"), onEdt(() -> List.copyOf(view.captures)), "told exactly once");
         c.stop();
+    }
+
+    @Test
+    @DisplayName("the captured piece stays on its square while the attacker walks there, then goes to its castle together with the news (CR-3)")
+    void capturedPieceWaitsForTheAttacker() throws Exception {
+        Game g = game(Difficulty.EASY);
+        g.setDice(new StepOnlyDice(always(6, 3)));
+        int t = captureSquare(g.getBoard());
+        Piece mine = put(mor, 1, t - 3);
+        Piece theirs = putOnGreenStep(g, noy, 1, t);
+        Cell square = g.getBoard().cellAt(PlayerColor.GREEN, t);
+        RecordingPanel view = new RecordingPanel();
+        BoardView board = view.getBoardView();
+        SwingUtilities.invokeAndWait(() -> board.setSize(640, 640));
+        GameController c = controller(view);
+        c.start(g);
+        c.setStepDelay(60);
+        c.roll();
+        c.pieceChosen(mine);
+        assertTrue(theirs.isInCastle(), "the model captured at once");
+        assertTrue(onEdt(board::isAnimating), "while the attacker walks on screen");
+        assertEquals(square, onEdt(() -> board.getKeptSquare(theirs)), "the captured piece is kept on its square");
+        assertTrue(onEdt(() -> drawnIn(board, theirs, board.cellBounds(square))),
+                "and it is drawn there, not in its castle");
+        assertEquals("", onEdt(view::getNews), "no news yet");
+        long end = System.currentTimeMillis() + 5_000;
+        while (onEdt(board::isAnimating) && System.currentTimeMillis() < end) {
+            Thread.sleep(20);
+        }
+        assertEquals("Mor captured Noy's piece", onEdt(view::getNews), "the news comes on arrival");
+        assertNull(onEdt(() -> board.getKeptSquare(theirs)), "and the piece is let go at the same time");
+        Point2D slot = onEdt(() -> board.castleSlot(PlayerColor.YELLOW, theirs.getNumber() - 1));
+        assertTrue(onEdt(() -> board.pieceShapes().get(theirs).contains(slot)), "it is drawn in its castle now");
+        assertTrue(onEdt(() -> drawnIn(board, mine, board.cellBounds(square))), "where the attacker now stands alone");
+        c.stop();
+    }
+
+    @Test
+    @DisplayName("leaving during the attacker's walk lets the kept piece go, so nothing is left drawn on the old square (CR-3)")
+    void leavingDuringTheWalkLetsTheKeptPieceGo() throws Exception {
+        Game g = game(Difficulty.EASY);
+        g.setDice(new StepOnlyDice(always(6, 3)));
+        int t = captureSquare(g.getBoard());
+        Piece mine = put(mor, 1, t - 3);
+        Piece theirs = putOnGreenStep(g, noy, 1, t);
+        RecordingPanel view = new RecordingPanel();
+        GameController c = controller(view);
+        c.start(g);
+        c.setStepDelay(200);
+        c.roll();
+        c.pieceChosen(mine);
+        assertTrue(onEdt(() -> view.getBoardView().getKeptSquare(theirs) != null), "test setup: kept during the walk");
+        SwingUtilities.invokeAndWait(c::stop);
+        assertNull(onEdt(() -> view.getBoardView().getKeptSquare(theirs)));
+    }
+
+    @Test
+    @DisplayName("a capture made by an answer also keeps the captured piece on its square until the piece has walked there (CR-3)")
+    void captureByAnswerWaitsForTheWalk() {
+        QuestionSetup s = questionSetup(true);
+        Cell square = s.game().getBoard().cellAt(PlayerColor.GREEN, s.q() + s.steps());
+        RecordingPanel view = new RecordingPanel();
+        GameController c = controller(view);
+        List<Cell> keptBeforeTheWalk = new ArrayList<>();
+        AutoPrompt prompt = new AutoPrompt(2) {
+            @Override
+            public void showResult(Player player, AnswerResult result) {
+                super.showResult(player, result);
+                // the answer is known and the capture made in the model; the piece has not walked yet
+                keptBeforeTheWalk.add(view.getBoardView().getKeptSquare(s.theirs()));
+            }
+        };
+        c.setQuestionPrompt(prompt);
+        c.start(s.game());
+        c.roll();
+        c.pieceChosen(s.mine());
+        assertTrue(s.theirs().isInCastle(), "test setup: the right answer captured");
+        assertEquals(List.of(square), keptBeforeTheWalk, "kept on the square the answer walks to");
+        assertNull(view.getBoardView().getKeptSquare(s.theirs()), "let go once the walk is over");
+        assertEquals(List.of("Mor captured Noy's piece"), view.captures);
+        c.stop();
+    }
+
+    /** True if the piece is drawn with its centre inside {@code area}. */
+    private static boolean drawnIn(BoardView board, Piece piece, Rectangle2D area) {
+        Ellipse2D shape = board.pieceShapes().get(piece);
+        return shape != null && area.contains(shape.getCenterX(), shape.getCenterY());
     }
 
     /**
