@@ -386,26 +386,35 @@ class MoveChoiceTest {
     }
 
     @Test
-    @DisplayName("kindOf: before start() only a castle exit can be told; afterwards it judges any move by where it starts (FR-16)")
+    @DisplayName("kindOf: refused before start(), and only tells apart the legal moves of the roll (FR-16)")
     void kindOfEdgeCases() {
         Game notStarted = new Game(Difficulty.HARD, List.of(mor, noy));
         Piece piece = mor.getPiece(1);
-        assertEquals(Move.Kind.LEAVE_CASTLE, notStarted.kindOf(Move.leaveCastle(piece)), "needs no board");
-        assertThrows(NullPointerException.class, () -> notStarted.kindOf(new Move(piece, 3, 5)),
-                "today a walk before start() has no board to look at");
+        assertThrows(IllegalStateException.class, () -> notStarted.kindOf(Move.leaveCastle(piece)),
+                "no roll yet, so no move to tell");
+        assertThrows(IllegalStateException.class, () -> notStarted.kindOf(new Move(piece, 3, 5)),
+                "a clear refusal, not a NullPointerException from the missing board");
 
         Game g = game(Difficulty.HARD, hard(1, 2));
         Board board = g.getBoard();
         assertFalse(board.isInLane(PlayerColor.GREEN, 181), "the last arrow is on the track");
         assertTrue(board.isInLane(PlayerColor.GREEN, 182), "first lane square");
-        assertTrue(board.isInLane(PlayerColor.GREEN, 186), "last lane square");
-        assertFalse(board.isInLane(PlayerColor.GREEN, 187), "the finish isn't in the lane");
-        // none of these is a legal move: kindOf doesn't check, it only looks at the start
+        // none of these is a legal move for this roll, so none of them is classified
         assertTrue(g.getLegalMoves().isEmpty());
-        assertEquals(Move.Kind.TRACK, g.kindOf(new Move(piece, 181, 190)));
-        assertEquals(Move.Kind.HOME_LANE, g.kindOf(new Move(piece, 182, 200)));
-        assertEquals(Move.Kind.HOME_LANE, g.kindOf(new Move(piece, 186, 182)));
-        assertEquals(Move.Kind.TRACK, g.kindOf(new Move(piece, 187, 188)), "from the finish counts as the track");
-        assertEquals(Move.Kind.LEAVE_CASTLE, g.kindOf(new Move(piece, -1, 50)));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 181, 190)));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 182, 200)));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 187, 188)));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, -1, 50)));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(Move.leaveCastle(noy.getPiece(1))),
+                "a piece of the player who isn't on turn");
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(null));
+
+        Piece lane = place(2, 182);
+        Piece track = place(3, 181);
+        g.roll(mor);
+        assertEquals(Move.Kind.HOME_LANE, g.kindOf(moveOf(g, lane)));
+        assertEquals(Move.Kind.TRACK, g.kindOf(moveOf(g, track)), "from the last arrow is still the track");
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(lane, 182, 200)),
+                "a move of the right piece that the roll doesn't give");
     }
 }

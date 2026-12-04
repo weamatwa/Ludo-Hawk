@@ -604,8 +604,21 @@ public class Game {
         return board.isInLane(piece.getColor(), piece.getSteps()) ? roll.step() : roll.steps();
     }
 
-    /** Whether a legal move brings a piece out of the castle, walks it along the track, or walks it in its lane. */
+    /**
+     * Whether a legal move brings a piece out of the castle, walks it along the track, or walks it in its lane
+     * (FR-10, FR-16, FR-22). Only the moves offered for the current roll ({@link #getLegalMoves()}) are told apart:
+     * the screen uses it to word the choice it shows the player.
+     *
+     * @throws IllegalStateException if the game hasn't started
+     * @throws IllegalArgumentException if {@code move} isn't one of the legal moves for the current roll
+     */
     public Move.Kind kindOf(Move move) {
+        if (!isStarted()) {
+            throw new IllegalStateException("the game hasn't started");
+        }
+        if (move == null || !legalMoves.contains(move)) {
+            throw new IllegalArgumentException(move + " is not a legal move for this roll");
+        }
         if (move.leavesCastle()) {
             return Move.Kind.LEAVE_CASTLE;
         }
