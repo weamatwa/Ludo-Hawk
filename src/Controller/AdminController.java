@@ -224,8 +224,7 @@ public class AdminController {
     /** Add Question or Save Changes. An invalid question isn't saved and the reason is shown; the form keeps what was typed. */
     void save() {
         requireAdmin();
-        Question typed = Question.draft(oneLine(panel.getQuestionText()), panel.getLevel(),
-                panel.getAnswers().stream().map(AdminController::oneLine).toList(), panel.getCorrectAnswer());
+        Question typed = typed();
         String problem = typed.withId(1).problem();
         if (problem != null) {
             panel.showMessage((editing == null ? "The question wasn't added: " : "The question wasn't changed: ")
@@ -357,14 +356,19 @@ public class AdminController {
         }
         for (int i = 0; i < shown.size(); i++) {
             if (shown.get(i).id() == editing.id()) {
-                Question typed = Question.draft(panel.getQuestionText(), panel.getLevel(), panel.getAnswers(),
-                        panel.getCorrectAnswer());
+                Question typed = typed();
                 panel.selectRow(i);
                 editing = shown.get(i);
                 panel.showForm(typed.withId(editing.id()));
                 return;
             }
         }
+    }
+
+    /** The question as typed in the form, each text on one line (see {@link #oneLine(String)}). */
+    private Question typed() {
+        return Question.draft(oneLine(panel.getQuestionText()), panel.getLevel(),
+                panel.getAnswers().stream().map(AdminController::oneLine).toList(), panel.getCorrectAnswer());
     }
 
     private static boolean sameAs(Question original, Question typed) {

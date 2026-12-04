@@ -308,6 +308,24 @@ class QuestionManagementTest {
         assertEquals("Changed in the file", panel.getCellText(2, 2), "the list now shows the file as it is");
     }
 
+    /** CR-10: after a failed save the form shows the text the way a save would keep it, as everywhere else. */
+    @Test
+    @DisplayName("after a failed save the form keeps what was typed with line breaks made spaces, as saving does")
+    void failedSaveKeepsTheTextOnOneLine() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
+        logIn();
+        panel.selectRow(2);
+        List<Question> meanwhile = new ArrayList<>(BuiltInQuestions.all());
+        Question q3 = meanwhile.get(2);
+        meanwhile.set(2, new Question(3, "Changed in the file", q3.level(), q3.answers(), q3.correctAnswer()));
+        new QuestionBankFile(bankFile).saveAll(meanwhile);
+
+        of(JTextArea.class).get(0).setText("My edit\nover two lines");
+        click(panel, "Save Changes");
+        assertTrue(panel.getMessage().contains("was changed in the question file"), panel.getMessage());
+        assertEquals("My edit over two lines", of(JTextArea.class).get(0).getText());
+    }
+
     // ---- deleting (FR-47) ----
 
     @Test
