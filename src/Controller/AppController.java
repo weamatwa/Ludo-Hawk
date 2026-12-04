@@ -80,7 +80,7 @@ public class AppController {
         menu.onNewGame(e -> frame.showScreen(SETUP));
         menu.onHistory(e -> showHistory());
         historyPanel.onBack(e -> showMenu());
-        admin = new AdminController(adminAuth, adminLogin, adminPanel, frame::showScreen, this::showMenu);
+        admin = new AdminController(adminAuth, questionBank, adminLogin, adminPanel, frame::showScreen, this::showMenu);
         menu.onManageQuestions(e -> admin.open());
     }
 

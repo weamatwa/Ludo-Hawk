@@ -1,44 +1,80 @@
 package Controller;
 
 import Model.AdminAuth;
+import Model.BuiltInQuestions;
+import Model.CsvFileStore;
+import Model.Difficulty;
+import Model.Question;
+import Model.QuestionBankException;
+import Model.QuestionBankFile;
 import View.AdminLoginPanel;
 import View.AdminPanel;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
- * Question management behind the admin login (FR-43, FR-48, NFR-05, NFR-06). Manage Questions opens the login; only a
- * logged-in admin gets the management screen, and leaving it logs out, so coming back needs a new login.
+ * Question management behind the admin login (FR-43 to FR-48, NFR-05, NFR-06). Manage Questions opens the login; only
+ * a logged-in admin gets the management screen, and leaving it logs out, so coming back needs a new login.
  * <p>
- * The check is made here, on every way into management, not by hiding buttons. The question actions added later
- * (FR-44 to FR-47) must each start with {@link #requireAdmin()}.
+ * The check is made here, on every way into management and at the start of every question action, not by hiding
+ * buttons (NFR-05). The screen shows the questions and reports what was typed; whether a question may be saved, and
+ * saving it, are the model's ({@link Question#problem()}, {@link QuestionBankFile}). A change is written to
+ * questions.csv at once and reaches the next game, which reads the file again (FR-48, answer 53); a game already being
+ * played keeps its questions.
  */
 public class AdminController {
 
     static final String WRONG = "Wrong username or password.";
     static final String BLANK = "Enter the username and password.";
 
+    /** Asks the admin to confirm; the screen shows a Yes/No dialog, the tests answer straight away. */
+    interface Confirm {
+        boolean ask(String title, String text);
+    }
+
     private final AdminAuth auth;
+    private final QuestionBankFile bank;
     private final AdminLoginPanel login;
     private final AdminPanel panel;
     private final Consumer<String> showScreen;
     private final Runnable toMenu;
+    private Confirm confirm;
 
-    AdminController(AdminAuth auth, AdminLoginPanel login, AdminPanel panel, Consumer<String> showScreen,
-            Runnable toMenu) {
+    /** The questions in the list, in its order. */
+    private List<Question> shown = List.of();
+    /** Lines of the file that couldn't be read when the list was loaded. */
+    private List<Integer> unreadableLines = List.of();
+    /** Whether the list could be read at all; when it couldn't, nothing may be changed. */
+    private boolean readable;
+    /** The question open in the form, as it was shown, or null for a new question. */
+    private Question editing;
+
+    AdminController(AdminAuth auth, QuestionBankFile bank, AdminLoginPanel login, AdminPanel panel,
+            Consumer<String> showScreen, Runnable toMenu) {
         this.auth = auth;
+        this.bank = bank;
         this.login = login;
         this.panel = panel;
         this.showScreen = showScreen;
         this.toMenu = toMenu;
+        this.confirm = panel::confirm;
         login.onLogIn(e -> submit());
         login.onBack(e -> leaveLogin());
         panel.onLogOut(e -> logOut());
+        panel.onSelect(this::selectRow);
+        panel.onNew(e -> newQuestion());
+        panel.onSave(e -> save());
+        panel.onDelete(e -> delete());
     }
 
     /** Manage Questions on the main menu: always asks for the login (FR-48). */
     void open() {
-        auth.logOut();
+        endSession();
         login.clear();
         showScreen.accept(AppController.ADMIN_LOGIN);
         login.focusUsername();
@@ -69,9 +105,13 @@ public class AdminController {
         return "Too many failed attempts. Try again in " + seconds + (seconds == 1 ? " second." : " seconds.");
     }
 
-    /** Shows the management screen, only to the logged-in admin. */
+    /** Shows the management screen with the questions, only to the logged-in admin (FR-43, FR-44). */
     void showManagement() {
         requireAdmin();
+        reload();
+        editing = null;
+        panel.showForm(null);
+        panel.showMessage(null, false);
         showScreen.accept(AppController.ADMIN);
     }
 
@@ -86,13 +126,21 @@ public class AdminController {
 
     /** Log Out on the management screen: the login ends and the main menu comes back. */
     void logOut() {
-        auth.logOut();
+        endSession();
         toMenu.run();
     }
 
-    /** Ends any admin login without changing the screen; the app calls it whenever the main menu is shown. */
+    /**
+     * Ends any admin login without changing the screen, and takes the questions off the management screen. The app
+     * calls it whenever the main menu is shown.
+     */
     void endSession() {
         auth.logOut();
+        shown = List.of();
+        unreadableLines = List.of();
+        readable = false;
+        editing = null;
+        panel.clearQuestions();
     }
 
     private void leaveLogin() {
@@ -102,5 +150,246 @@ public class AdminController {
 
     boolean isLoggedIn() {
         return auth.isLoggedIn();
+    }
+
+    // ---- the question list (FR-44) ----
+
+    /**
+     * Reads questions.csv again and shows every question in it. While there is no file yet, the built-in questions
+     * that the file will be created with are shown; nothing is written just by looking.
+     */
+    void reload() {
+        requireAdmin();
+        String fileName = bank.getPath().getFileName().toString();
+        if (bank.isMissing()) {
+            shown = BuiltInQuestions.all();
+            unreadableLines = List.of();
+            readable = true;
+            panel.showNotice(fileName + " doesn't exist yet. These are the built-in questions: the file is created "
+                    + "with them when you save your first change, or when the next game starts.");
+        } else {
+            CsvFileStore.Rows<Question> rows = bank.load();
+            shown = rows.records();
+            unreadableLines = rows.skippedLines();
+            readable = rows.error() == null;
+            if (!readable) {
+                panel.showNotice(rows.error() + "\nNothing can be changed here until the file is fixed.");
+            } else if (!unreadableLines.isEmpty()) {
+                panel.showNotice(lines(unreadableLines) + " of " + fileName + " couldn't be read and "
+                        + (unreadableLines.size() == 1 ? "isn't" : "aren't") + " shown. Adding a question keeps "
+                        + (unreadableLines.size() == 1 ? "it" : "them") + "; editing or deleting asks first.");
+            } else {
+                panel.showNotice(null);
+            }
+        }
+        panel.showQuestions(shown, summary(shown));
+    }
+
+    /** Like "36 questions: 12 easy, 12 medium, 12 hard". */
+    static String summary(List<Question> questions) {
+        Map<Difficulty, Integer> per = new EnumMap<>(Difficulty.class);
+        for (Difficulty d : Difficulty.values()) {
+            per.put(d, 0);
+        }
+        questions.forEach(q -> per.merge(q.level(), 1, Integer::sum));
+        String levels = Arrays.stream(Difficulty.values()).map(d -> per.get(d) + " " + d.getCsvName())
+                .collect(Collectors.joining(", "));
+        return (questions.size() == 1 ? "1 question" : questions.size() + " questions") + ": " + levels;
+    }
+
+    /** The admin selected a row: it opens in the form. */
+    void selectRow() {
+        requireAdmin();
+        int row = panel.getSelectedRow();
+        if (row < 0 || row >= shown.size()) {
+            return;
+        }
+        editing = shown.get(row);
+        panel.showForm(editing);
+        panel.showMessage(null, false);
+    }
+
+    /** New: an empty form for a new question. */
+    void newQuestion() {
+        requireAdmin();
+        editing = null;
+        panel.showForm(null);
+        panel.showMessage(null, false);
+    }
+
+    // ---- adding and editing (FR-45, FR-46) ----
+
+    /** Add Question or Save Changes. An invalid question isn't saved and the reason is shown; the form keeps what was typed. */
+    void save() {
+        requireAdmin();
+        Question typed = Question.draft(oneLine(panel.getQuestionText()), panel.getLevel(),
+                panel.getAnswers().stream().map(AdminController::oneLine).toList(), panel.getCorrectAnswer());
+        String problem = typed.withId(1).problem();
+        if (problem != null) {
+            panel.showMessage((editing == null ? "The question wasn't added: " : "The question wasn't changed: ")
+                    + problem + ".", true);
+            return;
+        }
+        if (!canChange()) {
+            return;
+        }
+        try {
+            Question saved;
+            String done;
+            if (editing == null) {
+                createFileIfMissing();
+                saved = bank.add(typed);
+                done = "Question " + saved.id() + " was added.";
+            } else {
+                if (sameAs(editing, typed)) {
+                    panel.showMessage("Nothing to save: the question is unchanged.", false);
+                    return;
+                }
+                Boolean drop = dropUnreadableRows();
+                if (drop == null) {
+                    return;
+                }
+                createFileIfMissing();
+                saved = bank.update(editing, typed, drop);
+                done = "Question " + saved.id() + " was saved.";
+            }
+            reload();
+            select(saved.id());
+            panel.showMessage(done + " It is used from the next game.", false);
+        } catch (QuestionBankException e) {
+            reload();
+            reselectEditing();
+            panel.showMessage(e.getMessage(), true);
+        }
+    }
+
+    // ---- deleting (FR-47) ----
+
+    /** Delete: asks first, then deletes the question open in the form. */
+    void delete() {
+        requireAdmin();
+        if (editing == null) {
+            panel.showMessage("Choose a question in the list first.", true);
+            return;
+        }
+        if (!canChange()) {
+            return;
+        }
+        Question target = editing;
+        if (!confirm.ask("Delete question " + target.id(),
+                "Delete question " + target.id() + "?\n\n" + target.text() + "\n\nThis can't be undone.")) {
+            panel.showMessage("Question " + target.id() + " wasn't deleted.", false);
+            return;
+        }
+        Boolean drop = dropUnreadableRows();
+        if (drop == null) {
+            return;
+        }
+        try {
+            createFileIfMissing();
+            bank.delete(target, drop);
+            editing = null;
+            reload();
+            panel.showForm(null);
+            panel.showMessage("Question " + target.id() + " was deleted. The next game won't ask it.", false);
+        } catch (QuestionBankException e) {
+            reload();
+            reselectEditing();
+            panel.showMessage(e.getMessage(), true);
+        }
+    }
+
+    // ---- shared steps ----
+
+    /** Whether the file could be read when the list was loaded; if not, says what to do. */
+    private boolean canChange() {
+        if (!readable) {
+            panel.showMessage("Nothing was saved, because the question file can't be read (see the message above). "
+                    + "Fix the file, then open Manage Questions again.", true);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * When the file has rows that can't be read, editing or deleting writes the file again without them, so the admin
+     * is asked first. True to drop them, false when there are none, null when the admin said no (nothing is saved).
+     */
+    private Boolean dropUnreadableRows() {
+        if (unreadableLines.isEmpty()) {
+            return false;
+        }
+        String which = lines(unreadableLines);
+        if (confirm.ask("Rows that can't be read", which + " of the question file couldn't be read. Saving writes "
+                + "the file again without " + (unreadableLines.size() == 1 ? "it" : "them") + "; the text is kept in "
+                + QuestionBankFile.FILE_NAME + ".dropped.txt.\n\nSave anyway?")) {
+            return true;
+        }
+        panel.showMessage("Nothing was saved. Fix " + which.toLowerCase() + " in the question file, or save again and "
+                + "choose Yes to drop " + (unreadableLines.size() == 1 ? "it" : "them") + ".", true);
+        return null;
+    }
+
+    /** The first change creates questions.csv from the built-in questions, so the bank never starts from one question. */
+    private void createFileIfMissing() throws QuestionBankException {
+        bank.createIfMissing(BuiltInQuestions.all());
+    }
+
+    private void select(int id) {
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).id() == id) {
+                panel.selectRow(i);
+                editing = shown.get(i);
+                panel.showForm(editing);
+                return;
+            }
+        }
+        editing = null;
+        panel.showForm(null);
+    }
+
+    /** After a failed save the list is read again; the form keeps what was typed and the same question stays open. */
+    private void reselectEditing() {
+        if (editing == null) {
+            return;
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).id() == editing.id()) {
+                Question typed = Question.draft(panel.getQuestionText(), panel.getLevel(), panel.getAnswers(),
+                        panel.getCorrectAnswer());
+                panel.selectRow(i);
+                editing = shown.get(i);
+                panel.showForm(typed.withId(editing.id()));
+                return;
+            }
+        }
+    }
+
+    private static boolean sameAs(Question original, Question typed) {
+        return original.equals(typed.withId(original.id()));
+    }
+
+    /**
+     * Line breaks become spaces: every question stays on one line of the file, so it stays safe to edit in Excel
+     * (T2.6, T2.7).
+     */
+    static String oneLine(String text) {
+        return text == null ? "" : text.replaceAll("\\R", " ");
+    }
+
+    /** Like "Line 4" or "Lines 4, 7". */
+    private static String lines(List<Integer> lines) {
+        return (lines.size() == 1 ? "Line " : "Lines ")
+                + lines.stream().map(String::valueOf).collect(Collectors.joining(", "));
+    }
+
+    /** The tests answer confirmations themselves instead of a dialog. */
+    void setConfirm(Confirm confirm) {
+        this.confirm = confirm;
+    }
+
+    /** The questions in the list, for the tests. */
+    List<Question> shownQuestions() {
+        return new ArrayList<>(shown);
     }
 }
