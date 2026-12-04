@@ -2,17 +2,22 @@ package Model;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Template Method (T2.6): a data file of the game kept as a UTF-8 CSV file with one header line, one record per row
@@ -574,14 +579,56 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         return stem.length() >= 3 ? stem : stem + "___";
     }
 
+    /**
+     * Why a file couldn't be created in {@code folder}, in words for the user. A file system error names the temporary
+     * file it was making rather than the reason, so the two usual reasons are said in plain words: the folder doesn't
+     * exist, or it can't be written to (read-only, or no permission). Otherwise the error's own message.
+     */
+    static String whyNotCreated(IOException e, Path folder) {
+        if (e instanceof NoSuchFileException) {
+            return "its folder, " + folder + ", doesn't exist";
+        }
+        if (e instanceof AccessDeniedException) {
+            return "its folder, " + folder + ", can't be written to (it is read-only, or you have no permission to "
+                    + "change it). Copy the game folder to a folder you can write to, such as Documents";
+        }
+        return e.getMessage();
+    }
+
+    /** Why the data files aren't next to the jar, or null when they are. Set by {@link #besideTheJar(String)}. */
+    private static volatile String locationWarning;
+
+    /**
+     * Why the game's data files are kept in the working folder instead of next to the jar, or null when the jar's
+     * folder was found (NFR-09). The same text was written to the error output when it happened.
+     */
+    public static String locationWarning() {
+        return locationWarning;
+    }
+
     /** A file with this name next to the running jar, or in the working folder when running from the classes (NFR-09). */
     static Path besideTheJar(String name) {
+        return besideTheJar(name, () -> CsvFileStore.class.getProtectionDomain().getCodeSource().getLocation());
+    }
+
+    /**
+     * Same as {@link #besideTheJar(String)}, with the jar's location given. If the location can't be turned into a
+     * folder, the working folder is still used, but not silently: the reason is kept for {@link #locationWarning()}
+     * and written to the error output.
+     */
+    static Path besideTheJar(String name, Supplier<URL> codeLocation) {
         try {
-            Path code = Path.of(CsvFileStore.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path code = Path.of(codeLocation.get().toURI());
             Path folder = Files.isRegularFile(code) ? code.getParent() : Path.of("").toAbsolutePath();
             return folder.resolve(name);
-        } catch (URISyntaxException | SecurityException | NullPointerException e) {
-            return Path.of(name).toAbsolutePath();
+        } catch (URISyntaxException | IllegalArgumentException | FileSystemNotFoundException | SecurityException
+                | NullPointerException e) {
+            Path fallback = Path.of(name).toAbsolutePath();
+            String warning = "The game couldn't tell which folder it was started from (" + e + "), so " + name
+                    + " is kept in the working folder, " + fallback.getParent() + ", instead of next to the game.";
+            locationWarning = warning;
+            System.err.println(warning);
+            return fallback;
         }
     }
 }

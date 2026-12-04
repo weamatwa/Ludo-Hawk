@@ -251,6 +251,20 @@ class AdminFlowTest {
         assertFalse(Files.readString(dir.resolve(AdminAccountFile.FILE_NAME)).contains("test123"));
     }
 
+    /** PK-5: the predefined admin used to be kept in memory without a word when admin.txt couldn't be written. */
+    @Test
+    @DisplayName("admin.txt that can't be written: the login works and the management screen says it isn't saved")
+    void unwritableAdminFileIsReported() {
+        AdminAuth auth = new AdminAuth(new AdminAccountFile(dir.resolve("no-such-folder").resolve(AdminAccountFile.FILE_NAME)), clock);
+        app = new AppController(new HistoryFile(historyFile), auth);
+        login = app.adminLoginPanel();
+        click(app.menuPanel(), "Manage Questions");
+        logIn("test", "test123");
+        assertTrue(app.isShowing(AppController.ADMIN));
+        String message = app.adminPanel().getMessage();
+        assertTrue(message.startsWith("admin.txt couldn't be created") && message.contains("isn't saved"), message);
+    }
+
     @Test
     @DisplayName("playing needs no login, and a game after logging out has no admin rights")
     void gameplayWithoutLogin() {

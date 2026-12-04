@@ -33,8 +33,15 @@ public class AdminAuth {
         UNAVAILABLE
     }
 
-    /** What a login attempt led to. */
-    public record Attempt(Result result, long secondsLeft, String problem) {
+    /**
+     * What a login attempt led to. {@code warning} is set on a login that worked but needs the admin's attention, like
+     * an admin file that couldn't be written; otherwise null.
+     */
+    public record Attempt(Result result, long secondsLeft, String problem, String warning) {
+
+        public Attempt(Result result, long secondsLeft, String problem) {
+            this(result, secondsLeft, problem, null);
+        }
     }
 
     private final AdminAccountFile file;
@@ -76,7 +83,7 @@ public class AdminAuth {
         if (account.credential().matches(username, password)) {
             failures = 0;
             loggedIn = true;
-            return new Attempt(Result.LOGGED_IN, 0, null);
+            return new Attempt(Result.LOGGED_IN, 0, null, account.warning());
         }
         failures++;
         if (failures >= MAX_FAILURES) {

@@ -67,7 +67,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      *
      * @return true if the file was created, false if something was already there
      * @throws QuestionBankException if the file was missing and couldn't be created (for example, the folder can't be
-     *     written to); nothing is left behind
+     *     written to; the message then says so in plain words); nothing is left behind
      */
     public boolean createIfMissing(List<Question> questions) throws QuestionBankException {
         Path path = getPath();
@@ -83,8 +83,8 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             text.append(Csv.join(toFields(q))).append(NEWLINE);
         }
         Path temp = null;
+        Path folder = path.toAbsolutePath().getParent();
         try {
-            Path folder = path.toAbsolutePath().getParent();
             temp = Files.createTempFile(folder, "questions", ".tmp");
             Files.writeString(temp, text, StandardCharsets.UTF_8);
             Rows<Question> back = new QuestionBankFile(temp).load();
@@ -99,7 +99,10 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             }
             temp = null;
             return true;
-        } catch (IOException | SecurityException | UnsupportedOperationException e) {
+        } catch (IOException e) {
+            throw failure("The question file " + path.getFileName() + " was missing and couldn't be created: "
+                    + whyNotCreated(e, folder) + ".", e);
+        } catch (SecurityException | UnsupportedOperationException e) {
             throw failure("The question file " + path.getFileName() + " was missing and couldn't be created ("
                     + e.getMessage() + ").", e);
         } finally {

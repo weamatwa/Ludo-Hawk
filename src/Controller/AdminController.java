@@ -95,6 +95,9 @@ public class AdminController {
             case LOGGED_IN -> {
                 login.clear();
                 showManagement();
+                if (attempt.warning() != null) {
+                    panel.showMessage(attempt.warning(), true);
+                }
             }
             case WRONG -> login.showMessage(WRONG);
             case BLANK -> login.showMessage(BLANK);
