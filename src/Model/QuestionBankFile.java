@@ -70,10 +70,17 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      *     written to; the message then says so in plain words); nothing is left behind
      */
     public boolean createIfMissing(List<Question> questions) throws QuestionBankException {
-        Path path = getPath();
-        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+        if (!isMissing()) {
             return false;
         }
+        return withWriteLock(() -> createLocked(questions), false);
+    }
+
+    private boolean createLocked(List<Question> questions) throws QuestionBankException {
+        if (!isMissing()) {
+            return false;
+        }
+        Path path = getPath();
         StringBuilder text = new StringBuilder(Csv.join(HEADER)).append(NEWLINE);
         for (Question q : questions) {
             String problem = q.problem();
@@ -148,17 +155,19 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         if (problem != null) {
             throw failure("The question wasn't changed: " + problem + ".", null);
         }
-        List<Question> questions = current();
-        int index = indexOf(questions, shown);
-        Difficulty level = questions.get(index).level();
-        if (saved.level() != level && lastOfItsLevel(questions, index)) {
-            throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
-                    + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
-                    + " question first.", null);
-        }
-        questions.set(index, saved);
-        save(questions, dropUnreadableRows);
-        return saved;
+        return withWriteLock(() -> {
+            List<Question> questions = current();
+            int index = indexOf(questions, shown);
+            Difficulty level = questions.get(index).level();
+            if (saved.level() != level && lastOfItsLevel(questions, index)) {
+                throw failure("The question wasn't changed: it is the last " + level.getCsvName() + " question, so it can't "
+                        + "move to " + saved.level().getCsvName() + ". Add another " + level.getCsvName()
+                        + " question first.", null);
+            }
+            questions.set(index, saved);
+            replaceLocked(questions, dropUnreadableRows);
+            return saved;
+        }, true);
     }
 
     /**
@@ -170,14 +179,17 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         if (shown == null) {
             throw new IllegalArgumentException("no question to delete");
         }
-        List<Question> questions = current();
-        int index = indexOf(questions, shown);
-        String refused = deleteRefusalAt(questions, index);
-        if (refused != null) {
-            throw failure(refused, null);
-        }
-        questions.remove(index);
-        save(questions, dropUnreadableRows);
+        withWriteLock(() -> {
+            List<Question> questions = current();
+            int index = indexOf(questions, shown);
+            String refused = deleteRefusalAt(questions, index);
+            if (refused != null) {
+                throw failure(refused, null);
+            }
+            questions.remove(index);
+            replaceLocked(questions, dropUnreadableRows);
+            return null;
+        }, true);
     }
 
     /**
@@ -240,14 +252,6 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         }
         throw failure("Question " + shown.id() + " is no longer in the question file, so nothing was saved. "
                 + "Copy your text if you need it, then press New to add it as a new question.", null);
-    }
-
-    private void save(List<Question> questions, boolean dropUnreadableRows) throws QuestionBankException {
-        if (dropUnreadableRows) {
-            saveAllDroppingUnreadableRows(questions);
-        } else {
-            saveAll(questions);
-        }
     }
 
     /**

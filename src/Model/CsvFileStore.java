@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
@@ -17,6 +19,9 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -45,6 +50,9 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
 
     /** Line ending written after every row, as in the course's history template. */
     static final String NEWLINE = "\r\n";
+
+    private static final long WRITE_LOCK_WAIT = TimeUnit.SECONDS.toNanos(1);
+    private static final Set<Path> WRITING = ConcurrentHashMap.newKeySet();
 
     private final Path path;
     private final String fileName;
@@ -192,6 +200,11 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
      * is only written if the file then reads as before plus exactly this record.
      */
     protected final R append(R draft) throws E {
+        return withWriteLock(() -> appendLocked(draft), true);
+    }
+
+    /** The shared append steps, with the caller already holding the file's write lock. */
+    final R appendLocked(R draft) throws E {
         String text = textBeforeChange(false);
         List<Csv.Row> rows = withoutBom(text).isBlank() ? List.of() : Csv.rows(withoutBom(text), fieldsMaySpanLines(), this::isRecord);
         R record = withId(draft, highestId(rows) + 1);
@@ -233,7 +246,7 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
      * would lose them. If anything is wrong, the file isn't changed at all.
      */
     protected final void replaceAll(List<R> records) throws E {
-        replace(records, false);
+        replaceWithLock(records, false);
     }
 
     /**
@@ -242,12 +255,20 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
      * which is only ever added to. A file that can't be read safely at all is still refused.
      */
     protected final void replaceAllDroppingUnreadableRows(List<R> records) throws E {
-        replace(records, true);
+        replaceWithLock(records, true);
     }
 
     // ---- shared steps ----
 
-    private void replace(List<R> records, boolean dropUnreadableRows) throws E {
+    private void replaceWithLock(List<R> records, boolean dropUnreadableRows) throws E {
+        withWriteLock(() -> {
+            replaceLocked(records, dropUnreadableRows);
+            return null;
+        }, true);
+    }
+
+    /** Writes a replacement with the caller already holding the lock across the read and edit. */
+    final void replaceLocked(List<R> records, boolean dropUnreadableRows) throws E {
         if (records == null) {
             throw new IllegalArgumentException("no " + recordName + "s to save");
         }
@@ -299,6 +320,70 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
                 undoDroppedRows(droppedBefore);
             }
         }
+    }
+
+    interface LockedWrite<T, E extends DataFileException> {
+        T run() throws E;
+    }
+
+    /**
+     * Keeps the whole change, including reading and assigning ids, exclusive across running copies (FR-40, NFR-04).
+     * The lock file stays in place so a waiting writer and a later writer always lock the same file. Within this
+     * process only one channel is opened for it at a time, since closing a channel can release locks on some systems.
+     */
+    final <T> T withWriteLock(LockedWrite<T, E> change, boolean createFolder) throws E {
+        Path lockPath = path.toAbsolutePath().resolveSibling(path.getFileName() + ".lock");
+        Path lockKey = lockPath.normalize();
+        Path folder = lockPath.getParent();
+        String failed = createFolder ? "Couldn't save the " + recordName + " to the " + fileName
+                : "The " + fileName + " " + path.getFileName() + " was missing and couldn't be created";
+        long deadline = System.nanoTime() + WRITE_LOCK_WAIT;
+        boolean ownsChannel = false;
+        try {
+            while (!(ownsChannel = WRITING.add(lockKey))) {
+                waitForWriter(deadline, failed);
+            }
+            if (createFolder) {
+                Files.createDirectories(folder);
+            }
+            try (FileChannel channel = FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    FileLock lock = lockForWrite(channel, deadline, failed)) {
+                return change.run();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw failure(failed + ": waiting for the other save was interrupted.", e);
+        } catch (IOException e) {
+            throw failure(failed + ": " + whyNotCreated(e, folder) + ".", e);
+        } catch (SecurityException e) {
+            throw failure(failed + " (" + e.getMessage() + ").", e);
+        } finally {
+            if (ownsChannel) {
+                WRITING.remove(lockKey);
+            }
+        }
+    }
+
+    private FileLock lockForWrite(FileChannel channel, long deadline, String failed) throws E, IOException, InterruptedException {
+        while (true) {
+            try {
+                FileLock lock = channel.tryLock();
+                if (lock != null) {
+                    return lock;
+                }
+            } catch (OverlappingFileLockException ignored) {
+                // Another channel in this process already holds the lock.
+            }
+            waitForWriter(deadline, failed);
+        }
+    }
+
+    private void waitForWriter(long deadline, String failed) throws E, InterruptedException {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0) {
+            throw failure(failed + ": it is locked by another save. Try again.", null);
+        }
+        TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25)));
     }
 
     /**
@@ -550,7 +635,6 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         Path temp = null;
         Path backupTemp = null;
         try {
-            Files.createDirectories(folder);
             temp = Files.createTempFile(folder, stem(), ".tmp");
             Files.writeString(temp, text, StandardCharsets.UTF_8);
             if (Files.exists(path)) {

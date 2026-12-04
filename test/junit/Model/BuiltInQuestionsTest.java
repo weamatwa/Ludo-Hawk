@@ -92,7 +92,8 @@ class BuiltInQuestionsTest {
         assertTrue(text.startsWith("id,level,question,answer_1,answer_2,answer_3,answer_4,correct_answer\r\n"), "the header");
         assertEquals(BANK.size() + 1, text.split("\r\n").length, "one line per question plus the header");
         try (Stream<Path> files = Files.list(dir)) {
-            assertEquals(List.of(f), files.toList(), "only questions.csv is in the folder");
+            assertEquals(Set.of(f, dir.resolve("questions.csv.lock")), Set.copyOf(files.toList()),
+                    "only questions.csv and its write lock are in the folder");
         }
     }
 

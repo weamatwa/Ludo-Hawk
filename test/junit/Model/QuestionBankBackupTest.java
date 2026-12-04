@@ -71,7 +71,7 @@ class QuestionBankBackupTest {
         assertArrayEquals(v0, Files.readAllBytes(bak), "the backup is the file as it was before the save");
         assertTrue(Files.isWritable(bak));
         assertEquals("First edit?", file.load().records().get(0).text());
-        assertEquals(List.of("questions.csv", "questions.csv.bak"), files());
+        assertEquals(List.of("questions.csv", "questions.csv.bak", "questions.csv.lock"), files());
     }
 
     @Test
@@ -87,7 +87,7 @@ class QuestionBankBackupTest {
         assertThrows(QuestionBankException.class, () -> file.update(q2, edited(q2, "Refused edit?"), false));
         assertArrayEquals(v1, Files.readAllBytes(csv), "the question file is untouched");
         assertTrue(Files.isWritable(bak), "the backup didn't take the read-only flag of questions.csv");
-        assertEquals(List.of("questions.csv", "questions.csv.bak"), files(), "no temporary file is left");
+        assertEquals(List.of("questions.csv", "questions.csv.bak", "questions.csv.lock"), files(), "no temporary file is left");
 
         assertTrue(csv.toFile().setWritable(true));
         file.update(q2, edited(q2, "Edit after the fix?"), false);
@@ -95,7 +95,7 @@ class QuestionBankBackupTest {
         assertEquals(first, now.get(0));
         assertEquals("Edit after the fix?", now.get(1).text());
         assertArrayEquals(v1, Files.readAllBytes(bak), "the backup is the version before this save");
-        assertEquals(List.of("questions.csv", "questions.csv.bak"), files());
+        assertEquals(List.of("questions.csv", "questions.csv.bak", "questions.csv.lock"), files());
     }
 
     @Test
@@ -115,7 +115,7 @@ class QuestionBankBackupTest {
         assertArrayEquals(v1, Files.readAllBytes(csv), "the question file is untouched");
         assertArrayEquals(v0, Files.readAllBytes(bak), "the backup is untouched");
         assertFalse(Files.isWritable(bak), "the backup's read-only flag is left as the user set it");
-        assertEquals(List.of("questions.csv", "questions.csv.bak"), files(), "no temporary file is left");
+        assertEquals(List.of("questions.csv", "questions.csv.bak", "questions.csv.lock"), files(), "no temporary file is left");
 
         assertTrue(bak.toFile().setWritable(true));
         file.update(q2, edited(q2, "Edit after the fix?"), false);

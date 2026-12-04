@@ -36,6 +36,7 @@ out-test/
 # game history written when playing locally
 history.csv
 history.csv.bak
+history.csv.lock
 history*.tmp
 
 # admin account file written on the first admin login (hash only, but it belongs to each copy)
@@ -45,5 +46,6 @@ admin*.tmp
 # question bank created next to the jar from the built-in questions on the first game; each copy keeps its own
 questions.csv
 questions.csv.bak
+questions.csv.lock
 questions.csv.dropped.txt
 questions*.tmp
