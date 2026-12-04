@@ -25,6 +25,7 @@ import View.GamePanel;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
+import javax.swing.JDialog;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Assumptions;
@@ -174,18 +176,20 @@ class GameLifecycleTest {
         return g;
     }
 
-    private record Screen(GameController controller, HeldWalkPanel view, List<GameResult> results, CountingPrompt prompt) { }
+    private record Screen(GameController controller, HeldWalkPanel view, List<GameResult> results, CountingPrompt prompt,
+            AtomicInteger leaves) { }
 
     private static Screen screen() throws Exception {
         List<GameResult> results = new ArrayList<>();
         CountingPrompt prompt = new CountingPrompt();
+        AtomicInteger leaves = new AtomicInteger();
         Screen[] s = new Screen[1];
         edt(() -> {
             HeldWalkPanel view = new HeldWalkPanel();
-            GameController gc = new GameController(view, () -> { }, results::add);
+            GameController gc = new GameController(view, leaves::incrementAndGet, results::add);
             gc.setStepDelay(50);
             gc.setQuestionPrompt(prompt);
-            s[0] = new Screen(gc, view, results, prompt);
+            s[0] = new Screen(gc, view, results, prompt, leaves);
         });
         return s[0];
     }
@@ -286,6 +290,155 @@ class GameLifecycleTest {
             assertFalse(app[0].isShowingResults(), "the results never open");
         });
         assertFalse(Files.exists(history), "nothing was written to the history");
+    }
+
+    // ---------------------------------------------------------------- while the Leave Game dialog is open
+
+    /*
+     * The Leave Game dialog is modal, but Swing timers keep firing while it is open. A walk that arrives (or a pause
+     * that ends) before the players answer must wait for the answer: otherwise the game ends, is saved and opens the
+     * results behind the dialog, and Yes comes too late (Stage A finding A-1).
+     */
+
+    @Test
+    @DisplayName("A-1: the last walk arriving while Leave Game is asked doesn't end the game; Yes drops it")
+    void lastWalkArrivesDuringTheLeaveDialog() throws Exception {
+        Screen s = screen();
+        Game g = lastMove();
+        edt(() -> s.controller().start(g));
+        moveMorsPiece(s, g);
+        String shown = s.view().getTurnText();
+        String[] duringDialog = new String[1];
+        s.controller().setLeaveConfirm(() -> {
+            s.view().lastWalk().run();
+            duringDialog[0] = s.view().getTurnText();
+            return true;
+        });
+        edt(() -> s.controller().confirmLeave());
+        assertEquals(shown, duringDialog[0], "nothing happens behind the dialog");
+        assertEquals(1, s.leaves().get(), "the players left");
+        assertEquals(shown, s.view().getTurnText(), "and the walk's end was dropped");
+        edt(() -> s.controller().afterPause());
+        assertTrue(s.results().isEmpty(), "no result, so nothing is saved");
+        assertEquals(0, g.getListeners().size());
+    }
+
+    @Test
+    @DisplayName("A-1: answering No to Leave Game lets the walk that arrived meanwhile carry on")
+    void noKeepsTheGameGoing() throws Exception {
+        Screen s = screen();
+        Game g = lastMove();
+        edt(() -> s.controller().start(g));
+        moveMorsPiece(s, g);
+        s.controller().setLeaveConfirm(() -> {
+            s.view().lastWalk().run();
+            return false;
+        });
+        edt(() -> s.controller().confirmLeave());
+        assertEquals(0, s.leaves().get());
+        assertTrue(s.view().getTurnText().contains("Game over"), "the finish is shown after No: " + s.view().getTurnText());
+        edt(() -> s.controller().afterPause());
+        assertEquals(1, s.results().size(), "and the game ends normally");
+        edt(() -> s.controller().stop());
+    }
+
+    @Test
+    @DisplayName("A-1: a walk onto a question square arriving during Leave Game asks nothing until No, and nothing after Yes")
+    void questionWaitsForTheLeaveAnswer() throws Exception {
+        for (boolean leave : new boolean[] {true, false}) {
+            Screen s = screen();
+            Game g = beforeQuestion();
+            edt(() -> s.controller().start(g));
+            moveMorsPiece(s, g);
+            int[] askedDuringDialog = new int[1];
+            s.controller().setLeaveConfirm(() -> {
+                s.view().lastWalk().run();
+                askedDuringDialog[0] = s.prompt().asked.get();
+                return leave;
+            });
+            edt(() -> s.controller().confirmLeave());
+            assertEquals(0, askedDuringDialog[0], "no question window on top of the Leave Game dialog");
+            assertEquals(leave ? 0 : 1, s.prompt().asked.get(), leave ? "Yes: never asked" : "No: asked after the answer");
+            edt(() -> s.controller().stop());
+        }
+    }
+
+    @Test
+    @DisplayName("A-1 in the whole app: with the real Leave Game dialog open past the walk and the pause, Yes saves nothing")
+    void realLeaveDialog(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "needs a screen");
+        Path history = dir.resolve("history.csv");
+        AppController[] app = new AppController[1];
+        edt(() -> {
+            app[0] = new AppController(new HistoryFile(history),
+                    new AdminAuth(new AdminAccountFile(dir.resolve(AdminAccountFile.FILE_NAME))),
+                    new QuestionBankFile(dir.resolve(QuestionBankFile.FILE_NAME)));
+            app[0].onQuestionFileWarning(w -> { });
+            app[0].start();
+            Game g = startFromSetup(app[0]);
+            Player mor = g.getCurrentPlayer();
+            int finish = g.getBoard().stepsToFinish(mor.getColor());
+            for (int i = 2; i <= 4; i++) {
+                Piece p = mor.getPiece(i);
+                p.enterBoard();
+                p.moveTo(finish);
+                p.reachHome();
+            }
+            mor.getPiece(1).enterBoard();
+            mor.getPiece(1).moveTo(finish - 6);
+            g.setStepDie(always(6, 6));
+            app[0].gameController().setStepDelay(40);
+            app[0].gameController().roll();
+            app[0].gameController().pieceChosen(mor.getPiece(1));
+        });
+        Window frame = SwingUtilities.getWindowAncestor(app[0].setupPanel());
+        try {
+            // the dialog is modal: press Leave Game from a later event so this thread stays free
+            SwingUtilities.invokeLater(() -> {
+                List<AbstractButton> buttons = new ArrayList<>();
+                collect(frame, AbstractButton.class, buttons);
+                buttons.stream().filter(b -> "Leave Game".equals(b.getText())).findFirst().orElseThrow().doClick();
+            });
+            JDialog dialog = waitForDialog("Leave Game");
+            long until = System.currentTimeMillis() + 6 * 40 + GameController.PASS_DELAY_MS + 600;
+            while (System.currentTimeMillis() < until) {
+                Thread.sleep(50);
+            }
+            edt(() -> {
+                assertFalse(app[0].isShowingResults(), "the results don't open behind the dialog");
+                assertFalse(Files.exists(history), "and nothing is saved while the players decide");
+            });
+            edt(() -> {
+                List<AbstractButton> buttons = new ArrayList<>();
+                collect(dialog.getContentPane(), AbstractButton.class, buttons);
+                buttons.stream().filter(b -> "Yes".equals(b.getText())).findFirst().orElseThrow().doClick();
+            });
+            long after = System.currentTimeMillis() + GameController.PASS_DELAY_MS + 300;
+            while (System.currentTimeMillis() < after) {
+                edt(() -> { });
+                Thread.sleep(50);
+            }
+            edt(() -> {
+                assertTrue(app[0].isShowing(AppController.MENU), "Yes goes to the menu");
+                assertFalse(app[0].isShowingResults());
+            });
+            assertFalse(Files.exists(history), "and the left game is never saved");
+        } finally {
+            edt(frame::dispose);
+        }
+    }
+
+    private static JDialog waitForDialog(String title) throws Exception {
+        long until = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < until) {
+            for (Window w : Window.getWindows()) {
+                if (w.isShowing() && w instanceof JDialog d && title.equals(d.getTitle())) {
+                    return d;
+                }
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("no '" + title + "' dialog appeared");
     }
 
     // ---------------------------------------------------------------- D2

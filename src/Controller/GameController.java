@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
@@ -75,6 +76,12 @@ public class GameController {
     private boolean running;
     /** The session in which the pass timer was last started. */
     private int pauseSession;
+    /** Asks whether to leave the game; Yes is true. A dialog on screen, replaced by the tests. */
+    private BooleanSupplier leaveConfirm;
+    /** True while the players are being asked whether to leave. */
+    private boolean askingToLeave;
+    /** What the game was about to do while the players were being asked: it goes on after No and is dropped after Yes. */
+    private final List<Runnable> waitingForAnswer = new ArrayList<>();
     /** This controller as the game's observer; one object, so it is registered at most once. */
     private final GameListener listener = this::gameChanged;
     /** True while a piece walks on screen: the events of its move wait in {@link #held} until it arrives. */
@@ -90,11 +97,7 @@ public class GameController {
                 showClock();
             }
         });
-        this.passTimer = new Timer(PASS_DELAY_MS, e -> {
-            if (pauseSession == session) {
-                afterPause();
-            }
-        });
+        this.passTimer = new Timer(PASS_DELAY_MS, e -> whenCurrent(pauseSession, this::afterPause));
         passTimer.setRepeats(false);
         this.prompt = new QuestionPrompt() {
             @Override
@@ -112,6 +115,9 @@ public class GameController {
                 view.showNoQuestion(level);
             }
         };
+        this.leaveConfirm = () -> JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(view),
+                "Leave this game? It won't be saved to the history.", "Leave Game",
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
         view.onRoll(e -> roll());
         view.onPieceClicked(this::pieceChosen);
         view.onLeave(e -> confirmLeave());
@@ -142,6 +148,11 @@ public class GameController {
     /** Replaces the question dialogs (used by the tests). */
     void setQuestionPrompt(QuestionPrompt prompt) {
         this.prompt = prompt;
+    }
+
+    /** Replaces the Leave Game dialog (used by the tests). */
+    void setLeaveConfirm(BooleanSupplier confirm) {
+        this.leaveConfirm = confirm;
     }
 
     void roll() {
@@ -241,13 +252,26 @@ public class GameController {
      */
     private void walk(Piece piece, List<Cell> path, Runnable arrived) {
         int walkSession = session;
-        view.animateMove(piece, path, stepMs, () -> {
-            if (walkSession != session) {
-                return;
-            }
+        view.animateMove(piece, path, stepMs, () -> whenCurrent(walkSession, () -> {
             release();
             arrived.run();
-        });
+        }));
+    }
+
+    /**
+     * Runs {@code then}, the end of a walk or of a pause that began in session {@code started}. It never runs if that
+     * game was left or replaced since. While the players are being asked whether to leave, it waits for their answer:
+     * the game mustn't end, save itself or ask a question behind the Leave Game dialog.
+     */
+    private void whenCurrent(int started, Runnable then) {
+        if (started != session) {
+            return;
+        }
+        if (askingToLeave) {
+            waitingForAnswer.add(then);
+            return;
+        }
+        then.run();
     }
 
     /** A piece just reached the finish: say so, then carry on with the roll again or the next player. */
@@ -311,14 +335,26 @@ public class GameController {
         view.setClock(format(game.getElapsed()));
     }
 
-    private void confirmLeave() {
-        int answer = JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(view),
-                "Leave this game? It won't be saved to the history.", "Leave Game",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (answer == JOptionPane.YES_OPTION) {
+    /**
+     * Asks whether to leave. The dialog is modal, but the timers keep running while it is open, so a walk that arrives
+     * or a pause that ends meanwhile waits for the answer: after Yes it is dropped, after No the game carries on.
+     */
+    void confirmLeave() {
+        askingToLeave = true;
+        boolean leave;
+        try {
+            leave = leaveConfirm.getAsBoolean();
+        } finally {
+            askingToLeave = false;
+        }
+        if (leave) {
             stop();
             onLeave.run();
+            return;
         }
+        List<Runnable> now = new ArrayList<>(waitingForAnswer);
+        waitingForAnswer.clear();
+        now.forEach(Runnable::run);
     }
 
     /**
@@ -344,6 +380,7 @@ public class GameController {
         }
         held.clear();
         holding = false;
+        waitingForAnswer.clear();
     }
 
     // ---- the game's events (Observer pattern, T2.10) ----
