@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
@@ -65,6 +66,22 @@ public class GameController {
     private Game game;
     private int stepMs = STEP_MS;
     private boolean resultSent;
+    /**
+     * Counts the games this screen has shown. Starting or stopping a game moves it on, so a walk or a pause that began
+     * in an earlier game (one the players left, or one a new game replaced) sees it is no longer current and does
+     * nothing: no question, no next turn, no results.
+     */
+    private int session;
+    /** True between {@link #start} and {@link #stop}. */
+    private boolean running;
+    /** The session in which the pass timer was last started. */
+    private int pauseSession;
+    /** Asks whether to leave the game; Yes is true. A dialog on screen, replaced by the tests. */
+    private BooleanSupplier leaveConfirm;
+    /** True while the players are being asked whether to leave. */
+    private boolean askingToLeave;
+    /** What the game was about to do while the players were being asked: it goes on after No and is dropped after Yes. */
+    private final List<Runnable> waitingForAnswer = new ArrayList<>();
     /** This controller as the game's observer; one object, so it is registered at most once. */
     private final GameListener listener = this::gameChanged;
     /** True while a piece walks on screen: the events of its move wait in {@link #held} until it arrives. */
@@ -75,8 +92,12 @@ public class GameController {
         this.view = view;
         this.onLeave = onLeave;
         this.onGameOver = onGameOver;
-        this.clockTimer = new Timer(500, e -> showClock());
-        this.passTimer = new Timer(PASS_DELAY_MS, e -> afterPause());
+        this.clockTimer = new Timer(500, e -> {
+            if (running) {
+                showClock();
+            }
+        });
+        this.passTimer = new Timer(PASS_DELAY_MS, e -> whenCurrent(pauseSession, this::afterPause));
         passTimer.setRepeats(false);
         this.prompt = new QuestionPrompt() {
             @Override
@@ -94,6 +115,9 @@ public class GameController {
                 view.showNoQuestion(level);
             }
         };
+        this.leaveConfirm = () -> JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(view),
+                "Leave this game? It won't be saved to the history.", "Leave Game",
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
         view.onRoll(e -> roll());
         view.onPieceClicked(this::pieceChosen);
         view.onLeave(e -> confirmLeave());
@@ -101,15 +125,11 @@ public class GameController {
 
     /** Shows a freshly started game. */
     public void start(Game game) {
-        if (this.game != null) {
-            this.game.removeListener(listener);
-        }
-        held.clear();
-        holding = false;
+        endSession();
         this.game = game;
         game.addListener(listener);
+        running = true;
         resultSent = false;
-        passTimer.stop();
         view.showGame(game.getBoard(), game.getPlayers(), game.getDifficulty());
         showTurn();
         showClock();
@@ -128,6 +148,11 @@ public class GameController {
     /** Replaces the question dialogs (used by the tests). */
     void setQuestionPrompt(QuestionPrompt prompt) {
         this.prompt = prompt;
+    }
+
+    /** Replaces the Leave Game dialog (used by the tests). */
+    void setLeaveConfirm(BooleanSupplier confirm) {
+        this.leaveConfirm = confirm;
     }
 
     void roll() {
@@ -152,8 +177,7 @@ public class GameController {
                 game.move(player, move);
                 view.setSelectablePieces(Set.of());
                 view.setMoveTargets(Map.of());
-                view.animateMove(piece, path, stepMs, () -> {
-                    release();
+                walk(piece, path, () -> {
                     if (home) {
                         showPieceHome(player);
                     } else {
@@ -213,14 +237,41 @@ public class GameController {
         Move moved = result.move();
         List<Cell> path = moved == null ? List.of()
                 : game.getBoard().path(piece.getColor(), moved.from(), moved.to());
-        view.animateMove(piece, path, stepMs, () -> {
-            release();
+        walk(piece, path, () -> {
             if (piece.isHome()) {
                 showPieceHome(player);
             } else {
                 showOutcome(player);
             }
         });
+    }
+
+    /**
+     * Walks the piece on screen; when it arrives, shows the events its move caused and then runs {@code arrived}.
+     * Nothing happens on arrival if the game was left or another game started while the piece was walking.
+     */
+    private void walk(Piece piece, List<Cell> path, Runnable arrived) {
+        int walkSession = session;
+        view.animateMove(piece, path, stepMs, () -> whenCurrent(walkSession, () -> {
+            release();
+            arrived.run();
+        }));
+    }
+
+    /**
+     * Runs {@code then}, the end of a walk or of a pause that began in session {@code started}. It never runs if that
+     * game was left or replaced since. While the players are being asked whether to leave, it waits for their answer:
+     * the game mustn't end, save itself or ask a question behind the Leave Game dialog.
+     */
+    private void whenCurrent(int started, Runnable then) {
+        if (started != session) {
+            return;
+        }
+        if (askingToLeave) {
+            waitingForAnswer.add(then);
+            return;
+        }
+        then.run();
     }
 
     /** A piece just reached the finish: say so, then carry on with the roll again or the next player. */
@@ -245,6 +296,9 @@ public class GameController {
     /** After a message: the results once the game is over, otherwise the next player's turn. */
     void afterPause() {
         passTimer.stop();
+        if (!running) {
+            return; // a game that was left never ends on screen, so it isn't saved either
+        }
         if (game.isOver()) {
             GameResult result = game.getResult();
             if (result != null && !resultSent) {
@@ -261,6 +315,7 @@ public class GameController {
         view.setSelectablePieces(Set.of());
         view.setRollEnabled(false);
         view.setTurn(player, message);
+        pauseSession = session;
         passTimer.restart();
     }
 
@@ -280,25 +335,52 @@ public class GameController {
         view.setClock(format(game.getElapsed()));
     }
 
-    private void confirmLeave() {
-        int answer = JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(view),
-                "Leave this game? It won't be saved to the history.", "Leave Game",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (answer == JOptionPane.YES_OPTION) {
+    /**
+     * Asks whether to leave. The dialog is modal, but the timers keep running while it is open, so a walk that arrives
+     * or a pause that ends meanwhile waits for the answer: after Yes it is dropped, after No the game carries on.
+     */
+    void confirmLeave() {
+        askingToLeave = true;
+        boolean leave;
+        try {
+            leave = leaveConfirm.getAsBoolean();
+        } finally {
+            askingToLeave = false;
+        }
+        if (leave) {
             stop();
             onLeave.run();
+            return;
         }
+        List<Runnable> now = new ArrayList<>(waitingForAnswer);
+        waitingForAnswer.clear();
+        now.forEach(Runnable::run);
     }
 
-    /** Stops the timers and stops listening to the game. The game itself is dropped, not saved. */
+    /**
+     * Leaves the game: stops the timers and the walk on screen and stops listening to the game. The game itself is
+     * dropped, not saved. Safe to call more than once.
+     */
     public void stop() {
+        endSession();
+    }
+
+    /**
+     * Ends whatever this screen was doing for the current game, so nothing of it carries on: a walk still on screen,
+     * a callback of a walk that already arrived, the pause before the next turn, and the events held for the walk.
+     */
+    private void endSession() {
+        session++;
+        running = false;
         clockTimer.stop();
         passTimer.stop();
+        view.stopAnimation();
         if (game != null) {
             game.removeListener(listener);
         }
         held.clear();
         holding = false;
+        waitingForAnswer.clear();
     }
 
     // ---- the game's events (Observer pattern, T2.10) ----
