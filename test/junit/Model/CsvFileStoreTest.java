@@ -167,6 +167,35 @@ class CsvFileStoreTest {
     }
 
     @Test
+    @DisplayName("names that start like a spreadsheet formula (=, +, -, @) are saved as typed and read back exactly (DATA-02)")
+    void formulaLikeNamesRoundTrip() throws Exception {
+        Path file = dir.resolve(HistoryFile.FILE_NAME);
+        HistoryFile history = new HistoryFile(file, ZoneOffset.UTC);
+        Instant end = Instant.parse("2026-11-27T10:00:00Z");
+        List<String> first = List.of("=1+2", "+SUM(A1:A9)", "-3", "@admin");
+        List<String> second = List.of("=HYPERLINK(\"http://x\",\"go\")", "=cmd|' /C calc'!A0", "+", "-");
+        List<List<String>> games = List.of(first, second);
+        List<HistoryRecord> saved = new ArrayList<>();
+        for (List<String> names : games) {
+            List<Player> players = new ArrayList<>();
+            for (int i = 0; i < names.size(); i++) {
+                players.add(new Player(names.get(i), PlayerColor.values()[i]));
+            }
+            saved.add(history.save(new GameResult(Difficulty.HARD, end, Duration.ofSeconds(3725), players)));
+        }
+        assertEquals(first, saved.get(0).names());
+        assertEquals(second, saved.get(1).names());
+        assertEquals(String.join(",", HistoryRecord.HEADER) + "\r\n"
+                + "1,hard,27/11/2026;10:00:00,=1+2,+SUM(A1:A9),-3,@admin,01:02:05\r\n"
+                + "2,hard,27/11/2026;10:00:00,\"=HYPERLINK(\"\"http://x\"\",\"\"go\"\")\",=cmd|' /C calc'!A0,+,-,01:02:05\r\n",
+                Files.readString(file, StandardCharsets.UTF_8), "stored plain: no quote mark or space is put in front");
+        HistoryFile.Loaded loaded = new HistoryFile(file, ZoneOffset.UTC).load();
+        assertEquals(saved, loaded.records());
+        assertEquals(0, loaded.skippedRows());
+        assertNull(loaded.error());
+    }
+
+    @Test
     @DisplayName("a game whose players don't all fit the four name columns isn't saved, as before")
     void tooManyPlayersForTheTemplate() {
         Path file = dir.resolve(HistoryFile.FILE_NAME);
