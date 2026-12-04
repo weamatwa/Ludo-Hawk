@@ -169,18 +169,42 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         }
         List<Question> questions = current();
         int index = indexOf(questions, shown);
-        if (questions.size() - 1 < MINIMUM_QUESTIONS) {
-            throw failure("The question wasn't deleted: the bank must keep at least " + MINIMUM_QUESTIONS
-                    + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.", null);
-        }
-        Difficulty level = questions.get(index).level();
-        if (lastOfItsLevel(questions, index)) {
-            throw failure("The question wasn't deleted: it is the last " + level.getCsvName()
-                    + " question, and question squares of that level need one. Add another "
-                    + level.getCsvName() + " question first.", null);
+        String refused = deleteRefusalAt(questions, index);
+        if (refused != null) {
+            throw failure(refused, null);
         }
         questions.remove(index);
         save(questions, dropUnreadableRows);
+    }
+
+    /**
+     * Why the question with this id can't be deleted from these questions, or null if it can (FR-47, answer 82): fewer
+     * than {@link #MINIMUM_QUESTIONS} questions would be left, or none of its level. The management screen asks this
+     * before it asks the admin to confirm a delete, so a delete that would be refused is never confirmed first;
+     * {@link #delete(Question, boolean)} checks the same rules again against the file. Null also when the id isn't
+     * among the questions: the delete itself then says so.
+     */
+    public static String deleteRefusal(List<Question> questions, int id) {
+        for (int i = 0; i < questions.size(); i++) {
+            if (questions.get(i).id() == id) {
+                return deleteRefusalAt(questions, i);
+            }
+        }
+        return null;
+    }
+
+    private static String deleteRefusalAt(List<Question> questions, int index) {
+        if (questions.size() - 1 < MINIMUM_QUESTIONS) {
+            return "The question wasn't deleted: the bank must keep at least " + MINIMUM_QUESTIONS
+                    + " questions, and it has " + questions.size() + ". Add a question first, or edit this one instead.";
+        }
+        Difficulty level = questions.get(index).level();
+        if (lastOfItsLevel(questions, index)) {
+            return "The question wasn't deleted: it is the last " + level.getCsvName()
+                    + " question, and question squares of that level need one. Add another "
+                    + level.getCsvName() + " question first.";
+        }
+        return null;
     }
 
     /** The questions now in the file, to change and save again. Refused if the file can't be read at all. */

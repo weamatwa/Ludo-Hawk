@@ -374,6 +374,44 @@ class QuestionManagementTest {
         assertEquals(30, panel.getRowCount());
     }
 
+    /** CR-4 (audit F2): the refusal used to come only after "This can't be undone" was answered Yes. */
+    @Test
+    @DisplayName("at 30 questions Delete is refused at once with the reason, without asking to confirm first (FR-47)")
+    void deleteAtThirtyRefusedBeforeAsking() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all().subList(0, 30));
+        logIn();
+        byte[] before = bytes();
+        panel.selectRow(0);
+        click(panel, "Delete");
+        assertEquals(List.of(), confirmations, "no confirmation for a delete that would be refused");
+        assertTrue(panel.getMessage().contains("at least 30 questions"), panel.getMessage());
+        assertArrayEquals(before, bytes());
+        assertEquals(30, panel.getRowCount());
+    }
+
+    @Test
+    @DisplayName("the last question of a level is refused at once with the reason, without asking to confirm first (FR-47)")
+    void deleteLastOfLevelRefusedBeforeAsking() throws Exception {
+        List<Question> bank = new ArrayList<>();
+        for (int id = 1; id <= 35; id++) {
+            bank.add(new Question(id, "Question " + id + "?", id % 2 == 0 ? Difficulty.EASY : Difficulty.MEDIUM, ANSWERS, 0));
+        }
+        bank.add(new Question(36, "The only hard one?", Difficulty.HARD, ANSWERS, 0));
+        new QuestionBankFile(bankFile).createIfMissing(bank);
+        logIn();
+        byte[] before = bytes();
+        panel.selectRow(35);
+        click(panel, "Delete");
+        assertEquals(List.of(), confirmations);
+        assertTrue(panel.getMessage().contains("it is the last hard question"), panel.getMessage());
+        assertArrayEquals(before, bytes());
+
+        panel.selectRow(0);
+        click(panel, "Delete");
+        assertEquals(List.of("Delete question 1"), confirmations, "a delete the rules allow still asks first");
+        assertEquals(35, fileQuestions().size());
+    }
+
     // ---- file problems (NFR-04) ----
 
     @Test

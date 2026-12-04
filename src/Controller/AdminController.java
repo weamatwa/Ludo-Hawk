@@ -266,7 +266,10 @@ public class AdminController {
 
     // ---- deleting (FR-47) ----
 
-    /** Delete: asks first, then deletes the question open in the form. */
+    /**
+     * Delete: asks first, then deletes the question open in the form. A delete the bank's rules refuse (30 questions,
+     * the last of a level; FR-47) is refused at once with the reason, without first asking to confirm it.
+     */
     void delete() {
         requireAdmin();
         if (editing == null) {
@@ -277,6 +280,11 @@ public class AdminController {
             return;
         }
         Question target = editing;
+        String refused = QuestionBankFile.deleteRefusal(shown, target.id());
+        if (refused != null) {
+            panel.showMessage(refused, true);
+            return;
+        }
         if (!confirm.ask("Delete question " + target.id(),
                 "Delete question " + target.id() + "?\n\n" + target.text() + "\n\nThis can't be undone.")) {
             panel.showMessage("Question " + target.id() + " wasn't deleted.", false);
