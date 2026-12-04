@@ -19,8 +19,10 @@ import View.MainMenuPanel;
 import View.ResultsPanel;
 import View.SetupPanel;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import javax.swing.SwingUtilities;
 
 /** Owns the main window and moves the user between screens. */
 public class AppController {
@@ -46,6 +48,10 @@ public class AppController {
     private final AdminController admin;
     private final QuestionBankFile questionBank;
     private Consumer<String> questionFileWarnings = gamePanel::showQuestionFileWarning;
+    /** Where history saves run: a thread of their own, so the window never waits for the disk (CR-9). */
+    private Executor saveThread = save -> new Thread(save, "history save").start();
+    /** The game on the results screen now; an answer for an older game is not shown over it. */
+    private GameResult shownResult;
 
     public AppController() {
         this(new HistoryFile(HistoryFile.defaultPath()));
@@ -147,9 +153,47 @@ public class AppController {
     /** The game is over: save it to the history and show the places. */
     private void showResults(GameResult result) {
         results.showResult(result, GameController.format(result.duration()));
-        HistoryController.Saved saved = history.save(result);
-        results.setSaveStatus(saved.message(), saved.ok(), saved.file());
         frame.showScreen(RESULTS);
+        saveToHistory(result);
+    }
+
+    /**
+     * Saves the game away from the event thread, so a slow disk or a file kept open in Excel never freezes the window
+     * (CR-9). The results screen says it is saving until the answer comes back on the event thread. Called from
+     * another thread (the TestKit checks drive the app from their own), the save simply runs on that thread.
+     */
+    private void saveToHistory(GameResult result) {
+        shownResult = result;
+        if (!SwingUtilities.isEventDispatchThread()) {
+            showSaved(result, saveNow(result));
+            return;
+        }
+        results.setSaveStatus("Saving to history...", true);
+        saveThread.execute(() -> {
+            HistoryController.Saved saved = saveNow(result);
+            SwingUtilities.invokeLater(() -> showSaved(result, saved));
+        });
+    }
+
+    /** An unexpected error while saving is shown like any failed save, never left at "Saving...". */
+    private HistoryController.Saved saveNow(GameResult result) {
+        try {
+            return history.save(result);
+        } catch (RuntimeException e) {
+            return new HistoryController.Saved(false, "Couldn't save the game to the history: " + e.getMessage(),
+                    history.fullPath());
+        }
+    }
+
+    private void showSaved(GameResult result, HistoryController.Saved saved) {
+        if (result == shownResult) {
+            results.setSaveStatus(saved.message(), saved.ok(), saved.file());
+        }
+    }
+
+    /** Runs history saves on {@code executor} instead of a new thread (used by the tests). */
+    void runSavesOn(Executor executor) {
+        this.saveThread = executor;
     }
 
     GameController gameController() {

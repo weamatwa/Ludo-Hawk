@@ -39,8 +39,11 @@ public class HistoryController {
         return file.getPath().toAbsolutePath().toString();
     }
 
-    /** Writes the game to the history (FR-40). Asking again for the same game doesn't add a second row. */
-    public Saved save(GameResult result) {
+    /**
+     * Writes the game to the history (FR-40). Asking again for the same game doesn't add a second row. Saves run on a
+     * background thread; synchronized so two of them never overlap (CR-9).
+     */
+    public synchronized Saved save(GameResult result) {
         String where = file.getPath().toAbsolutePath().toString();
         if (result == null) {
             return new Saved(false, "Only finished games are saved.", where);
