@@ -197,6 +197,21 @@ class MoveChoiceTest {
         assertEquals(111, moveOf(g, before).to());
     }
 
+    @Test
+    @DisplayName("Hard: a piece on its last arrow (181) walks the whole roll, 1 x (UltraBoost 6 - 1), to 186 in its lane (FR-17, FR-22)")
+    void hardLastArrowUsesTheWholeRoll() {
+        Game g = game(Difficulty.HARD, hard(1, 6));
+        assertEquals(181, g.getBoard().stepsToArrow(PlayerColor.GREEN), "green's last arrow on Hard");
+        Piece onArrow = place(1, 181);
+        g.roll(mor);
+        Move move = moveOf(g, onArrow);
+        assertEquals(Move.Kind.TRACK, g.kindOf(move), "on the arrow the piece is still on the track");
+        assertEquals(186, move.to(), "181 + 1 x (6 - 1), not 181 + 1");
+        g.move(mor, move);
+        assertEquals(186, onArrow.getSteps());
+        assertTrue(g.getBoard().isInLane(PlayerColor.GREEN, 186));
+    }
+
     @ParameterizedTest(name = "{0}: lane {1} -> {2}, track 0 -> {3}")
     @CsvSource({"EASY, 51, 53, 2", "MEDIUM, 110, 112, 4", "HARD, 182, 184, 10"})
     @DisplayName("on every level a lane piece walks the step die while a track piece walks the multiplied roll")
@@ -370,4 +385,27 @@ class MoveChoiceTest {
         }
     }
 
+    @Test
+    @DisplayName("kindOf: before start() only a castle exit can be told; afterwards it judges any move by where it starts (FR-16)")
+    void kindOfEdgeCases() {
+        Game notStarted = new Game(Difficulty.HARD, List.of(mor, noy));
+        Piece piece = mor.getPiece(1);
+        assertEquals(Move.Kind.LEAVE_CASTLE, notStarted.kindOf(Move.leaveCastle(piece)), "needs no board");
+        assertThrows(NullPointerException.class, () -> notStarted.kindOf(new Move(piece, 3, 5)),
+                "today a walk before start() has no board to look at");
+
+        Game g = game(Difficulty.HARD, hard(1, 2));
+        Board board = g.getBoard();
+        assertFalse(board.isInLane(PlayerColor.GREEN, 181), "the last arrow is on the track");
+        assertTrue(board.isInLane(PlayerColor.GREEN, 182), "first lane square");
+        assertTrue(board.isInLane(PlayerColor.GREEN, 186), "last lane square");
+        assertFalse(board.isInLane(PlayerColor.GREEN, 187), "the finish isn't in the lane");
+        // none of these is a legal move: kindOf doesn't check, it only looks at the start
+        assertTrue(g.getLegalMoves().isEmpty());
+        assertEquals(Move.Kind.TRACK, g.kindOf(new Move(piece, 181, 190)));
+        assertEquals(Move.Kind.HOME_LANE, g.kindOf(new Move(piece, 182, 200)));
+        assertEquals(Move.Kind.HOME_LANE, g.kindOf(new Move(piece, 186, 182)));
+        assertEquals(Move.Kind.TRACK, g.kindOf(new Move(piece, 187, 188)), "from the finish counts as the track");
+        assertEquals(Move.Kind.LEAVE_CASTLE, g.kindOf(new Move(piece, -1, 50)));
+    }
 }
