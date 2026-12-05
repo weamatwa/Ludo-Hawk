@@ -10,6 +10,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -184,11 +185,11 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
             text = withoutBom(readText());
         } catch (CharacterCodingException e) {
             String message = encodingAdvice() == null
-                    ? "Couldn't read the " + fileName + " (" + e.getMessage() + ")."
+                    ? "Couldn't read the " + fileName + " (" + reason(e) + ")."
                     : "The " + fileName + " isn't saved as UTF-8 text, so it wasn't read. " + encodingAdvice();
             return new Rows<>(List.of(), List.of(), message);
         } catch (IOException e) {
-            return new Rows<>(List.of(), List.of(), "Couldn't read the " + fileName + " (" + e.getMessage() + ").");
+            return new Rows<>(List.of(), List.of(), "Couldn't read the " + fileName + " (" + reason(e) + ").");
         }
         return scan(text).rows();
     }
@@ -410,9 +411,29 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         return formulaAfterApostrophes(text) ? "'" + text : text;
     }
 
-    /** Removes just the protection prefix. Unprefixed values, including formulas in older files, are read as typed. */
+    /**
+     * Removes just the protection prefix. Unprefixed values, including formulas in older files, are read as typed.
+     * A file can't show whether {@code '-'} is a protected {@code -'} or older text typed that way, like a Java char
+     * literal. Text that starts with a char literal or is in single quotes is far more likely, so a value with one
+     * leading apostrophe and another apostrophe two characters in, or at its end, is read as typed too. The text this
+     * leaves out is checked by {@link #keepsExactly(String)}.
+     */
     static String unescapeSpreadsheetText(String text) {
-        return text.startsWith("'") && formulaAfterApostrophes(text) ? text.substring(1) : text;
+        boolean protectedText = text.startsWith("'") && formulaAfterApostrophes(text);
+        return protectedText && !inSingleQuotes(text) ? text.substring(1) : text;
+    }
+
+    /**
+     * Whether the text reads back exactly after {@link #escapeSpreadsheetText(String)}. Only text that starts with a
+     * formula sign followed by an apostrophe, or ends with one, like {@code -'0'} or {@code =x'}, doesn't: written with
+     * its protection it looks like older text in single quotes.
+     */
+    static boolean keepsExactly(String text) {
+        return text == null || unescapeSpreadsheetText(escapeSpreadsheetText(text)).equals(text);
+    }
+
+    private static boolean inSingleQuotes(String text) {
+        return text.length() >= 3 && text.charAt(1) != '\'' && (text.charAt(2) == '\'' || text.endsWith("'"));
     }
 
     private static boolean formulaAfterApostrophes(String text) {
@@ -553,7 +574,7 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
             }
             throw failure("The " + fileName + " isn't saved as UTF-8 text, so " + refused + ". " + encodingAdvice(), e);
         } catch (IOException e) {
-            throw failure("Couldn't read the " + fileName + " before saving (" + e.getMessage() + ").", e);
+            throw failure("Couldn't read the " + fileName + " before saving (" + reason(e) + ").", e);
         }
         String content = withoutBom(text);
         if (!content.isBlank() && !headerMatches(Csv.rows(content, fieldsMaySpanLines(), this::isRecord).get(0).fields())) {
@@ -635,7 +656,11 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         Path temp = null;
         Path backupTemp = null;
         try {
-            temp = Files.createTempFile(folder, stem(), ".tmp");
+            try {
+                temp = Files.createTempFile(folder, stem(), ".tmp");
+            } catch (IOException e) {
+                throw failure(failed + ": " + whyNotCreated(e, folder) + ".", e);
+            }
             Files.writeString(temp, text, StandardCharsets.UTF_8);
             if (Files.exists(path)) {
                 // The backup is written from the file's bytes into a new file, not copied: a copy keeps the file's
@@ -648,12 +673,16 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
                     moveInto(backupTemp, backup);
                 } catch (IOException e) {
                     throw failure(failed + ": its backup, " + backup.getFileName() + ", couldn't be replaced ("
-                            + e.getMessage() + ").", e);
+                            + reason(e) + ").", e);
                 }
             }
-            moveInto(temp, path);
+            try {
+                moveInto(temp, path);
+            } catch (IOException e) {
+                throw failure(failed + ": " + path.getFileName() + " couldn't be replaced (" + reason(e) + ").", e);
+            }
         } catch (IOException | SecurityException e) {
-            throw failure(failed + " (" + e.getMessage() + ").", e);
+            throw failure(failed + " (" + (e instanceof IOException io ? reason(io) : e.getMessage()) + ").", e);
         } finally {
             for (Path left : new Path[] {temp, backupTemp}) {
                 if (left != null) {
@@ -665,6 +694,21 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
                 }
             }
         }
+    }
+
+    /**
+     * What went wrong, without the file names a file system error starts with: a failed replace names the temporary
+     * file, which means nothing to the user.
+     */
+    static String reason(IOException e) {
+        if (e instanceof AccessDeniedException) {
+            return "access was denied";
+        }
+        if (e instanceof NoSuchFileException) {
+            return "a file it needed was missing";
+        }
+        String reason = e instanceof FileSystemException f ? f.getReason() : e.getMessage();
+        return reason == null || reason.isBlank() ? "the system gave no reason" : reason.strip();
     }
 
     /** Puts a finished temporary file in place of the target, atomically where the file system can. */

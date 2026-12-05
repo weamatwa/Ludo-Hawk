@@ -369,7 +369,25 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
 
     @Override
     protected String problemWith(Question question) {
-        return question.problem();
+        String problem = question.problem();
+        if (problem != null) {
+            return problem;
+        }
+        List<String> texts = new ArrayList<>(question.answers());
+        texts.add(0, question.text());
+        for (String text : texts) {
+            if (!keepsExactly(text)) {
+                String sign = switch (text.charAt(0)) {
+                    case '\t' -> "a tab";
+                    case '\r' -> "a line break";
+                    default -> String.valueOf(text.charAt(0));
+                };
+                return (question.id() > 0 ? "question " + question.id() + ": " : "") + "\"" + text.strip()
+                        + "\" starts with " + sign + " and has an apostrophe right after it or at its end, which the "
+                        + "file can't keep exactly. Change its first or last character";
+            }
+        }
+        return null;
     }
 
     @Override

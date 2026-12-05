@@ -18,11 +18,16 @@ import View.MainFrame;
 import View.MainMenuPanel;
 import View.ResultsPanel;
 import View.SetupPanel;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 
 /** Owns the main window and moves the user between screens. */
 public class AppController {
@@ -52,6 +57,14 @@ public class AppController {
     private Executor saveThread = save -> new Thread(save, "history save").start();
     /** The game on the results screen now; an answer for an older game is not shown over it. */
     private GameResult shownResult;
+
+    /** How long closing the window waits for a history save still running before the app ends anyway. */
+    static final long CLOSE_WAIT_MILLIS = 10_000;
+    /** Saves handed to the save thread and not finished yet. Guarded by {@link #savesLock}. */
+    private int savesRunning;
+    private final Object savesLock = new Object();
+    private long closeWaitMillis = CLOSE_WAIT_MILLIS;
+    private Runnable exit = () -> System.exit(0);
 
     public AppController() {
         this(new HistoryFile(HistoryFile.defaultPath()));
@@ -89,6 +102,79 @@ public class AppController {
         historyPanel.onBack(e -> showMenu());
         admin = new AdminController(adminAuth, questionBank, adminLogin, adminPanel, frame::showScreen, this::showMenu);
         menu.onManageQuestions(e -> admin.open());
+
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                closeWindow();
+            }
+        });
+    }
+
+    /**
+     * The window's close button. The app ends at once, as before, unless a finished game is still being saved to the
+     * history: then the window goes away at once, and the app ends when the save is done, so the game is written
+     * unless the save itself fails (FR-40). Ending the app waits on a thread of its own, so the event thread never waits, and for at most
+     * {@link #CLOSE_WAIT_MILLIS}, so a save that hangs can't keep the app running.
+     */
+    void closeWindow() {
+        if (!saveRunning()) {
+            exit.run();
+            return;
+        }
+        frame.setVisible(false);
+        Thread closing = new Thread(() -> {
+            waitForSaves(closeWaitMillis);
+            exit.run();
+        }, "close after history save");
+        closing.setDaemon(true);
+        closing.start();
+    }
+
+    boolean saveRunning() {
+        synchronized (savesLock) {
+            return savesRunning > 0;
+        }
+    }
+
+    /** Waits until no history save is running, or the time is up. True if none is running. */
+    boolean waitForSaves(long millis) {
+        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+        synchronized (savesLock) {
+            while (savesRunning > 0) {
+                long left = until - System.nanoTime();
+                if (left <= 0) {
+                    return false;
+                }
+                try {
+                    TimeUnit.NANOSECONDS.timedWait(savesLock, left);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private void saveStarted() {
+        synchronized (savesLock) {
+            savesRunning++;
+        }
+    }
+
+    private void saveFinished() {
+        synchronized (savesLock) {
+            savesRunning--;
+            savesLock.notifyAll();
+        }
+    }
+
+    /** Replaces ending the app and the longest wait for a save when the window is closed (used by the tests). */
+    void onExit(Runnable exit, long closeWaitMillis) {
+        this.exit = exit;
+        this.closeWaitMillis = closeWaitMillis;
     }
 
     public void start() {
@@ -178,10 +264,27 @@ public class AppController {
             return;
         }
         results.setSaveStatus("Saving to history...", true);
-        saveThread.execute(() -> {
-            HistoryController.Saved saved = saveNow(result);
-            SwingUtilities.invokeLater(() -> showSaved(result, saved));
-        });
+        saveStarted();
+        AtomicBoolean counted = new AtomicBoolean(true);
+        Runnable finished = () -> {
+            if (counted.getAndSet(false)) {
+                saveFinished();
+            }
+        };
+        try {
+            saveThread.execute(() -> {
+                HistoryController.Saved saved;
+                try {
+                    saved = saveNow(result);
+                } finally {
+                    finished.run();
+                }
+                SwingUtilities.invokeLater(() -> showSaved(result, saved));
+            });
+        } catch (RuntimeException | Error e) {
+            finished.run(); // the save never started
+            throw e;
+        }
     }
 
     /** An unexpected error while saving is shown like any failed save, never left at "Saving...". */
@@ -198,6 +301,9 @@ public class AppController {
         if (result == shownResult) {
             results.setSaveStatus(saved.message(), saved.ok(), saved.file());
             results.setRetryShown(!saved.ok());
+        }
+        if (saved.ok() && frame.isCurrent(HISTORY)) {
+            loadHistory(); // opened while this game was still being saved
         }
     }
 
@@ -230,9 +336,13 @@ public class AppController {
 
     /** Reads the history file again, so games finished since last time show up too. */
     void showHistory() {
+        loadHistory();
+        frame.showScreen(HISTORY);
+    }
+
+    private void loadHistory() {
         HistoryFile.Loaded loaded = history.load();
         historyPanel.showHistory(loaded.records(), loaded.skippedRows(), loaded.error(), history.shortName(), history.fullPath());
-        frame.showScreen(HISTORY);
     }
 
     HistoryPanel historyPanel() {

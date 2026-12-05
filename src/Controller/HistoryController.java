@@ -4,6 +4,9 @@ import Model.GameResult;
 import Model.HistoryException;
 import Model.HistoryFile;
 import Model.HistoryRecord;
+import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -56,8 +59,46 @@ public class HistoryController {
             saved.add(result);
             return new Saved(true, "Saved to history as game " + row.gameId() + " (" + shortName() + ")", where);
         } catch (HistoryException e) {
-            return new Saved(false, e.getMessage(), where);
+            return new Saved(false, withAdvice(e), where);
         }
+    }
+
+    /**
+     * The message of a failed save, with what to do before pressing Retry (FR-42, NFR-08). When the file couldn't be
+     * read or written, the usual causes are named as possibilities, since the system doesn't say which one it was.
+     */
+    private String withAdvice(HistoryException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof CharacterCodingException) {
+            return e.getMessage() + " After saving it that way, press Retry.";
+        }
+        if (aboutTheFile(cause)) {
+            String name = file.getPath().getFileName().toString();
+            return e.getMessage() + " If " + name + " is open in another program, such as Excel, close it there. Check "
+                    + "that " + name + " and " + name + ".bak aren't read-only, then press Retry.";
+        }
+        return e.getMessage();
+    }
+
+    /**
+     * Whether reading or replacing history.csv or its backup failed. A folder that can't be written to is reported by
+     * the file itself, with its own advice, so nothing is added then.
+     */
+    private boolean aboutTheFile(Throwable cause) {
+        if (cause instanceof FileSystemException f) {
+            Path target = file.getPath().toAbsolutePath().normalize();
+            Path backup = target.resolveSibling(target.getFileName() + ".bak");
+            for (String named : new String[] {f.getFile(), f.getOtherFile()}) {
+                if (named != null) {
+                    Path p = Path.of(named).toAbsolutePath().normalize();
+                    if (p.equals(target) || p.equals(backup)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        return cause instanceof IOException || cause instanceof SecurityException;
     }
 
     /**

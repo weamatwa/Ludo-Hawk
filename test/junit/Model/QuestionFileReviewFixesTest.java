@@ -400,14 +400,17 @@ class QuestionFileReviewFixesTest {
         }
 
         @Test
-        @DisplayName("R3: the history file keeps its iteration 1 message for a file that isn't UTF-8")
-        void r3HistoryMessageUnchanged() throws Exception {
+        @DisplayName("R3: a history file that isn't UTF-8 says how to save it as UTF-8, and is left as it is")
+        void r3HistoryMessageGivesAdvice() throws Exception {
             Path history = dir.resolve(HistoryFile.FILE_NAME);
-            Files.write(history, (String.join(",", HistoryRecord.HEADER) + "\r\n1,easy,01/01/2026;10:00:00,נועה,ב,,,00:01:00\r\n")
-                    .getBytes(Charset.forName("windows-1255")));
+            byte[] ansi = (String.join(",", HistoryRecord.HEADER) + "\r\n1,easy,01/01/2026;10:00:00,נועה,ב,,,00:01:00\r\n")
+                    .getBytes(Charset.forName("windows-1255"));
+            Files.write(history, ansi);
             HistoryFile.Loaded loaded = new HistoryFile(history).load();
             assertNotNull(loaded.error());
-            assertTrue(loaded.error().startsWith("Couldn't read the history file ("), loaded.error());
+            assertTrue(loaded.error().startsWith("The history file isn't saved as UTF-8 text, so it wasn't read.")
+                    && loaded.error().contains("CSV UTF-8 (Comma delimited)"), loaded.error());
+            assertArrayEquals(ansi, Files.readAllBytes(history));
         }
 
         @Test
