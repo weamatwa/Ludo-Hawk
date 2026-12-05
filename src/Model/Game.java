@@ -41,6 +41,9 @@ public class Game {
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
     private Instant endTime;
+    /** Game time counted so far, and the clock reading it was counted up to (see {@link #countTime()}). */
+    private Duration counted = Duration.ZERO;
+    private Instant countedUntil;
 
     /** The question bank this game asks from, read once when the game starts (answer 53). */
     private List<Question> questions = List.of();
@@ -135,6 +138,8 @@ public class Game {
         pending.clear();
         startTime = clock.instant();
         endTime = null;
+        counted = Duration.ZERO;
+        countedUntil = startTime;
     }
 
     /**
@@ -237,7 +242,7 @@ public class Game {
     /** Stops the clock. Called once the game is over. */
     public void stop() {
         if (endTime == null) {
-            endTime = clock.instant();
+            endTime = startTime == null ? clock.instant() : countTime();
         }
     }
 
@@ -821,12 +826,31 @@ public class Game {
         return endTime;
     }
 
-    /** Time since start, frozen once the game is stopped. */
+    /**
+     * Time since start, frozen once the game is stopped. Never negative: if the computer's clock is set back during the
+     * game, that jump isn't counted, so the game can still be saved (HistoryRecord refuses a negative time).
+     */
     public Duration getElapsed() {
         if (startTime == null) {
             return Duration.ZERO;
         }
-        Instant until = endTime != null ? endTime : clock.instant();
-        return Duration.between(startTime, until);
+        if (endTime == null) {
+            countTime();
+        }
+        return counted;
+    }
+
+    /**
+     * Adds the time since the last reading and returns the clock's reading now. A reading earlier than the last one
+     * (the clock was set back) adds nothing. While the game screen shows the clock it reads the time every half
+     * second, so at most that much is lost; with no reading in between, the time before the jump isn't counted.
+     */
+    private Instant countTime() {
+        Instant now = clock.instant();
+        if (now.isAfter(countedUntil)) {
+            counted = counted.plus(Duration.between(countedUntil, now));
+        }
+        countedUntil = now;
+        return now;
     }
 }

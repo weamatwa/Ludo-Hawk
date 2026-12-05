@@ -111,6 +111,13 @@ public class HistoryFile extends CsvFileStore<HistoryRecord, HistoryException> {
         return new HistoryRecord(id, record.difficulty(), record.timestamp(), record.names(), record.duration());
     }
 
+    /** A file Excel saved in its default "CSV (Comma delimited)" format, with a Hebrew name in it for example. */
+    @Override
+    protected String encodingAdvice() {
+        return "Open it in Excel, use Save As and choose \"CSV UTF-8 (Comma delimited)\", keeping the name "
+                + FILE_NAME + ". The games already in it are kept.";
+    }
+
     @Override
     protected HistoryException failure(String message, Throwable cause) {
         return new HistoryException(message, cause);

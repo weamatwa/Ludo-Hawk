@@ -199,6 +199,9 @@ public class AppController {
             results.setSaveStatus(saved.message(), saved.ok(), saved.file());
             results.setRetryShown(!saved.ok());
         }
+        if (saved.ok() && frame.isCurrent(HISTORY)) {
+            loadHistory(); // opened while this game was still being saved
+        }
     }
 
     /**
@@ -230,9 +233,13 @@ public class AppController {
 
     /** Reads the history file again, so games finished since last time show up too. */
     void showHistory() {
+        loadHistory();
+        frame.showScreen(HISTORY);
+    }
+
+    private void loadHistory() {
         HistoryFile.Loaded loaded = history.load();
         historyPanel.showHistory(loaded.records(), loaded.skippedRows(), loaded.error(), history.shortName(), history.fullPath());
-        frame.showScreen(HISTORY);
     }
 
     HistoryPanel historyPanel() {
