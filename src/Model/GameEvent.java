@@ -17,9 +17,10 @@ package Model;
  * @param answer for {@link Type#QUESTION_ANSWERED}: how the answer went
  * @param level for {@link Type#NO_QUESTION}: the level the bank has no question of
  * @param place for {@link Type#PLAYER_FINISHED}: the place the player took (1 is first)
+ * @param surprise for {@link Type#SURPRISE_DRAWN}: the surprise the player has to take
  */
 public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRoll roll, Move move, MoveCause cause,
-                        Question question, AnswerResult answer, Difficulty level, int place) {
+                        Question question, AnswerResult answer, Difficulty level, int place, Surprise surprise) {
 
     /** What happened. */
     public enum Type {
@@ -35,6 +36,8 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
         QUESTION_ANSWERED,
         /** A question square was reached, but the bank has no question of its level (FR-32). */
         NO_QUESTION,
+        /** A piece landed on a surprise square and its surprise was drawn (FR-33). */
+        SURPRISE_DRAWN,
         /** A piece reached the finish (FR-23, FR-24). */
         PIECE_HOME,
         /** A player's last piece got home and the player took a place (FR-38). */
@@ -53,6 +56,12 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
         ANSWER_FORWARD,
         /** A wrong answer, or anything else that sends a piece back (FR-26), moved it back. */
         BACKWARD
+    }
+
+    /** Every event except a drawn surprise. */
+    private GameEvent(Type type, Player player, Piece piece, Piece by, DiceRoll roll, Move move, MoveCause cause,
+                      Question question, AnswerResult answer, Difficulty level, int place) {
+        this(type, player, piece, by, roll, move, cause, question, answer, level, place, null);
     }
 
     static GameEvent rolled(Player player, DiceRoll roll) {
@@ -78,6 +87,10 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
 
     static GameEvent noQuestion(Player player, Piece piece, Difficulty level) {
         return new GameEvent(Type.NO_QUESTION, player, piece, null, null, null, null, null, null, level, 0);
+    }
+
+    static GameEvent surprise(Player player, Piece piece, Surprise surprise) {
+        return new GameEvent(Type.SURPRISE_DRAWN, player, piece, null, null, null, null, null, null, null, 0, surprise);
     }
 
     static GameEvent home(Player player, Piece piece) {
