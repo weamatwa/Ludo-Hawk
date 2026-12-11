@@ -8,8 +8,8 @@ import java.util.Random;
  * <p>
  * {@link Game} is the context. It holds the strategy for its level and calls {@link #roll()} without knowing which
  * one it has, so the turn rules (sixes, legal moves, passing the turn) are written once for every level. Tests give
- * the game a strategy with fixed dice (NFR-10), and the UltraBoost surprise in iteration 3 (FR-37) can hand the game
- * a different strategy for one roll.
+ * the game a strategy with fixed dice (NFR-10), and the UltraBoost surprise (FR-37) uses {@link UltraBoostDice} for one
+ * roll on any level.
  */
 public interface DiceStrategy {
 

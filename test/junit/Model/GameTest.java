@@ -4,6 +4,7 @@ import static Model.DiceRulesTest.fixed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -183,5 +184,56 @@ class GameTest {
         assertEquals(List.of(GameEvent.Type.DICE_ROLLED, GameEvent.Type.TURN_SKIPPED),
                 events.stream().map(GameEvent::type).toList());
         assertSame(green, events.get(1).player());
+    }
+
+    // ---- the UltraBoost roll (FR-37)
+
+    @Test
+    @DisplayName("the same player has to roll at once")
+    void testUltraBoostGivesImmediateRoll() {
+        stepDie(3);
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        assertEquals(TurnOutcome.ULTRA_BOOST_ROLL, game.getOutcome());
+        assertTrue(game.canRoll(green));
+    }
+
+    @Test
+    @DisplayName("on Medium that roll uses the UltraBoost die, not the Boost die")
+    void testSpecialRollUsesUltraBoostOnMedium() {
+        stepDie(3, 2);
+        game.setUltraBoostDie(fixed(6, 5));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        assertEquals("UltraBoost", game.getNextDice().multiplierName());
+        assertEquals(new DiceRoll(2, 5), game.roll(green));
+    }
+
+    @Test
+    @DisplayName("any of the player's pieces can be moved, not only the one that landed")
+    void testSpecialRollCanMoveAnyPiece() {
+        stepDie(3, 2);
+        game.setUltraBoostDie(fixed(6, 2));
+        put(green, 2, 5);
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.roll(green);
+        assertEquals(List.of(green.getPiece(1), green.getPiece(2)),
+                game.getLegalMoves().stream().map(Move::piece).toList());
+    }
+
+    @Test
+    @DisplayName("another player can't take the roll")
+    void testOtherPlayerCannotTakeSpecialRoll() {
+        stepDie(3, 2);
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        assertThrows(IllegalStateException.class, () -> game.roll(red));
+        assertTrue(game.canRoll(green));
+    }
+
+    @Test
+    @DisplayName("a new game starts with the level's dice")
+    void testRestartClearsSpecialRoll() {
+        stepDie(3);
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.start();
+        assertSame(game.getDice(), game.getNextDice());
     }
 }

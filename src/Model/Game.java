@@ -38,6 +38,9 @@ public class Game {
     private final Random random;
 
     private DiceStrategy dice;
+    private Die ultraBoostDie;
+    /** The next roll is the one from the UltraBoost surprise (FR-37). */
+    private boolean ultraBoostNext;
     private Board board;
     private int currentIndex;
     private TurnPhase phase = TurnPhase.ROLL;
@@ -97,6 +100,7 @@ public class Game {
         this.clock = clock;
         this.random = random;
         this.dice = DiceStrategy.forDifficulty(difficulty, new StepDie(random), random);
+        this.ultraBoostDie = new FairDie(UltraBoostDice.FACES, random);
     }
 
     /**
@@ -112,9 +116,22 @@ public class Game {
         this.dice = dice;
     }
 
+    /** Lets tests decide what the UltraBoost die shows in the surprise's roll (NFR-10). */
+    void setUltraBoostDie(Die die) {
+        this.ultraBoostDie = die;
+    }
+
     /** The dice rule for this game's level. */
     public DiceStrategy getDice() {
         return dice;
+    }
+
+    /**
+     * The dice the next roll uses: the level's own, or the step die and the UltraBoost die when the UltraBoost
+     * surprise gave the roll (FR-37). The level's dice are back for the roll after it.
+     */
+    public DiceStrategy getNextDice() {
+        return ultraBoostNext ? new UltraBoostDice(dice.stepDie(), ultraBoostDie) : dice;
     }
 
     /**
@@ -158,6 +175,7 @@ public class Game {
         outcome = null;
         sixesInRow = 0;
         extraRoll = false;
+        ultraBoostNext = false;
         losingTurn.clear();
         lastCaptured = null;
         clearQuestion();
@@ -363,7 +381,7 @@ public class Game {
     }
 
     /**
-     * Rolls the level's dice for the current player (FR-08, FR-09). A third 6 in a row on the step die doesn't
+     * Rolls {@link #getNextDice()} for the current player (FR-08, FR-09, FR-37). A third 6 in a row on the step die doesn't
      * count and ends the turn, whatever the multiplier die shows (FR-11). If the roll gives a legal move the player
      * has to make one (FR-14). With no legal move the turn goes on (FR-13), except after a 6, which always gives
      * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk.
@@ -376,7 +394,8 @@ public class Game {
     }
 
     private DiceRoll rollDice(Player player) {
-        lastRoll = dice.roll();
+        lastRoll = getNextDice().roll();
+        ultraBoostNext = false;
         pending.add(GameEvent.rolled(player, lastRoll));
         missingQuestionLevel = null;
         extraRoll = lastRoll.isSix();
@@ -538,7 +557,8 @@ public class Game {
      * piece went back 3 squares onto another question or surprise square, which is activated at once (FR-25).
      * <p>
      * Moving an opponent's piece takes {@link #moveOpponentBack} instead, unless no opponent has a piece that can go
-     * back: then this cancels the surprise (FR-35). The UltraBoost roll (FR-37) doesn't change the game yet.
+     * back: then this cancels the surprise (FR-35). After {@link Surprise#ULTRA_BOOST_ROLL} the same player has to roll
+     * at once, with {@link #getNextDice()} (FR-37).
      *
      * @throws IllegalStateException if no surprise is waiting for this player, or the player has to pick an
      *     opponent's piece
@@ -572,8 +592,13 @@ public class Game {
                 }
             }
             case LOSE_TURN -> loseTurn(player);
-            case MOVE_OPPONENT_BACK, ULTRA_BOOST_ROLL -> {
-                // no opponent to move; the UltraBoost roll is not built yet
+            case ULTRA_BOOST_ROLL -> {
+                ultraBoostNext = true;
+                outcome = TurnOutcome.ULTRA_BOOST_ROLL;
+                return;
+            }
+            case MOVE_OPPONENT_BACK -> {
+                // no opponent has a piece to move
             }
         }
         endMove(player);

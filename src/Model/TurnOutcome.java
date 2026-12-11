@@ -22,6 +22,8 @@ public enum TurnOutcome {
      * before anything else happens (FR-33).
      */
     SURPRISE,
+    /** The surprise gave the same player a roll of the step die and the UltraBoost die, right now (FR-37). */
+    ULTRA_BOOST_ROLL,
     /** The player's last piece got home: they have a place and no more turns (FR-38). */
     PLAYER_FINISHED,
     /** Everyone but one player finished, the game is over (FR-39). */
