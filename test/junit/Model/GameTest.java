@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -98,5 +99,89 @@ class GameTest {
         greenTakes(Surprise.LOSE_TURN, 3);
         game.start();
         assertFalse(game.losesNextTurn(green));
+    }
+
+    /** The current player rolls a number that gives no move, so the turn passes. */
+    private void rollWithoutMove() {
+        game.roll(game.getCurrentPlayer());
+        assertEquals(TurnOutcome.NO_MOVE, game.getOutcome(), "test setup: nobody can move");
+    }
+
+    @Test
+    @DisplayName("with two players the opponent plays twice in a row")
+    void testLostTurnIsSkipped() {
+        stepDie(3, 1);
+        greenTakes(Surprise.LOSE_TURN, 3);
+        rollWithoutMove();
+        assertSame(red, game.getCurrentPlayer());
+        assertTrue(game.canRoll(red));
+    }
+
+    @Test
+    @DisplayName("after the lost turn the player plays as usual")
+    void testPlayerReturnsAfterPenalty() {
+        stepDie(3, 1, 1);
+        greenTakes(Surprise.LOSE_TURN, 3);
+        rollWithoutMove();
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer());
+        assertFalse(game.losesNextTurn(green));
+    }
+
+    @Test
+    @DisplayName("with three players the order stays the same after a skip")
+    void testThreePlayerOrderAfterSkip() {
+        game = newGame(green, red, blue);
+        stepDie(3, 1, 1, 1);
+        greenTakes(Surprise.LOSE_TURN, 3);
+        rollWithoutMove();
+        assertSame(blue, game.getCurrentPlayer());
+        rollWithoutMove();
+        assertSame(red, game.getCurrentPlayer(), "green is skipped");
+        rollWithoutMove();
+        assertSame(blue, game.getCurrentPlayer());
+    }
+
+    @Test
+    @DisplayName("two players who both lose a turn are each skipped once")
+    void testBothPlayersPenalisedEachSkipOnce() {
+        game = newGame(green, red, blue);
+        game.useSurprises(() -> Surprise.LOSE_TURN);
+        put(green, 1, HERE - 3);
+        putBeforeSurprise(red, 2);
+        stepDie(3, 2, 1, 1);
+        for (Player p : List.of(green, red)) {
+            game.roll(p);
+            game.move(p, game.getLegalMoves().get(0));
+            game.takeSurprise(p);
+        }
+        rollWithoutMove();
+        assertSame(blue, game.getCurrentPlayer(), "green and red are skipped, so blue plays again");
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer());
+    }
+
+    /** Puts piece 1 of {@code player} {@code before} squares before the surprise square. */
+    private void putBeforeSurprise(Player player, int before) {
+        Board board = game.getBoard();
+        Square surprise = board.squareAt(PlayerColor.GREEN, HERE);
+        int step = before;
+        while (board.squareAt(player.getColor(), step) != surprise) {
+            step++;
+        }
+        put(player, 1, step - before);
+    }
+
+    @Test
+    @DisplayName("listeners hear who was skipped")
+    void testSkippedPlayerIsAnnounced() {
+        List<GameEvent> events = new ArrayList<>();
+        stepDie(3, 1);
+        greenTakes(Surprise.LOSE_TURN, 3);
+        game.addListener(events::add);
+        rollWithoutMove();
+        assertEquals(List.of(GameEvent.Type.DICE_ROLLED, GameEvent.Type.TURN_SKIPPED),
+                events.stream().map(GameEvent::type).toList());
+        assertSame(green, events.get(1).player());
     }
 }

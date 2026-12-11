@@ -999,16 +999,24 @@ public class Game {
 
     /**
      * The next player in entry order who still has pieces to bring home gets to roll.
-     * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
+     * Players who finished are skipped (FR-38). A player who lost a turn is skipped once (FR-36), so with two
+     * players the same one may play again. If nobody else is left, the turn stays where it is.
      */
     private void passTurn() {
         int before = currentIndex;
-        for (int i = 1; i <= players.size(); i++) {
-            int next = (currentIndex + i) % players.size();
-            if (!players.get(next).isFinished()) {
-                currentIndex = next;
-                break;
+        // two rounds are enough: the first one uses up every lost turn
+        for (int i = 1; i <= 2 * players.size(); i++) {
+            int next = (before + i) % players.size();
+            Player player = players.get(next);
+            if (player.isFinished()) {
+                continue;
             }
+            if (losingTurn.remove(player)) {
+                pending.add(GameEvent.skipped(player));
+                continue;
+            }
+            currentIndex = next;
+            break;
         }
         phase = TurnPhase.ROLL;
         legalMoves = List.of();
