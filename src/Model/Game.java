@@ -17,10 +17,10 @@ import java.util.function.Supplier;
  * The clock and the random source are injectable so tests can control time and the board.
  * <p>
  * The game is the subject of the Observer pattern (T2.10): {@link GameListener}s registered with
- * {@link #addListener} are told about every roll, move, capture, question, answer, piece home, finished player and
- * turn change as a {@link GameEvent}. Events are collected while an action ({@link #roll}, {@link #move},
- * {@link #answer}, {@link #moveBackward}) runs and sent when it is done, in the order things happened, so a listener
- * always reads the game in its new state.
+ * {@link #addListener} are told about every roll, move, capture, question, answer, surprise, piece home, finished
+ * player and turn change as a {@link GameEvent}. Events are collected while an action ({@link #roll}, {@link #move},
+ * {@link #answer}, {@link #takeSurprise}, {@link #moveBackward}) runs and sent when it is done, in the order things
+ * happened, so a listener always reads the game in its new state.
  */
 public class Game {
 
@@ -50,6 +50,11 @@ public class Game {
     private Question pendingQuestion;
     private Piece questionPiece;
     private Difficulty missingQuestionLevel;
+
+    /** Null while this game's surprise squares do nothing. */
+    private SurpriseSource surprises;
+    private Surprise pendingSurprise;
+    private Piece surprisePiece;
 
     /** The observers (T2.10). A copy-on-write list, so a listener may add or remove listeners while being told. */
     private final CopyOnWriteArrayList<GameListener> listeners = new CopyOnWriteArrayList<>();
@@ -114,6 +119,14 @@ public class Game {
     }
 
     /**
+     * Where this game's surprise squares get their surprises from (FR-33). Without a source, landing on a surprise
+     * square does nothing and the turn goes on.
+     */
+    public void useSurprises(SurpriseSource source) {
+        this.surprises = source;
+    }
+
+    /**
      * Builds a new board (protected squares are drawn again every game), puts every piece in its castle,
      * gives the first turn to the first player and starts the clock.
      */
@@ -134,6 +147,7 @@ public class Game {
         sixesInRow = 0;
         lastCaptured = null;
         clearQuestion();
+        clearSurprise();
         missingQuestionLevel = null;
         pending.clear();
         startTime = clock.instant();
@@ -301,6 +315,21 @@ public class Game {
         return questionPiece;
     }
 
+    /** Only the player whose piece landed on a surprise square may take the surprise, and only while it waits (FR-33). */
+    public boolean canTakeSurprise(Player player) {
+        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.SURPRISE;
+    }
+
+    /** The surprise the current player has to take now, or null when none is waiting. */
+    public Surprise getPendingSurprise() {
+        return pendingSurprise;
+    }
+
+    /** The piece standing on the surprise square whose surprise is waiting, or null. */
+    public Piece getSurprisePiece() {
+        return surprisePiece;
+    }
+
     /**
      * The level of the question square the last move landed on when the bank had no question of that level, or null.
      * The piece then just stays where it is and the turn goes on (FR-32); the screen shows an error.
@@ -378,7 +407,9 @@ public class Game {
      * <p>
      * A piece that lands on a question square eats first and is then asked a question of the square's level
      * (FR-28, FR-29, answers 44 and 59): the outcome is {@link TurnOutcome#QUESTION} and the turn waits for
-     * {@link #answer}. The roll again for a 6, or the next player's turn, comes after the answer.
+     * {@link #answer}. The roll again for a 6, or the next player's turn, comes after the answer. A surprise square
+     * works the same way (FR-33): the outcome is {@link TurnOutcome#SURPRISE} and the turn waits for
+     * {@link #takeSurprise}.
      */
     public void move(Player player, Move move) {
         if (!canMove(player)) {
@@ -407,7 +438,7 @@ public class Game {
             }
         }
         legalMoves = List.of();
-        if (!move.leavesCastle() && askQuestionAt(move.piece())) {
+        if (!move.leavesCastle() && activateSquareOf(move.piece())) {
             return;
         }
         endMove(player);
@@ -418,8 +449,8 @@ public class Game {
      * A correct answer moves the piece forward 1, 2 or 3 squares for an easy, medium or hard question, and a wrong
      * answer moves it back the same number (FR-31). Going forward it keeps the exact-finish rule (answer 33) and stops
      * before an opponent's double block; going back works like {@link #moveBackward}. Where it lands it eats a lone
-     * opponent piece, and landing on another question square asks that square's question at once (FR-25, answers 28,
-     * 62 and 67). Otherwise the turn goes on as after any move: another roll after a 6, else the next player.
+     * opponent piece, and landing on another question square or on a surprise square activates it at once (FR-25,
+     * answers 28, 62 and 67). Otherwise the turn goes on as after any move: another roll after a 6, else the next player.
      *
      * @throws IllegalStateException if no question is waiting for this player
      * @throws IllegalArgumentException if {@code chosen} isn't one of the four answers
@@ -447,7 +478,7 @@ public class Game {
         AnswerResult result = new AnswerResult(question, chosen, correct, steps, moved);
         // the answer comes before the move and any capture it caused
         pending.add(answeredAt, GameEvent.answered(player, piece, result));
-        if (moved != null && askQuestionAt(piece)) {
+        if (moved != null && activateSquareOf(piece)) {
             return result;
         }
         endMove(player);
@@ -461,6 +492,52 @@ public class Game {
             case MEDIUM -> 2;
             case HARD -> 3;
         };
+    }
+
+    /**
+     * Activates the question or surprise square a piece has just landed on, however it got there (FR-25). Call it
+     * only after the piece moved: 0 steps is no landing.
+     *
+     * @return true when a question or a surprise is now waiting for the player
+     */
+    private boolean activateSquareOf(Piece piece) {
+        return askQuestionAt(piece) || drawSurpriseAt(piece);
+    }
+
+    /** If the piece stands on a surprise square, draws its surprise and waits for the player to take it (FR-33). */
+    private boolean drawSurpriseAt(Piece piece) {
+        Square square = board.squareAt(piece.getColor(), piece.getSteps());
+        if (surprises == null || !piece.isOnBoard() || square == null || square.getType() != SquareType.SURPRISE) {
+            return false;
+        }
+        pendingSurprise = surprises.draw();
+        surprisePiece = piece;
+        phase = TurnPhase.SURPRISE;
+        outcome = TurnOutcome.SURPRISE;
+        pending.add(GameEvent.surprise(ownerOf(piece), piece, pendingSurprise));
+        return true;
+    }
+
+    /**
+     * The player takes the waiting surprise; there is no way to refuse it (FR-33). Then the turn goes on.
+     * The surprises don't change the game yet: each one's effect is added in its own task.
+     *
+     * @throws IllegalStateException if no surprise is waiting for this player
+     */
+    public void takeSurprise(Player player) {
+        if (!canTakeSurprise(player)) {
+            throw new IllegalStateException(player + " has no surprise to take now");
+        }
+        action(() -> {
+            clearSurprise();
+            endMove(player);
+            return null;
+        });
+    }
+
+    private void clearSurprise() {
+        pendingSurprise = null;
+        surprisePiece = null;
     }
 
     /**
@@ -527,7 +604,7 @@ public class Game {
         return move;
     }
 
-    /** After a move, and after the answer to any question it led to: the player's place, another roll, or the next player. */
+    /** After a move, and after any question or surprise it led to: the player's place, another roll, or the next player. */
     private void endMove(Player player) {
         if (player.isFinished() && player.getPlace() == 0) {
             finish(player);
@@ -666,8 +743,8 @@ public class Game {
      *     The turn isn't changed: the caller goes on with it.
      * @throws IllegalStateException if the game hasn't started or is over (like {@link #roll}, {@link #move} and
      *     {@link #answer}, nothing moves after the game ends, FR-39), a roll's moves are still waiting to be made, a
-     *     question is waiting for its answer (the answer moves the piece itself, through {@link #answer}), or the
-     *     piece is in its castle, home, or in its home lane
+     *     question is waiting for its answer (the answer moves the piece itself, through {@link #answer}), a
+     *     surprise is waiting, or the piece is in its castle, home, or in its home lane
      */
     public Move moveBackward(Piece piece, int steps) {
         if (!isStarted()) {
@@ -681,6 +758,9 @@ public class Game {
         }
         if (phase == TurnPhase.ANSWER) {
             throw new IllegalStateException("a question is waiting: only its answer may move a piece now");
+        }
+        if (phase == TurnPhase.SURPRISE) {
+            throw new IllegalStateException("a surprise is waiting: the player has to take it first");
         }
         if (players.stream().noneMatch(p -> p.getPieces().contains(piece))) {
             throw new IllegalArgumentException(piece + " isn't a piece of this game");

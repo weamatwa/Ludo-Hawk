@@ -17,6 +17,11 @@ public enum TurnOutcome {
      * before anything else happens (FR-28). The roll again or the next player's turn comes after the answer.
      */
     QUESTION,
+    /**
+     * The piece landed on a surprise square and the same player has to take {@link Game#getPendingSurprise()}
+     * before anything else happens (FR-33).
+     */
+    SURPRISE,
     /** The player's last piece got home: they have a place and no more turns (FR-38). */
     PLAYER_FINISHED,
     /** Everyone but one player finished, the game is over (FR-39). */
