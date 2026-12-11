@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
@@ -24,6 +26,12 @@ import java.util.function.Supplier;
  */
 public class Game {
 
+    /**
+     * Open question for the course staff (D5): when a player gets {@link Surprise#LOSE_TURN} after a 6, the roll again
+     * is cancelled (FR-36). Whether the next regular turn is lost too isn't confirmed. Until it is, it isn't lost.
+     */
+    private static final boolean LOSES_NEXT_TURN_AFTER_SIX = false;
+
     private final Difficulty difficulty;
     private final List<Player> players;
     private final Clock clock;
@@ -37,6 +45,10 @@ public class Game {
     private List<Move> legalMoves = List.of();
     private TurnOutcome outcome;
     private int sixesInRow;
+    /** The player gets another roll once this move is done, because of a 6 (FR-11). */
+    private boolean extraRoll;
+    /** Players who lose their next turn. A set, so the penalty never adds up (FR-36, answer 43). */
+    private final Set<Player> losingTurn = new HashSet<>();
     private Piece lastCaptured;
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
@@ -145,6 +157,8 @@ public class Game {
         legalMoves = List.of();
         outcome = null;
         sixesInRow = 0;
+        extraRoll = false;
+        losingTurn.clear();
         lastCaptured = null;
         clearQuestion();
         clearSurprise();
@@ -365,6 +379,7 @@ public class Game {
         lastRoll = dice.roll();
         pending.add(GameEvent.rolled(player, lastRoll));
         missingQuestionLevel = null;
+        extraRoll = lastRoll.isSix();
         if (lastRoll.isSix() && ++sixesInRow == 3) {
             outcome = TurnOutcome.THIRD_SIX;
             passTurn();
@@ -372,7 +387,7 @@ public class Game {
         }
         legalMoves = List.copyOf(findMoves(player, lastRoll));
         if (legalMoves.isEmpty()) {
-            if (lastRoll.isSix()) {
+            if (extraRoll) {
                 outcome = TurnOutcome.ROLL_AGAIN;
                 phase = TurnPhase.ROLL;
             } else {
@@ -523,8 +538,7 @@ public class Game {
      * piece went back 3 squares onto another question or surprise square, which is activated at once (FR-25).
      * <p>
      * Moving an opponent's piece takes {@link #moveOpponentBack} instead, unless no opponent has a piece that can go
-     * back: then this cancels the surprise (FR-35). Losing a turn and the UltraBoost roll (FR-36, FR-37) don't change
-     * the game yet.
+     * back: then this cancels the surprise (FR-35). The UltraBoost roll (FR-37) doesn't change the game yet.
      *
      * @throws IllegalStateException if no surprise is waiting for this player, or the player has to pick an
      *     opponent's piece
@@ -557,11 +571,25 @@ public class Game {
                     return;
                 }
             }
-            case MOVE_OPPONENT_BACK, LOSE_TURN, ULTRA_BOOST_ROLL -> {
-                // no opponent to move; the other two are not built yet
+            case LOSE_TURN -> loseTurn(player);
+            case MOVE_OPPONENT_BACK, ULTRA_BOOST_ROLL -> {
+                // no opponent to move; the UltraBoost roll is not built yet
             }
         }
         endMove(player);
+    }
+
+    /** The player loses the roll again they got for a 6, or else their next turn (FR-36). */
+    private void loseTurn(Player player) {
+        if (!extraRoll || LOSES_NEXT_TURN_AFTER_SIX) {
+            losingTurn.add(player);
+        }
+        extraRoll = false;
+    }
+
+    /** Whether the player's next turn will be skipped (FR-36). */
+    public boolean losesNextTurn(Player player) {
+        return losingTurn.contains(player);
     }
 
     /** The finish needs no exact roll here, and a double block on the way doesn't stop the piece (FR-34). */
@@ -714,7 +742,7 @@ public class Game {
             finish(player);
             return;
         }
-        if (lastRoll.isSix()) {
+        if (extraRoll) {
             outcome = TurnOutcome.ROLL_AGAIN;
             phase = TurnPhase.ROLL;
         } else {
