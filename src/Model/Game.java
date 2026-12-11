@@ -32,6 +32,13 @@ public class Game {
      */
     private static final boolean LOSES_NEXT_TURN_AFTER_SIX = false;
 
+    /**
+     * Open question for the course staff (D2): a 6 brought the piece to {@link Surprise#ULTRA_BOOST_ROLL}, and the
+     * surprise's roll isn't a 6. Whether the roll again from the first 6 is still owed isn't confirmed. Until it is,
+     * the player keeps it.
+     */
+    private static final boolean KEEPS_EXTRA_ROLL_AFTER_ULTRA_BOOST = true;
+
     private final Difficulty difficulty;
     private final List<Player> players;
     private final Clock clock;
@@ -384,7 +391,8 @@ public class Game {
      * Rolls {@link #getNextDice()} for the current player (FR-08, FR-09, FR-37). A third 6 in a row on the step die doesn't
      * count and ends the turn, whatever the multiplier die shows (FR-11). If the roll gives a legal move the player
      * has to make one (FR-14). With no legal move the turn goes on (FR-13), except after a 6, which always gives
-     * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk.
+     * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk. The UltraBoost surprise's roll isn't
+     * part of the 6s in a row: it neither counts nor starts the count again, but a 6 in it gives another roll (FR-37).
      */
     public DiceRoll roll(Player player) {
         if (!canRoll(player)) {
@@ -394,15 +402,19 @@ public class Game {
     }
 
     private DiceRoll rollDice(Player player) {
+        boolean surpriseRoll = ultraBoostNext;
         lastRoll = getNextDice().roll();
         ultraBoostNext = false;
         pending.add(GameEvent.rolled(player, lastRoll));
         missingQuestionLevel = null;
-        extraRoll = lastRoll.isSix();
-        if (lastRoll.isSix() && ++sixesInRow == 3) {
-            outcome = TurnOutcome.THIRD_SIX;
-            passTurn();
-            return lastRoll;
+        extraRoll = lastRoll.isSix() || (surpriseRoll && extraRoll && KEEPS_EXTRA_ROLL_AFTER_ULTRA_BOOST);
+        if (!surpriseRoll) {
+            sixesInRow = lastRoll.isSix() ? sixesInRow + 1 : 0;
+            if (sixesInRow == 3) {
+                outcome = TurnOutcome.THIRD_SIX;
+                passTurn();
+                return lastRoll;
+            }
         }
         legalMoves = List.copyOf(findMoves(player, lastRoll));
         if (legalMoves.isEmpty()) {
@@ -1046,6 +1058,7 @@ public class Game {
         phase = TurnPhase.ROLL;
         legalMoves = List.of();
         sixesInRow = 0;
+        extraRoll = false;
         if (currentIndex != before) {
             pending.add(GameEvent.turn(getCurrentPlayer()));
         }

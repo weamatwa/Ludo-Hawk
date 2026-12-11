@@ -236,4 +236,105 @@ class GameTest {
         game.start();
         assertSame(game.getDice(), game.getNextDice());
     }
+
+    // ---- the UltraBoost roll and the 6s (FR-11, FR-37)
+
+    /** Only green's piece 1 is left to play, so no 6 can bring another piece out. */
+    private void onlyPieceOneLeft() {
+        for (int n = 2; n <= Player.PIECES; n++) {
+            green.getPiece(n).reachHome();
+        }
+    }
+
+    /** Green rolls and makes the only legal move. */
+    private void greenRollsAndMoves() {
+        game.roll(green);
+        assertEquals(1, game.getLegalMoves().size(), "test setup: one move");
+        game.move(green, game.getLegalMoves().get(0));
+    }
+
+    @Test
+    @DisplayName("a 6 in the surprise's roll gives another roll")
+    void testSpecialSixGivesAnotherRoll() {
+        onlyPieceOneLeft();
+        stepDie(3, 6);
+        game.setUltraBoostDie(fixed(6, 2));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        greenRollsAndMoves();
+        assertEquals(TurnOutcome.ROLL_AGAIN, game.getOutcome());
+        assertTrue(game.canRoll(green));
+    }
+
+    @Test
+    @DisplayName("a 6 in the surprise's roll can bring a piece out")
+    void testSpecialSixCanBringPieceOut() {
+        stepDie(3, 6);
+        game.setUltraBoostDie(fixed(6, 1));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.roll(green);
+        assertTrue(game.getLegalMoves().contains(Move.leaveCastle(green.getPiece(2))));
+    }
+
+    @Test
+    @DisplayName("without a 6 and without a move the turn passes")
+    void testSpecialRollWithoutMovePassesTurn() {
+        stepDie(3, 4);
+        game.setUltraBoostDie(fixed(6, 1));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.roll(green);
+        assertEquals(TurnOutcome.NO_MOVE, game.getOutcome());
+        assertSame(red, game.getCurrentPlayer());
+    }
+
+    @Test
+    @DisplayName("the level's dice are back for the next roll")
+    void testNormalDiceReturnAfterSpecialRoll() {
+        onlyPieceOneLeft();
+        stepDie(3, 6, 4);
+        game.setUltraBoostDie(fixed(6, 1));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.roll(green);
+        assertEquals("Boost", game.getNextDice().multiplierName());
+        assertEquals(new DiceRoll(4, 2), game.roll(green));
+    }
+
+    @Test
+    @DisplayName("6, special 6, 6 isn't a third 6")
+    void testSpecialSixIsNotCounted() {
+        onlyPieceOneLeft();
+        stepDie(6, 6, 6);
+        game.setUltraBoostDie(fixed(6, 1));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 6);
+        game.roll(green);
+        game.roll(green);
+        assertEquals(TurnOutcome.MUST_MOVE, game.getOutcome());
+    }
+
+    @Test
+    @DisplayName("6, special 6, 6, 6 is a third 6")
+    void testSpecialSixDoesNotResetCount() {
+        onlyPieceOneLeft();
+        stepDie(6, 6, 6, 6);
+        game.setUltraBoostDie(fixed(6, 1));
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 6);
+        game.roll(green);
+        greenRollsAndMoves();
+        game.roll(green);
+        assertEquals(TurnOutcome.THIRD_SIX, game.getOutcome());
+    }
+
+    @Test
+    @DisplayName("6, 3, special 6, 6, 6 isn't a third 6: the 3 ended the row")
+    void testNormalRollEndsTheRow() {
+        onlyPieceOneLeft();
+        stepDie(6, 3, 6, 6, 6);
+        game.setUltraBoostDie(fixed(6, 1));
+        put(green, 1, HERE - 9);
+        greenRollsAndMoves();
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.roll(green);
+        greenRollsAndMoves();
+        game.roll(green);
+        assertEquals(TurnOutcome.MUST_MOVE, game.getOutcome());
+    }
 }
