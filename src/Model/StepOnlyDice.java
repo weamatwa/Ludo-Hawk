@@ -15,6 +15,11 @@ public class StepOnlyDice implements DiceStrategy {
     }
 
     @Override
+    public Die stepDie() {
+        return stepDie;
+    }
+
+    @Override
     public int multiplierFaces() {
         return 0;
     }

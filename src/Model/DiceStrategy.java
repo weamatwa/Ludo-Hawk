@@ -16,6 +16,9 @@ public interface DiceStrategy {
     /** Rolls every die this level uses. */
     DiceRoll roll();
 
+    /** The step die alone, for the surprise that rolls only it (FR-35). */
+    Die stepDie();
+
     /** Faces of the multiplier die (3 for Boost, 6 for UltraBoost), or 0 when the level has none. The screen uses it. */
     int multiplierFaces();
 

@@ -8,7 +8,7 @@ package Model;
  * @param player the player it happened to: who rolled, moved, answered, captured, got a piece home or finished, or
  *     whose turn it now is
  * @param piece the piece that moved, got home, was asked a question, or, for {@link Type#PIECE_CAPTURED}, the piece
- *     that was sent back to its castle
+ *     that was captured and sent back to its castle
  * @param by for {@link Type#PIECE_CAPTURED}: the piece that captured it
  * @param roll for {@link Type#DICE_ROLLED}: both dice
  * @param move for {@link Type#PIECE_MOVED}: the move made
@@ -26,7 +26,7 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
     public enum Type {
         /** The current player rolled; {@code roll} has the step die and the Boost or UltraBoost die (FR-08, FR-09). */
         DICE_ROLLED,
-        /** A piece moved: out of the castle, along its way, or forward or back because of an answer. */
+        /** A piece moved: out of the castle, along its way, or because of an answer or a surprise. */
         PIECE_MOVED,
         /** A lone piece was captured and went back to its castle (FR-18), after a roll's move or an answer's move. */
         PIECE_CAPTURED,
@@ -38,6 +38,8 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
         NO_QUESTION,
         /** A piece landed on a surprise square and its surprise was drawn (FR-33). */
         SURPRISE_DRAWN,
+        /** A surprise sent the player's own piece back to its castle. Nobody captured it. */
+        BACK_IN_CASTLE,
         /** A piece reached the finish (FR-23, FR-24). */
         PIECE_HOME,
         /** A player's last piece got home and the player took a place (FR-38). */
@@ -55,7 +57,9 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
         /** A right answer moved it forward. */
         ANSWER_FORWARD,
         /** A wrong answer, or anything else that sends a piece back (FR-26), moved it back. */
-        BACKWARD
+        BACKWARD,
+        /** A surprise took it straight to the finish (FR-34). */
+        STRAIGHT_TO_FINISH
     }
 
     /** Every event except a drawn surprise. */
@@ -91,6 +95,10 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
 
     static GameEvent surprise(Player player, Piece piece, Surprise surprise) {
         return new GameEvent(Type.SURPRISE_DRAWN, player, piece, null, null, null, null, null, null, null, 0, surprise);
+    }
+
+    static GameEvent backInCastle(Player player, Piece piece) {
+        return new GameEvent(Type.BACK_IN_CASTLE, player, piece, null, null, null, null, null, null, null, 0);
     }
 
     static GameEvent home(Player player, Piece piece) {

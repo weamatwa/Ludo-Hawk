@@ -19,8 +19,8 @@ import java.util.function.Supplier;
  * The game is the subject of the Observer pattern (T2.10): {@link GameListener}s registered with
  * {@link #addListener} are told about every roll, move, capture, question, answer, surprise, piece home, finished
  * player and turn change as a {@link GameEvent}. Events are collected while an action ({@link #roll}, {@link #move},
- * {@link #answer}, {@link #takeSurprise}, {@link #moveBackward}) runs and sent when it is done, in the order things
- * happened, so a listener always reads the game in its new state.
+ * {@link #answer}, {@link #takeSurprise}, {@link #moveOpponentBack}, {@link #moveBackward}) runs and sent when it is
+ * done, in the order things happened, so a listener always reads the game in its new state.
  */
 public class Game {
 
@@ -519,20 +519,124 @@ public class Game {
     }
 
     /**
-     * The player takes the waiting surprise; there is no way to refuse it (FR-33). Then the turn goes on.
-     * The surprises don't change the game yet: each one's effect is added in its own task.
+     * The player takes the waiting surprise; there is no way to refuse it (FR-33). Then the turn goes on, unless the
+     * piece went back 3 squares onto another question or surprise square, which is activated at once (FR-25).
+     * <p>
+     * Moving an opponent's piece takes {@link #moveOpponentBack} instead, unless no opponent has a piece that can go
+     * back: then this cancels the surprise (FR-35). Losing a turn and the UltraBoost roll (FR-36, FR-37) don't change
+     * the game yet.
      *
-     * @throws IllegalStateException if no surprise is waiting for this player
+     * @throws IllegalStateException if no surprise is waiting for this player, or the player has to pick an
+     *     opponent's piece
      */
     public void takeSurprise(Player player) {
         if (!canTakeSurprise(player)) {
             throw new IllegalStateException(player + " has no surprise to take now");
         }
+        if (!getMovableOpponentPieces().isEmpty()) {
+            throw new IllegalStateException(player + " has to pick an opponent's piece");
+        }
         action(() -> {
-            clearSurprise();
-            endMove(player);
+            applySurprise(player);
             return null;
         });
+    }
+
+    private void applySurprise(Player player) {
+        Surprise surprise = pendingSurprise;
+        Piece piece = surprisePiece;
+        closeSurprise();
+        switch (surprise) {
+            case GO_TO_FINISH -> goToFinish(player, piece);
+            case BACK_TO_CASTLE -> {
+                piece.sendToCastle();
+                pending.add(GameEvent.backInCastle(player, piece));
+            }
+            case BACK_THREE -> {
+                if (walkBack(piece, 3) != null && activateSquareOf(piece)) {
+                    return;
+                }
+            }
+            case MOVE_OPPONENT_BACK, LOSE_TURN, ULTRA_BOOST_ROLL -> {
+                // no opponent to move; the other two are not built yet
+            }
+        }
+        endMove(player);
+    }
+
+    /** The finish needs no exact roll here, and a double block on the way doesn't stop the piece (FR-34). */
+    private void goToFinish(Player player, Piece piece) {
+        Move move = new Move(piece, piece.getSteps(), board.stepsToFinish(piece.getColor()));
+        pending.add(GameEvent.moved(player, move, GameEvent.MoveCause.STRAIGHT_TO_FINISH));
+        piece.moveTo(move.to());
+        piece.reachHome();
+        pending.add(GameEvent.home(player, piece));
+    }
+
+    /**
+     * The pieces the current player may pick for the waiting {@link Surprise#MOVE_OPPONENT_BACK}: every opponent's
+     * piece that can go back at least one square (FR-35). A piece in its castle, home lane or finish can't (answer
+     * 60), and neither can one on its start square or right after a double block. Empty when another surprise, or
+     * none, is waiting.
+     */
+    public List<Piece> getMovableOpponentPieces() {
+        if (pendingSurprise != Surprise.MOVE_OPPONENT_BACK) {
+            return List.of();
+        }
+        return players.stream().filter(p -> p != getCurrentPlayer()).flatMap(p -> p.getPieces().stream())
+                .filter(this::canGoBack).toList();
+    }
+
+    private boolean canGoBack(Piece piece) {
+        int from = piece.getSteps();
+        return piece.isOnBoard() && from > 0 && !board.isInLane(piece.getColor(), from)
+                && firstBlock(piece.getColor(), from, from - 1) < 0;
+    }
+
+    /**
+     * The player sends one of {@link #getMovableOpponentPieces()} back by half a step die roll, rounded up (FR-35).
+     * It walks and captures like any piece going back ({@link #moveBackward}). The roll only sets the distance: it
+     * isn't the player's turn roll, so a 6 gives nothing and isn't counted.
+     *
+     * @throws IllegalStateException if no opponent's piece is waiting to be picked by this player
+     * @throws IllegalArgumentException if {@code piece} isn't one of those pieces
+     */
+    public OpponentMove moveOpponentBack(Player player, Piece piece) {
+        if (!canTakeSurprise(player) || pendingSurprise != Surprise.MOVE_OPPONENT_BACK) {
+            throw new IllegalStateException(player + " has no opponent's piece to move now");
+        }
+        if (!getMovableOpponentPieces().contains(piece)) {
+            throw new IllegalArgumentException(piece + " can't be moved back");
+        }
+        return action(() -> {
+            int rolled = dice.stepDie().roll();
+            int steps = Surprise.halfOf(rolled);
+            closeSurprise();
+            OpponentMove result = new OpponentMove(rolled, steps, walkBack(piece, steps));
+            if (!activateSquareOfOpponent(piece)) {
+                endMove(player);
+            }
+            return result;
+        });
+    }
+
+    /**
+     * Open question for the course staff (D1): whether a special square is activated by an opponent's piece that was
+     * pushed onto it, and who then plays it. Until it is answered the square isn't activated. Only this method
+     * decides it.
+     *
+     * @return true when a question or a surprise is now waiting
+     */
+    private boolean activateSquareOfOpponent(Piece piece) {
+        return false;
+    }
+
+    /** The waiting surprise is being taken: nothing from the last move is left to show. */
+    private void closeSurprise() {
+        clearSurprise();
+        phase = TurnPhase.ROLL;
+        lastCaptured = null;
+        missingQuestionLevel = null;
     }
 
     private void clearSurprise() {

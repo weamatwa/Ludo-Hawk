@@ -40,6 +40,11 @@ public abstract class MultiplierDice implements DiceStrategy {
     }
 
     @Override
+    public final Die stepDie() {
+        return stepDie;
+    }
+
+    @Override
     public final int multiplierFaces() {
         return faces;
     }
