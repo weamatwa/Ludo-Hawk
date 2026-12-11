@@ -76,7 +76,7 @@ class GameTest {
     // ---- losing a turn (FR-36)
 
     @Test
-    @DisplayName("the player's next turn is marked as lost")
+    @DisplayName("JU-W01: the player's next turn is marked as lost")
     void testLoseTurnMarksNextTurn() {
         stepDie(3);
         greenTakes(Surprise.LOSE_TURN, 3);
@@ -85,7 +85,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("after a 6 the roll again is cancelled and the turn passes")
+    @DisplayName("JU-W02: after a 6 the roll again is cancelled and the turn passes")
     void testLoseTurnAfterSixCancelsExtraRoll() {
         stepDie(6);
         greenTakes(Surprise.LOSE_TURN, 6);
@@ -94,7 +94,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("a new game has no lost turn waiting")
+    @DisplayName("JU-W03: a new game has no lost turn waiting")
     void testRestartClearsPenalty() {
         stepDie(3);
         greenTakes(Surprise.LOSE_TURN, 3);
@@ -109,7 +109,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("with two players the opponent plays twice in a row")
+    @DisplayName("JU-W04: with two players the opponent plays twice in a row")
     void testLostTurnIsSkipped() {
         stepDie(3, 1);
         greenTakes(Surprise.LOSE_TURN, 3);
@@ -119,7 +119,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("after the lost turn the player plays as usual")
+    @DisplayName("JU-W05: after the lost turn the player plays as usual")
     void testPlayerReturnsAfterPenalty() {
         stepDie(3, 1, 1);
         greenTakes(Surprise.LOSE_TURN, 3);
@@ -130,7 +130,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("with three players the order stays the same after a skip")
+    @DisplayName("JU-W06: with three players the order stays the same after a skip")
     void testThreePlayerOrderAfterSkip() {
         game = newGame(green, red, blue);
         stepDie(3, 1, 1, 1);
@@ -144,7 +144,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("two players who both lose a turn are each skipped once")
+    @DisplayName("JU-W07: two players who both lose a turn are each skipped once")
     void testBothPlayersPenalisedEachSkipOnce() {
         game = newGame(green, red, blue);
         game.useSurprises(() -> Surprise.LOSE_TURN);
@@ -174,7 +174,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("listeners hear who was skipped")
+    @DisplayName("JU-W08: listeners hear who was skipped")
     void testSkippedPlayerIsAnnounced() {
         List<GameEvent> events = new ArrayList<>();
         stepDie(3, 1);
@@ -189,7 +189,7 @@ class GameTest {
     // ---- the UltraBoost roll (FR-37)
 
     @Test
-    @DisplayName("the same player has to roll at once")
+    @DisplayName("JU-W09: the same player has to roll at once")
     void testUltraBoostGivesImmediateRoll() {
         stepDie(3);
         greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
@@ -198,7 +198,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("on Medium that roll uses the UltraBoost die, not the Boost die")
+    @DisplayName("JU-W10: on Medium that roll uses the UltraBoost die, not the Boost die")
     void testSpecialRollUsesUltraBoostOnMedium() {
         stepDie(3, 2);
         game.setUltraBoostDie(fixed(6, 5));
@@ -208,7 +208,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("any of the player's pieces can be moved, not only the one that landed")
+    @DisplayName("JU-W11: any of the player's pieces can be moved, not only the one that landed")
     void testSpecialRollCanMoveAnyPiece() {
         stepDie(3, 2);
         game.setUltraBoostDie(fixed(6, 2));
@@ -220,7 +220,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("another player can't take the roll")
+    @DisplayName("JU-W12: another player can't take the roll")
     void testOtherPlayerCannotTakeSpecialRoll() {
         stepDie(3, 2);
         greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
@@ -229,7 +229,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("a new game starts with the level's dice")
+    @DisplayName("JU-W13: a new game starts with the level's dice")
     void testRestartClearsSpecialRoll() {
         stepDie(3);
         greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
@@ -254,7 +254,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("a 6 in the surprise's roll gives another roll")
+    @DisplayName("JU-W14: a 6 in the surprise's roll gives another roll")
     void testSpecialSixGivesAnotherRoll() {
         onlyPieceOneLeft();
         stepDie(3, 6);
@@ -266,7 +266,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("a 6 in the surprise's roll can bring a piece out")
+    @DisplayName("JU-W15: a 6 in the surprise's roll can bring a piece out")
     void testSpecialSixCanBringPieceOut() {
         stepDie(3, 6);
         game.setUltraBoostDie(fixed(6, 1));
@@ -276,7 +276,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("without a 6 and without a move the turn passes")
+    @DisplayName("JU-W16: without a 6 and without a move the turn passes")
     void testSpecialRollWithoutMovePassesTurn() {
         stepDie(3, 4);
         game.setUltraBoostDie(fixed(6, 1));
@@ -287,7 +287,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("the level's dice are back for the next roll")
+    @DisplayName("JU-W17: the level's dice are back for the next roll")
     void testNormalDiceReturnAfterSpecialRoll() {
         onlyPieceOneLeft();
         stepDie(3, 6, 4);
@@ -299,7 +299,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("6, special 6, 6 isn't a third 6")
+    @DisplayName("JU-W18: 6, special 6, 6 isn't a third 6")
     void testSpecialSixIsNotCounted() {
         onlyPieceOneLeft();
         stepDie(6, 6, 6);
@@ -311,7 +311,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("6, special 6, 6, 6 is a third 6")
+    @DisplayName("JU-W19: 6, special 6, 6, 6 is a third 6")
     void testSpecialSixDoesNotResetCount() {
         onlyPieceOneLeft();
         stepDie(6, 6, 6, 6);
@@ -324,7 +324,7 @@ class GameTest {
     }
 
     @Test
-    @DisplayName("6, 3, special 6, 6, 6 isn't a third 6: the 3 ended the row")
+    @DisplayName("JU-W20: 6, 3, special 6, 6, 6 isn't a third 6: the 3 ended the row")
     void testNormalRollEndsTheRow() {
         onlyPieceOneLeft();
         stepDie(6, 3, 6, 6, 6);
@@ -336,5 +336,34 @@ class GameTest {
         greenRollsAndMoves();
         game.roll(green);
         assertEquals(TurnOutcome.MUST_MOVE, game.getOutcome());
+    }
+
+    @Test
+    @DisplayName("JU-W21: the surprise's roll can lead to a lost turn")
+    void testSpecialRollCanLeadToLostTurn() {
+        stepDie(3, 4);
+        game.setUltraBoostDie(fixed(6, 2));
+        put(green, 2, HERE - 4);
+        greenTakes(Surprise.ULTRA_BOOST_ROLL, 3);
+        game.useSurprises(() -> Surprise.LOSE_TURN);
+        game.roll(green);
+        game.move(green, new Move(green.getPiece(2), HERE - 4, HERE));
+        game.takeSurprise(green);
+        assertSame(red, game.getCurrentPlayer());
+        assertTrue(game.losesNextTurn(green));
+    }
+
+    @Test
+    @DisplayName("JU-W22: when both of two players lose a turn, the next in order plays")
+    void testTwoPlayersBothPenalised() {
+        stepDie(3, 2);
+        greenTakes(Surprise.LOSE_TURN, 3);
+        putBeforeSurprise(red, 2);
+        game.roll(red);
+        game.move(red, game.getLegalMoves().get(0));
+        game.takeSurprise(red);
+        assertSame(green, game.getCurrentPlayer());
+        assertFalse(game.losesNextTurn(green));
+        assertFalse(game.losesNextTurn(red));
     }
 }
