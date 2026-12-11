@@ -40,6 +40,8 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
         SURPRISE_DRAWN,
         /** A surprise sent the player's own piece back to its castle. Nobody captured it. */
         BACK_IN_CASTLE,
+        /** A player who had lost a turn was skipped just now (FR-36). */
+        TURN_SKIPPED,
         /** A piece reached the finish (FR-23, FR-24). */
         PIECE_HOME,
         /** A player's last piece got home and the player took a place (FR-38). */
@@ -99,6 +101,10 @@ public record GameEvent(Type type, Player player, Piece piece, Piece by, DiceRol
 
     static GameEvent backInCastle(Player player, Piece piece) {
         return new GameEvent(Type.BACK_IN_CASTLE, player, piece, null, null, null, null, null, null, null, 0);
+    }
+
+    static GameEvent skipped(Player player) {
+        return new GameEvent(Type.TURN_SKIPPED, player, null, null, null, null, null, null, null, null, 0);
     }
 
     static GameEvent home(Player player, Piece piece) {

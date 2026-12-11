@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
@@ -24,12 +26,28 @@ import java.util.function.Supplier;
  */
 public class Game {
 
+    /**
+     * Open question for the course staff (D5): when a player gets {@link Surprise#LOSE_TURN} after a 6, the roll again
+     * is cancelled (FR-36). Whether the next regular turn is lost too isn't confirmed. Until it is, it isn't lost.
+     */
+    private static final boolean LOSES_NEXT_TURN_AFTER_SIX = false;
+
+    /**
+     * Open question for the course staff (D2): a 6 brought the piece to {@link Surprise#ULTRA_BOOST_ROLL}, and the
+     * surprise's roll isn't a 6. Whether the roll again from the first 6 is still owed isn't confirmed. Until it is,
+     * the player keeps it.
+     */
+    private static final boolean KEEPS_EXTRA_ROLL_AFTER_ULTRA_BOOST = true;
+
     private final Difficulty difficulty;
     private final List<Player> players;
     private final Clock clock;
     private final Random random;
 
     private DiceStrategy dice;
+    private Die ultraBoostDie;
+    /** The next roll is the one from the UltraBoost surprise (FR-37). */
+    private boolean ultraBoostNext;
     private Board board;
     private int currentIndex;
     private TurnPhase phase = TurnPhase.ROLL;
@@ -37,6 +55,10 @@ public class Game {
     private List<Move> legalMoves = List.of();
     private TurnOutcome outcome;
     private int sixesInRow;
+    /** The player gets another roll once this move is done, because of a 6 (FR-11). */
+    private boolean extraRoll;
+    /** Players who lose their next turn. A set, so the penalty never adds up (FR-36, answer 43). */
+    private final Set<Player> losingTurn = new HashSet<>();
     private Piece lastCaptured;
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
@@ -85,6 +107,7 @@ public class Game {
         this.clock = clock;
         this.random = random;
         this.dice = DiceStrategy.forDifficulty(difficulty, new StepDie(random), random);
+        this.ultraBoostDie = new FairDie(UltraBoostDice.FACES, random);
     }
 
     /**
@@ -100,9 +123,22 @@ public class Game {
         this.dice = dice;
     }
 
+    /** Lets tests decide what the UltraBoost die shows in the surprise's roll (NFR-10). */
+    void setUltraBoostDie(Die die) {
+        this.ultraBoostDie = die;
+    }
+
     /** The dice rule for this game's level. */
     public DiceStrategy getDice() {
         return dice;
+    }
+
+    /**
+     * The dice the next roll uses: the level's own, or the step die and the UltraBoost die when the UltraBoost
+     * surprise gave the roll (FR-37). The level's dice are back for the roll after it.
+     */
+    public DiceStrategy getNextDice() {
+        return ultraBoostNext ? new UltraBoostDice(dice.stepDie(), ultraBoostDie) : dice;
     }
 
     /**
@@ -145,6 +181,9 @@ public class Game {
         legalMoves = List.of();
         outcome = null;
         sixesInRow = 0;
+        extraRoll = false;
+        ultraBoostNext = false;
+        losingTurn.clear();
         lastCaptured = null;
         clearQuestion();
         clearSurprise();
@@ -349,10 +388,11 @@ public class Game {
     }
 
     /**
-     * Rolls the level's dice for the current player (FR-08, FR-09). A third 6 in a row on the step die doesn't
+     * Rolls {@link #getNextDice()} for the current player (FR-08, FR-09, FR-37). A third 6 in a row on the step die doesn't
      * count and ends the turn, whatever the multiplier die shows (FR-11). If the roll gives a legal move the player
      * has to make one (FR-14). With no legal move the turn goes on (FR-13), except after a 6, which always gives
-     * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk.
+     * another roll (FR-11), also when a multiplier of 1 leaves 0 steps to walk. The UltraBoost surprise's roll isn't
+     * part of the 6s in a row: it neither counts nor starts the count again, but a 6 in it gives another roll (FR-37).
      */
     public DiceRoll roll(Player player) {
         if (!canRoll(player)) {
@@ -362,17 +402,23 @@ public class Game {
     }
 
     private DiceRoll rollDice(Player player) {
-        lastRoll = dice.roll();
+        boolean surpriseRoll = ultraBoostNext;
+        lastRoll = getNextDice().roll();
+        ultraBoostNext = false;
         pending.add(GameEvent.rolled(player, lastRoll));
         missingQuestionLevel = null;
-        if (lastRoll.isSix() && ++sixesInRow == 3) {
-            outcome = TurnOutcome.THIRD_SIX;
-            passTurn();
-            return lastRoll;
+        extraRoll = lastRoll.isSix() || (surpriseRoll && extraRoll && KEEPS_EXTRA_ROLL_AFTER_ULTRA_BOOST);
+        if (!surpriseRoll) {
+            sixesInRow = lastRoll.isSix() ? sixesInRow + 1 : 0;
+            if (sixesInRow == 3) {
+                outcome = TurnOutcome.THIRD_SIX;
+                passTurn();
+                return lastRoll;
+            }
         }
         legalMoves = List.copyOf(findMoves(player, lastRoll));
         if (legalMoves.isEmpty()) {
-            if (lastRoll.isSix()) {
+            if (extraRoll) {
                 outcome = TurnOutcome.ROLL_AGAIN;
                 phase = TurnPhase.ROLL;
             } else {
@@ -523,8 +569,8 @@ public class Game {
      * piece went back 3 squares onto another question or surprise square, which is activated at once (FR-25).
      * <p>
      * Moving an opponent's piece takes {@link #moveOpponentBack} instead, unless no opponent has a piece that can go
-     * back: then this cancels the surprise (FR-35). Losing a turn and the UltraBoost roll (FR-36, FR-37) don't change
-     * the game yet.
+     * back: then this cancels the surprise (FR-35). After {@link Surprise#ULTRA_BOOST_ROLL} the same player has to roll
+     * at once, with {@link #getNextDice()} (FR-37).
      *
      * @throws IllegalStateException if no surprise is waiting for this player, or the player has to pick an
      *     opponent's piece
@@ -557,11 +603,30 @@ public class Game {
                     return;
                 }
             }
-            case MOVE_OPPONENT_BACK, LOSE_TURN, ULTRA_BOOST_ROLL -> {
-                // no opponent to move; the other two are not built yet
+            case LOSE_TURN -> loseTurn(player);
+            case ULTRA_BOOST_ROLL -> {
+                ultraBoostNext = true;
+                outcome = TurnOutcome.ULTRA_BOOST_ROLL;
+                return;
+            }
+            case MOVE_OPPONENT_BACK -> {
+                // no opponent has a piece to move
             }
         }
         endMove(player);
+    }
+
+    /** The player loses the roll again they got for a 6, or else their next turn (FR-36). */
+    private void loseTurn(Player player) {
+        if (!extraRoll || LOSES_NEXT_TURN_AFTER_SIX) {
+            losingTurn.add(player);
+        }
+        extraRoll = false;
+    }
+
+    /** Whether the player's next turn will be skipped (FR-36). */
+    public boolean losesNextTurn(Player player) {
+        return losingTurn.contains(player);
     }
 
     /** The finish needs no exact roll here, and a double block on the way doesn't stop the piece (FR-34). */
@@ -714,7 +779,7 @@ public class Game {
             finish(player);
             return;
         }
-        if (lastRoll.isSix()) {
+        if (extraRoll) {
             outcome = TurnOutcome.ROLL_AGAIN;
             phase = TurnPhase.ROLL;
         } else {
@@ -971,20 +1036,29 @@ public class Game {
 
     /**
      * The next player in entry order who still has pieces to bring home gets to roll.
-     * Players who finished are skipped (FR-38). If nobody else is left, the turn stays where it is.
+     * Players who finished are skipped (FR-38). A player who lost a turn is skipped once (FR-36), so with two
+     * players the same one may play again. If nobody else is left, the turn stays where it is.
      */
     private void passTurn() {
         int before = currentIndex;
-        for (int i = 1; i <= players.size(); i++) {
-            int next = (currentIndex + i) % players.size();
-            if (!players.get(next).isFinished()) {
-                currentIndex = next;
-                break;
+        // two rounds are enough: the first one uses up every lost turn
+        for (int i = 1; i <= 2 * players.size(); i++) {
+            int next = (before + i) % players.size();
+            Player player = players.get(next);
+            if (player.isFinished()) {
+                continue;
             }
+            if (losingTurn.remove(player)) {
+                pending.add(GameEvent.skipped(player));
+                continue;
+            }
+            currentIndex = next;
+            break;
         }
         phase = TurnPhase.ROLL;
         legalMoves = List.of();
         sixesInRow = 0;
+        extraRoll = false;
         if (currentIndex != before) {
             pending.add(GameEvent.turn(getCurrentPlayer()));
         }
