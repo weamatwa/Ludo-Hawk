@@ -1,4 +1,4 @@
-# Question bank: where every question comes from (T2.7)
+# Question bank: where every question comes from (T2.7, T3.9)
 
 The game's built-in question bank is in `src/Model/BuiltInQuestions.java`. When `questions.csv` is missing next to the jar, the game creates it from these questions. The CSV has no column for sources, so this file records them.
 
@@ -29,13 +29,17 @@ All questions come from the seven course lectures of *Software Engineering and S
 | Lecture 5 | 2 | 2 | 1 | 5 |
 | Lecture 6 | 1 | 1 | 2 | 4 |
 | Lecture 7 | 2 | 2 | 2 | 6 |
-| **Total** | **12** | **12** | **12** | **36** |
+| **Total, T2.7 (ids 1-36)** | **12** | **12** | **12** | **36** |
+| T3.9, members' questions (ids 37-40) | 1 | 2 | 1 | 4 |
+| **Total** | **13** | **14** | **13** | **40** |
+
+The four T3.9 questions come from Lecture 4 (id 37), Lecture 1 (id 38) and Lecture 6 (ids 39 and 40), so the per-lecture rows above count the T2.7 questions only.
 
 The levels: the course leaves a question's level to whoever writes it, based on how complex it is within the course material (TA answer 72). The levels below are the ones set when the bank was integrated. The author of a question may change its level, as long as every level keeps enough questions for random choice (TA answer 58).
 
 ## Authors
 
-All 36 questions were drafted with Claude, an AI assistant, from the lectures, as the team authorized. Fawzi integrated them into the game. They are split into four sets of eight, one per member (T2.7.1-T2.7.4), plus four additional questions. A set is a task allocation for review, not personal authorship. The sets and the members' reviews are tracked in [member_contributions.md](member_contributions.md).
+The 36 T2.7 questions (ids 1-36) were drafted with Claude, an AI assistant, from the lectures, as the team authorized. Fawzi integrated them into the game. They are split into four sets of eight, one per member (T2.7.1-T2.7.4), plus four additional questions. A set is a task allocation for review, not personal authorship. The sets and the members' reviews are tracked in [member_contributions.md](member_contributions.md).
 
 ## Questions
 
@@ -77,6 +81,26 @@ All 36 questions were drafted with Claude, an AI assistant, from the lectures, a
 | 34 | Medium | Who should do release testing | A separate team that wasn't involved in developing the system | L7, slide 44 | Release testing |
 | 35 | Hard | What Fucci et al. (2017) found about TDD | Working in small, steady steps helped; writing the test first made no notable difference | L7, slide 40 | Test-driven development |
 | 36 | Hard | Correct statement about inspections and testing | Inspections can't check non-functional characteristics such as performance | L7, slide 13 | Inspections and testing |
+
+## Questions written by the members (T3.9)
+
+Each member wrote one question in Iteration 3, and the team approved all four. Their wording, answers, correct answers and levels are used exactly as approved. The question file has no author column, so the authors are recorded here and in [member_contributions.md](member_contributions.md).
+
+| Id | Level | Author | Question (short) | Correct answer | Lecture, slide | Topic |
+|---|---|---|---|---|---|---|
+| 37 | Easy | Weam Atwa | Pattern where data flows through a chain of processing steps | 2: Pipe and filter | L4, slide 66 | Architecture patterns |
+| 38 | Medium | Mohammed Majdoub | A problem with incremental delivery, not an advantage | 3: Requirements aren't detailed until an increment is built, so it's hard to find the common facilities that all increments need | L1, slide 41 | Incremental delivery |
+| 39 | Medium | Fawzi Saied Ahmad | What a cyclomatic complexity above 50 means (Jones, 1996) | 4: Practically untestable | L6, slide 24 | Cyclomatic complexity |
+| 40 | Hard | Samir Elias | Why full path coverage needs 24 paths but line coverage only 3 | 2: Line coverage only needs every statement to run at least once, while path coverage needs every possible combination of decision outcomes from entry to exit | L6, slides 20-21, 23 | Coverage levels |
+
+The authors' explanations:
+
+- **37:** Repository means one shared data store (for example an IDE). Microkernel means a small core plus plug-ins (for example Eclipse). Broker means a mediator that routes requests.
+- **38:** The slide lists options 1, 2 and 4 as advantages.
+- **39:** The scale shown in the lecture is: under 5 is simple, 10 is still manageable, 20 is high complexity, over 50 is practically untestable.
+- **40:** A few paths can run every node, but each extra decision multiplies the number of full paths. The team's note also references slide 23 and cyclomatic complexity.
+
+**Checked against the slides (12.12.2026):** every cited slide was read in the lecture PDFs, and each correct answer matches its slide. L4, slide 66 lists repository, pipe and filter, broker and microkernel with these examples. L1, slide 41 lists the common-facilities problem under "Problems" and options 1, 2 and 4 under "Advantages". L6, slide 24 gives the Jones (1996) scale. L6, slides 20-21 show the fee-calculation graph with 24 paths for path coverage and 3 for line coverage, and slide 23 defines cyclomatic complexity. Note: as everywhere in this file, "slide" means the page number in the PDF. The printed number at the bottom of L4, PDF page 66 is 71.
 
 ## Notes
 
