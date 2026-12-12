@@ -10,6 +10,7 @@ import Model.HistoryFile;
 import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionBankFile;
+import Model.SurpriseSource;
 import View.AdminLoginPanel;
 import View.AdminPanel;
 import View.GamePanel;
@@ -21,6 +22,7 @@ import View.SetupPanel;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -192,7 +194,7 @@ public class AppController {
      * The question bank is read again for every new game, so changes made on the management screen reach the next game
      * (answer 53). When questions.csv is missing it is first created with the built-in questions (T2.7); a file that is
      * already there is never changed. A file with no questions of a level means question squares of that level ask
-     * nothing (FR-32).
+     * nothing (FR-32). Surprise squares draw their surprises by chance (FR-33).
      */
     private void gameReady(Game game) {
         String notCreated = null;
@@ -203,6 +205,7 @@ public class AppController {
         }
         CsvFileStore.Rows<Question> rows = questionBank.load();
         game.useQuestions(rows.records());
+        game.useSurprises(SurpriseSource.random(new Random()));
         gameController.start(game);
         frame.showScreen(GAME);
         String warning = notCreated != null ? notCreated : questionFileWarning(rows);
