@@ -244,8 +244,16 @@ public class GameController {
             }
             case ROLL_AGAIN -> {
                 view.setSelectablePieces(Set.of());
+                view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
                 view.setTurn(player, "Rolled a 6, roll again");
+            }
+            case ULTRA_BOOST_ROLL -> {
+                // one roll with the UltraBoost die, on every level (FR-37); the level's dice come back after it
+                view.setSelectablePieces(Set.of());
+                view.showDiceRule(game.getNextDice());
+                view.setRollEnabled(true);
+                view.setTurn(player, "UltraBoost roll: roll the dice");
             }
             case NO_MOVE -> pause(player, "No move, turn passes");
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
@@ -335,10 +343,26 @@ public class GameController {
                     path = game.getBoard().path(piece.getColor(), from, piece.getSteps());
                 }
             }
-            default -> {
+            case LOSE_TURN -> {
+                // the model decides what is lost (FR-36); this only says it
+                if (game.losesNextTurn(player)) {
+                    message = player.getName() + " misses their next turn.";
+                    news = " will miss their next turn";
+                } else {
+                    message = "The extra roll for the 6 is lost, so the turn passes.";
+                    news = " lost the extra roll for the 6";
+                }
+            }
+            case ULTRA_BOOST_ROLL -> {
+                message = player.getName() + " rolls again now, with the step die and the UltraBoost die. "
+                        + "After this roll the usual dice are back.";
+                news = " gets an UltraBoost roll";
+            }
+            case MOVE_OPPONENT_BACK -> {
                 message = "No opponent has a piece that can go back, so nothing happens.";
                 news = ": no opponent piece can go back";
             }
+            default -> throw new IllegalStateException("unknown surprise " + surprise);
         }
         surprisePrompt.show(player, surprise, message);
         view.showSurpriseNews(player, news);
@@ -418,6 +442,7 @@ public class GameController {
         switch (game.getOutcome()) {
             case ROLL_AGAIN -> {
                 view.setSelectablePieces(Set.of());
+                view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
                 view.setTurn(player, "Piece home, roll again");
             }
@@ -464,6 +489,7 @@ public class GameController {
         }
         Player player = game.getCurrentPlayer();
         view.setSelectablePieces(Set.of());
+        view.showDiceRule(game.getNextDice());
         view.setTurn(player, "Roll the die");
         view.setRollEnabled(game.canRoll(player));
         view.refreshPieces();
@@ -573,6 +599,8 @@ public class GameController {
             case QUESTION_ANSWERED -> view.showAnswerNews(event.player(), event.answer().correct(),
                     event.answer().moved());
             case BACK_IN_CASTLE -> view.refreshPieces();
+            // with two players the same player plays again, so the turn card alone wouldn't show the skip (FR-36)
+            case TURN_SKIPPED -> view.showSurpriseNews(event.player(), " misses this turn");
             default -> {
                 // turns, moves, questions, pieces home and places are shown by the turn card as the turn goes on
             }
