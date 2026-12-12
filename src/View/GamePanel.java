@@ -369,11 +369,12 @@ public class GamePanel extends JPanel {
     }
 
     /**
-     * What a surprise did, in the turn card, in the purple of the surprise squares (FR-33): "Mor: back 3 squares".
-     * {@code player} is the one it happened to, so a piece sent back by an opponent names its owner.
+     * What a surprise did, in the turn card, in the purple of the surprise squares (FR-33). {@code player} is the one
+     * it happened to, so a piece sent back by an opponent names its owner; {@code text} follows the name as it is,
+     * e.g. "'s piece goes back 3 squares".
      */
     public void showSurpriseNews(Player player, String text) {
-        news.show(new String[] {player.getName(), " " + text}, new boolean[] {true, false});
+        news.show(new String[] {player.getName(), text}, new boolean[] {true, false});
         news.setForeground(SurpriseWindow.BAND);
         newsText = news.whole();
     }

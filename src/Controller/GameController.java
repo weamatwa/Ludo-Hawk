@@ -9,9 +9,11 @@ import Model.GameEvent;
 import Model.GameListener;
 import Model.GameResult;
 import Model.Move;
+import Model.OpponentMove;
 import Model.Piece;
 import Model.Player;
 import Model.Question;
+import Model.Surprise;
 import Model.TurnOutcome;
 import View.GamePanel;
 import View.ResultsPanel;
@@ -58,8 +60,22 @@ public class GameController {
         void showNoQuestion(Player player, Difficulty level);
     }
 
+    /**
+     * Tells everyone which surprise came up and what it does (FR-33). The game screen shows the surprise window; the
+     * tests record it instead.
+     */
+    interface SurprisePrompt {
+        void show(Player player, Surprise surprise, String message);
+    }
+
     private final GamePanel view;
     private QuestionPrompt prompt;
+    private SurprisePrompt surprisePrompt;
+    /**
+     * True while the player picks an opponent's piece for the surprise that moves one back (FR-35): the board then
+     * offers only those pieces, and the Roll button stays off.
+     */
+    private boolean choosingOpponent;
     private final Runnable onLeave;
     private final Consumer<GameResult> onGameOver;
     private final Timer clockTimer;
@@ -116,6 +132,8 @@ public class GameController {
                 view.showNoQuestion(level);
             }
         };
+        this.surprisePrompt = (player, surprise, message) ->
+                view.showSurprise(player.getName(), surpriseName(surprise), message);
         this.leaveConfirm = () -> JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(view),
                 "Leave this game? It won't be saved to the history.", "Leave Game",
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
@@ -151,6 +169,11 @@ public class GameController {
         this.prompt = prompt;
     }
 
+    /** Replaces the surprise window (used by the tests). */
+    void setSurprisePrompt(SurprisePrompt prompt) {
+        this.surprisePrompt = prompt;
+    }
+
     /** Replaces the Leave Game dialog (used by the tests). */
     void setLeaveConfirm(BooleanSupplier confirm) {
         this.leaveConfirm = confirm;
@@ -167,6 +190,10 @@ public class GameController {
 
     void pieceChosen(Piece piece) {
         Player player = game.getCurrentPlayer();
+        if (choosingOpponent) {
+            opponentChosen(player, piece);
+            return;
+        }
         if (!game.canMove(player)) {
             return;
         }
@@ -199,6 +226,7 @@ public class GameController {
         }
         switch (outcome) {
             case QUESTION -> askQuestion(player);
+            case SURPRISE -> takeSurprise(player);
             case MUST_MOVE -> {
                 Set<Piece> pieces = game.getLegalMoves().stream().map(Move::piece).collect(Collectors.toSet());
                 Map<Piece, Cell> targets = new HashMap<>();
@@ -245,6 +273,72 @@ public class GameController {
                 showOutcome(player);
             }
         });
+    }
+
+    /**
+     * The piece landed on a surprise square and has finished its walk: the surprise is told, then it happens (FR-33).
+     * The rules are the model's; this only shows what the model did. Moving an opponent's piece back waits for the
+     * player to pick one of the pieces the model allows (FR-35). If there is none, the surprise is cancelled.
+     */
+    private void takeSurprise(Player player) {
+        Surprise surprise = game.getPendingSurprise();
+        view.setSelectablePieces(Set.of());
+        view.setMoveTargets(Map.of());
+        view.setRollEnabled(false);
+        view.setTurn(player, "Surprise: " + surpriseName(surprise));
+        if (surprise == Surprise.MOVE_OPPONENT_BACK) {
+            List<Piece> pieces = game.getMovableOpponentPieces();
+            if (!pieces.isEmpty()) {
+                surprisePrompt.show(player, surprise, "Pick one of the marked opponent pieces on the board. The step "
+                        + "die is rolled, and that piece goes back half the roll, rounded up.");
+                choosingOpponent = true;
+                view.setSelectablePieces(Set.copyOf(pieces));
+                view.setTurn(player, "Pick an opponent's piece to send back");
+                return;
+            }
+        }
+        Piece piece = game.getSurprisePiece();
+        holding = true;
+        game.takeSurprise(player);
+        String message = "No opponent has a piece that can go back, so nothing happens.";
+        surprisePrompt.show(player, surprise, message);
+        view.showSurpriseNews(player, ": no opponent piece can go back");
+        walk(piece, List.of(), () -> showOutcome(player));
+    }
+
+    /**
+     * The player picked an opponent's piece for the surprise: the model rolls the step die and sends the piece back half
+     * the roll, rounded up (FR-35), and the piece walks back on screen. A click on any other piece does nothing.
+     */
+    private void opponentChosen(Player player, Piece piece) {
+        if (!running || !game.getMovableOpponentPieces().contains(piece)) {
+            return;
+        }
+        choosingOpponent = false;
+        view.setSelectablePieces(Set.of());
+        Player owner = ownerOf(piece);
+        int from = piece.getSteps();
+        holding = true;
+        OpponentMove result = game.moveOpponentBack(player, piece);
+        Move moved = result.move();
+        int back = moved == null ? 0 : from - moved.to();
+        List<Cell> path = moved == null ? List.of() : game.getBoard().path(piece.getColor(), from, moved.to());
+        String text = "'s piece goes back " + squares(back) + " (step die " + result.rolled() + ")";
+        view.showSurpriseNews(owner, text);
+        view.setTurn(player, "Step die " + result.rolled() + ": " + owner.getName() + text.substring(0, text.indexOf(" (")));
+        walk(piece, path, () -> showOutcome(player));
+    }
+
+    /** The surprise's name, as the surprise window and the turn card show it. */
+    static String surpriseName(Surprise surprise) {
+        return switch (surprise) {
+            case GO_TO_FINISH -> "Straight to the finish";
+            case MOVE_OPPONENT_BACK -> "Move an opponent back";
+            case BACK_TO_CASTLE -> "Back to the castle";
+            case BACK_THREE -> "Back 3 squares";
+            case LOSE_TURN -> "Lose a turn";
+            case ULTRA_BOOST_ROLL -> "UltraBoost roll";
+        };
     }
 
     /**
@@ -382,6 +476,7 @@ public class GameController {
         }
         held.clear();
         holding = false;
+        choosingOpponent = false;
         waitingForAnswer.clear();
     }
 
