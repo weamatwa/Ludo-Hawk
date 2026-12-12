@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The question bank the game starts with (FR-27, T2.7): 36 questions, 12 of each level, written from the course
- * lectures (Lectures 1 to 7 of "Software Engineering and Software Quality Assurance in Information Systems"). When
+ * The question bank the game starts with (FR-27, T2.7, T3.9): 40 questions from the course lectures (Lectures 1 to 7
+ * of "Software Engineering and Software Quality Assurance in Information Systems"): the 36 of T2.7, 12 of each level,
+ * and four written by the members in Iteration 3 (ids 37 to 40). When
  * questions.csv is missing, it is created with these questions (team decision); after that the file is the bank and
  * the admin changes it from the management screen. The lecture and slide behind every question are listed in
  * docs/questions/question_sources.md.
@@ -15,7 +16,7 @@ public final class BuiltInQuestions {
     private BuiltInQuestions() {
     }
 
-    /** The built-in questions with ids 1 to 36, in lecture order. */
+    /** The built-in questions with ids 1 to 40: the T2.7 questions in lecture order, then the members' questions. */
     public static List<Question> all() {
         List<Question> qs = new ArrayList<>();
 
@@ -218,6 +219,31 @@ public final class BuiltInQuestions {
                 "Inspections can't check non-functional characteristics such as performance",
                 "During inspection, one error can hide another error",
                 "Testing and inspections are opposing techniques, so only one should be used", 2);
+
+        // T3.9 - written by the members (author, lecture and slide in docs/questions/question_sources.md)
+        add(qs, Difficulty.EASY,
+                "In which architectural pattern does data flow through a chain of processing steps, as in a compiler or a billing system?",
+                "Repository",
+                "Pipe and filter",
+                "Microkernel",
+                "Broker", 2);
+        add(qs, Difficulty.MEDIUM, "Which of these is a problem with incremental delivery, not an advantage?",
+                "Early increments act as a prototype that helps find requirements for later increments",
+                "The highest-priority services tend to get the most testing",
+                "Requirements aren't detailed until an increment is built, so it's hard to find the common facilities that all increments need",
+                "Customers get some working functionality earlier", 3);
+        add(qs, Difficulty.MEDIUM,
+                "According to the empirical thresholds in the lecture (Jones, 1996), what does a cyclomatic complexity above 50 mean?",
+                "Simple and easy to understand",
+                "Still manageable",
+                "High complexity",
+                "Practically untestable", 4);
+        add(qs, Difficulty.HARD,
+                "In the lecture's fee-calculation flow graph, full path coverage needs 24 paths, but full line coverage needs only 3. Why?",
+                "Line coverage only tests the paths that can actually be reached, and path coverage also counts the ones that can't",
+                "Line coverage only needs every statement to run at least once, while path coverage needs every possible combination of decision outcomes from entry to exit",
+                "Line coverage ignores branch nodes, so it only tests the main path through the graph",
+                "Path coverage counts each loop iteration as a separate path, and line coverage counts every loop only once", 2);
         return List.copyOf(qs);
     }
 

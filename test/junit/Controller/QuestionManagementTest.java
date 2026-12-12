@@ -163,8 +163,8 @@ class QuestionManagementTest {
     @DisplayName("with no questions.csv yet the built-in questions are listed, and just looking writes nothing")
     void viewingWithoutAFile() {
         logIn();
-        assertEquals(36, panel.getRowCount());
-        assertEquals("36 questions: 12 easy, 12 medium, 12 hard", panel.getSummary());
+        assertEquals(40, panel.getRowCount());
+        assertEquals("40 questions: 13 easy, 14 medium, 13 hard", panel.getSummary());
         assertTrue(panel.getNotice().contains("doesn't exist yet"), panel.getNotice());
         assertFalse(Files.exists(bankFile), "viewing never creates the file");
     }
@@ -196,18 +196,18 @@ class QuestionManagementTest {
     // ---- adding (FR-45) ----
 
     @Test
-    @DisplayName("adding a valid question: the file is created from the built-in bank plus it, id 37, and the next game uses it")
+    @DisplayName("adding a valid question: the file is created from the built-in bank plus it, id 41, and the next game uses it")
     void addQuestion() throws Exception {
         logIn();
         type("Which MVC part handles user input?", Difficulty.HARD, ANSWERS, 2);
         click(panel, "Add Question");
-        assertEquals("Question 37 was added. It is used from the next game.", panel.getMessage());
+        assertEquals("Question 41 was added. It is used from the next game.", panel.getMessage());
         List<Question> saved = fileQuestions();
-        assertEquals(37, saved.size());
-        assertEquals(BuiltInQuestions.all(), saved.subList(0, 36), "the built-in questions are kept");
-        assertEquals(new Question(37, "Which MVC part handles user input?", Difficulty.HARD, ANSWERS, 2), saved.get(36));
-        assertEquals(37, panel.getRowCount());
-        assertEquals("Question 37", panel.getFormTitle());
+        assertEquals(41, saved.size());
+        assertEquals(BuiltInQuestions.all(), saved.subList(0, 40), "the built-in questions are kept");
+        assertEquals(new Question(41, "Which MVC part handles user input?", Difficulty.HARD, ANSWERS, 2), saved.get(40));
+        assertEquals(41, panel.getRowCount());
+        assertEquals("Question 41", panel.getFormTitle());
 
         click(panel, "Log Out");
         Game game = start(app);
@@ -243,7 +243,7 @@ class QuestionManagementTest {
         logIn();
         type("First line\nsecond line", Difficulty.MEDIUM, ANSWERS, 0);
         click(panel, "Add Question");
-        assertEquals("First line second line", fileQuestions().get(36).text());
+        assertEquals("First line second line", fileQuestions().get(40).text());
     }
 
     // ---- editing (FR-46) ----
@@ -259,7 +259,7 @@ class QuestionManagementTest {
         click(panel, "Save Changes");
         assertEquals("Question 5 was saved. It is used from the next game.", panel.getMessage());
         List<Question> after = fileQuestions();
-        assertEquals(36, after.size());
+        assertEquals(40, after.size());
         assertEquals(new Question(5, "A requirement about response time is what kind of requirement?", Difficulty.MEDIUM,
                 List.of("Functional", "Domain", "Non-functional", "User story"), 2), after.get(4));
         List<Question> others = new ArrayList<>(after);
@@ -291,7 +291,7 @@ class QuestionManagementTest {
         of(JTextArea.class).get(0).setText("What are the four basic activities of the software process?");
         click(panel, "Save Changes");
         List<Question> after = fileQuestions();
-        assertEquals(36, after.size());
+        assertEquals(40, after.size());
         assertEquals("What are the four basic activities of the software process?", after.get(0).text());
     }
 
@@ -352,7 +352,7 @@ class QuestionManagementTest {
         click(panel, "Delete");
         bank.remove(10);
         assertEquals(bank, fileQuestions());
-        assertEquals(35, panel.getRowCount());
+        assertEquals(39, panel.getRowCount());
         assertEquals("Question 11 was deleted. The next game won't ask it.", panel.getMessage());
         assertEquals("New question", panel.getFormTitle());
     }
@@ -426,14 +426,14 @@ class QuestionManagementTest {
         new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
         Files.writeString(bankFile, Files.readString(bankFile) + "99,easy,Broken row\r\n", StandardCharsets.UTF_8);
         logIn();
-        assertTrue(panel.getNotice().contains("Line 38"), panel.getNotice());
+        assertTrue(panel.getNotice().contains("Line 42"), panel.getNotice());
         byte[] before = bytes();
         panel.selectRow(0);
         of(JTextArea.class).get(0).setText("Edited question?");
         answerYes = false;
         click(panel, "Save Changes");
         assertEquals(List.of("Rows that can't be read"), confirmations);
-        assertTrue(panel.getMessage().startsWith("Nothing was saved. Fix line 38"), panel.getMessage());
+        assertTrue(panel.getMessage().startsWith("Nothing was saved. Fix line 42"), panel.getMessage());
         assertArrayEquals(before, bytes());
 
         answerYes = true;
@@ -453,7 +453,7 @@ class QuestionManagementTest {
         click(panel, "Add Question");
         assertTrue(confirmations.isEmpty());
         assertTrue(Files.readString(bankFile).contains("99,easy,Broken row"));
-        assertEquals(new Question(100, "New question?", Difficulty.EASY, ANSWERS, 1), fileQuestions().get(36),
+        assertEquals(new Question(100, "New question?", Difficulty.EASY, ANSWERS, 1), fileQuestions().get(40),
                 "the new id is above the broken row's, so they never clash");
     }
 
@@ -528,7 +528,7 @@ class QuestionManagementTest {
         assertTrue(panel.getMessage().contains("is no longer in the question file")
                 && panel.getMessage().contains("press New"), panel.getMessage());
         assertArrayEquals(before, bytes());
-        assertEquals(35, panel.getRowCount());
+        assertEquals(39, panel.getRowCount());
     }
 
     @Test
@@ -622,9 +622,9 @@ class QuestionManagementTest {
 
         app = newApp();
         logIn();
-        assertEquals(36, panel.getRowCount());
+        assertEquals(40, panel.getRowCount());
         assertEquals(saved, app.adminController().shownQuestions());
-        assertEquals("Survives a restart?", panel.getCellText(35, 2));
+        assertEquals("Survives a restart?", panel.getCellText(39, 2));
     }
 
     @Test

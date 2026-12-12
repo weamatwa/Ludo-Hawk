@@ -21,28 +21,28 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** T2.7: the built-in question bank (FR-27, answer 58) and creating questions.csv from it when the file is missing. */
+/**
+ * T2.7 / T3.9: the built-in question bank (FR-27, answer 58) and creating questions.csv from it when the file is missing.
+ */
 class BuiltInQuestionsTest {
 
     private static final List<Question> BANK = BuiltInQuestions.all();
 
     @Test
-    @DisplayName("at least 30 questions, 12 of each level, all valid (FR-27, answer 58)")
+    @DisplayName("at least 30 questions: 40, 13 easy, 14 medium and 13 hard, all valid (FR-27, answer 58, T3.9)")
     void countsAndLevels() {
-        assertEquals(36, BANK.size());
+        assertEquals(40, BANK.size());
         assertTrue(BANK.size() >= 30);
         Map<Difficulty, Integer> perLevel = new EnumMap<>(Difficulty.class);
         for (Question q : BANK) {
             assertNull(q.problem(), "question " + q.id() + ": " + q.problem());
             perLevel.merge(q.level(), 1, Integer::sum);
         }
-        for (Difficulty level : Difficulty.values()) {
-            assertEquals(12, perLevel.get(level), level.toString());
-        }
+        assertEquals(Map.of(Difficulty.EASY, 13, Difficulty.MEDIUM, 14, Difficulty.HARD, 13), perLevel);
     }
 
     @Test
-    @DisplayName("ids 1 to 36, no question asked twice, four different answers and exactly one correct")
+    @DisplayName("ids 1 to 40, no question asked twice, four different answers and exactly one correct")
     void noDuplicates() {
         Set<String> texts = new HashSet<>();
         for (int i = 0; i < BANK.size(); i++) {
@@ -147,7 +147,7 @@ class BuiltInQuestionsTest {
         Game g = new Game(Difficulty.HARD, List.of(new Player("A", PlayerColor.GREEN), new Player("B", PlayerColor.RED)));
         g.start();
         g.useQuestions(BANK);
-        assertEquals(BANK, g.getQuestions(), "the game keeps all 36: none is filtered out as invalid");
+        assertEquals(BANK, g.getQuestions(), "the game keeps all 40: none is filtered out as invalid");
         for (Difficulty level : Difficulty.values()) {
             long squares = g.getBoard().getTrack().stream().filter(s -> s.getQuestionLevel() == level).count();
             long questions = BANK.stream().filter(q -> q.level() == level).count();

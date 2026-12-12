@@ -105,7 +105,7 @@ class QuestionBankEditTest {
         expected.remove(5);
         assertEquals(expected, file.load().records());
         Question next = file.add(Question.draft("New one?", Difficulty.HARD, BANK.get(0).answers(), 1));
-        assertEquals(37, next.id(), "a new question never reuses a deleted id while higher ids exist");
+        assertEquals(41, next.id(), "a new question never reuses a deleted id while higher ids exist");
     }
 
     @Test
@@ -180,7 +180,7 @@ class QuestionBankEditTest {
         byte[] before = Files.readAllBytes(file.getPath());
         Question q = BANK.get(0);
         QuestionBankException e = assertThrows(QuestionBankException.class, () -> file.update(q, edited(q, "Edited?"), false));
-        assertTrue(e.getMessage().contains("line 38"), e.getMessage());
+        assertTrue(e.getMessage().contains("line 42"), e.getMessage());
         assertArrayEquals(before, Files.readAllBytes(file.getPath()));
 
         file.update(q, edited(q, "Edited?"), true);
@@ -217,7 +217,7 @@ class QuestionBankEditTest {
         QuestionBankFile file = bankWith(BANK);
         file.update(BANK.get(0), edited(BANK.get(0), "Edited"), false);
         file.delete(BANK.get(1), false);
-        assertEquals(36, BuiltInQuestions.all().size());
+        assertEquals(40, BuiltInQuestions.all().size());
         assertEquals(BANK, BuiltInQuestions.all());
     }
 }
