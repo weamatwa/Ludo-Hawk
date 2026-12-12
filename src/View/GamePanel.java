@@ -248,19 +248,36 @@ public class GamePanel extends JPanel {
         }
         dieView.setValue(0);
         multiplierView.setValue(0);
-        boolean multiplier = dice.hasMultiplier();
-        multiplierBox.setVisible(multiplier);
-        if (multiplier) {
-            multiplierName = dice.multiplierName();
-            multiplierCaption.setText(multiplierName.toUpperCase(Locale.ROOT));
-        }
-        stepCaption.setText(multiplier ? "STEP" : "DIE");
+        showDiceRule(dice);
         rollInfo.clear();
         rollText = "";
         clearNews();
         clock.setText("00:00:00");
         revalidate();
         repaint();
+    }
+
+    /**
+     * Shows the dice of the next roll: the level's own, or for one roll the step die and the UltraBoost die that the
+     * UltraBoost surprise gives (FR-37). When the multiplier die changes, it is cleared, so a Boost value is never shown
+     * under the UltraBoost caption or the other way round.
+     */
+    public void showDiceRule(DiceStrategy dice) {
+        boolean multiplier = dice.hasMultiplier();
+        boolean changed = multiplier != multiplierBox.isVisible()
+                || multiplier && !dice.multiplierName().equals(multiplierName);
+        multiplierBox.setVisible(multiplier);
+        if (multiplier) {
+            multiplierName = dice.multiplierName();
+            multiplierCaption.setText(multiplierName.toUpperCase(Locale.ROOT));
+        }
+        stepCaption.setText(multiplier ? "STEP" : "DIE");
+        if (changed) {
+            multiplierView.setValue(0);
+            multiplierView.setToolTipText("Not rolled yet");
+            revalidate();
+            repaint();
+        }
     }
 
     public void setClock(String text) {
@@ -348,6 +365,16 @@ public class GamePanel extends JPanel {
         news.show(new String[] {player.getName(), (correct ? " answered right, " : " answered wrong, ") + result},
                 new boolean[] {true, false});
         news.setForeground(correct ? Theme.darker(Theme.GREEN, 0.15) : Theme.ERROR);
+        newsText = news.whole();
+    }
+
+    /**
+     * What a surprise did, in the turn card, in the purple of the surprise squares (FR-33): "Mor: back 3 squares".
+     * {@code player} is the one it happened to, so a piece sent back by an opponent names its owner.
+     */
+    public void showSurpriseNews(Player player, String text) {
+        news.show(new String[] {player.getName(), " " + text}, new boolean[] {true, false});
+        news.setForeground(SurpriseWindow.BAND);
         newsText = news.whole();
     }
 
@@ -460,6 +487,14 @@ public class GamePanel extends JPanel {
                 "There is no " + level.getCsvName() + " question in the question bank, so no question is asked.\n"
                         + "The piece stays where it is.",
                 "No question", JOptionPane.ERROR_MESSAGE);
+    }
+
+    /**
+     * Shows a surprise in the surprise window, to everyone at the computer (FR-33): which surprise came up for
+     * {@code playerName} and what it does. The game goes on once the window is closed.
+     */
+    public void showSurprise(String playerName, String name, String message) {
+        SurpriseWindow.show(this, "Surprise for " + playerName, name, message);
     }
 
     private static String squares(int n) {
