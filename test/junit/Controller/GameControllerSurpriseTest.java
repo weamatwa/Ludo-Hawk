@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import Model.AnswerResult;
 import Model.Board;
 import Model.BoostDice;
+import Model.DiceRoll;
 import Model.Die;
 import Model.Difficulty;
 import Model.Game;
@@ -279,6 +280,24 @@ class GameControllerSurpriseTest {
         Thread.sleep(400);
         SwingUtilities.invokeAndWait(() -> { });
         assertTrue(prompt.shown.isEmpty());
+    }
+
+    @Test
+    @DisplayName("JU-S13: after a roll whose step die shows 6, the turn text still says the 6 was rolled")
+    void testRollAgainTextAfterSix() {
+        assertEquals("Rolled a 6, roll again", GameController.rollAgainText(new DiceRoll(6, 2), false));
+    }
+
+    @Test
+    @DisplayName("JU-S14: a roll again owed for an earlier 6 doesn't claim the UltraBoost roll was a 6")
+    void testRollAgainTextNamesEarlierSix() {
+        assertEquals("Roll again for the earlier 6", GameController.rollAgainText(new DiceRoll(2, 4), false));
+    }
+
+    @Test
+    @DisplayName("JU-S15: a piece home with a roll again owed for an earlier 6 says so")
+    void testPieceHomeTextNamesEarlierSix() {
+        assertEquals("Piece home, roll again for the earlier 6", GameController.rollAgainText(new DiceRoll(3, 5), true));
     }
 
     // ---- helpers ----

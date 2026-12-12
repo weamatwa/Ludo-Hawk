@@ -246,7 +246,7 @@ public class GameController {
                 view.setSelectablePieces(Set.of());
                 view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
-                view.setTurn(player, "Rolled a 6, roll again");
+                view.setTurn(player, rollAgainText(game.getLastRoll(), false));
             }
             case ULTRA_BOOST_ROLL -> {
                 // one roll with the UltraBoost die, on every level (FR-37); the level's dice come back after it
@@ -396,6 +396,21 @@ public class GameController {
         walk(piece, path, () -> showOutcome(player));
     }
 
+    /**
+     * The turn text when the same player rolls again. Usually the last roll was a 6 (FR-11). After an UltraBoost
+     * surprise roll that isn't a 6, the model may still owe the roll again from the 6 rolled before it (D2, not yet
+     * confirmed): then the text names that earlier 6, since the dice on screen show the UltraBoost roll.
+     *
+     * @param pieceHome whether the move that just ended brought a piece home
+     */
+    static String rollAgainText(DiceRoll lastRoll, boolean pieceHome) {
+        boolean earlierSix = lastRoll != null && !lastRoll.isSix();
+        if (pieceHome) {
+            return earlierSix ? "Piece home, roll again for the earlier 6" : "Piece home, roll again";
+        }
+        return earlierSix ? "Roll again for the earlier 6" : "Rolled a 6, roll again";
+    }
+
     /** The surprise's name, as the surprise window and the turn card show it. */
     static String surpriseName(Surprise surprise) {
         return switch (surprise) {
@@ -444,7 +459,7 @@ public class GameController {
                 view.setSelectablePieces(Set.of());
                 view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
-                view.setTurn(player, "Piece home, roll again");
+                view.setTurn(player, rollAgainText(game.getLastRoll(), true));
             }
             case PLAYER_FINISHED -> pause(player, "Finished, " + ResultsPanel.ordinal(player.getPlace()) + " place");
             case GAME_OVER -> {
