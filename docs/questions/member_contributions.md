@@ -1,4 +1,4 @@
-# Question bank: question sets and contributions (T2.7)
+# Question bank: question sets and contributions (T2.7, T3.9)
 
 This file records how the T2.7 question bank was prepared and how its question sets are split between the members. It is separate from `questions.csv` and from `src/Model/BuiltInQuestions.java`, and it doesn't change the CSV format.
 
@@ -62,3 +62,18 @@ The first plan for T2.7 said every member would write at least 8 questions. The 
 | 02.12.2026 | Centralized integration through Fawzi; no per-member GitHub commits required | Team |
 | 02.12.2026 | The team reported all four subtasks complete (members sent questions to Fawzi). Not verified: no member questions were supplied | Team-reported |
 | 02.12.2026 | AI-assisted drafting of the whole bank from the lectures is authorized. The four subtasks are task allocations for review, not personal authorship | Team instruction |
+
+## Iteration 3: questions written by the members (T3.9)
+
+In Iteration 3 each member wrote one question, and the team approved all four. They are in the game exactly as approved, as ids 37 to 40 after the 36 T2.7 questions, and the bank now has 40 questions: 13 easy, 14 medium and 13 hard. Unlike the T2.7 sets, these are personal authorship. Fawzi integrated them on `iteration2/fawzi` (T3.9). As in T2.7, the commit author shows who integrated them, not who wrote them.
+
+| Id | Level | Author | Lecture, slide |
+|---|---|---|---|
+| 37 | Easy | Weam Atwa | L4, slide 66 |
+| 38 | Medium | Mohammed Majdoub | L1, slide 41 |
+| 39 | Medium | Fawzi Saied Ahmad | L6, slide 24 |
+| 40 | Hard | Samir Elias | L6, slides 20-21, 23 |
+
+The full questions, their correct answers, the authors' explanations and the slide check are in [question_sources.md](question_sources.md).
+
+**An existing questions.csv isn't changed:** the game only creates questions.csv from the built-in questions when the file is missing, and never overwrites a file that is there. A questions.csv made by an earlier version keeps its 36 questions. To get all 40, delete that file before starting the game (it is created again), or add the four questions from the management screen.
