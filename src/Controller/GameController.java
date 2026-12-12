@@ -179,9 +179,13 @@ public class GameController {
         this.leaveConfirm = confirm;
     }
 
+    /**
+     * Rolls for the current player. Not while a move is still being shown (its walk, or the question or surprise window
+     * it led to): the model may already have passed the turn, but on screen it hasn't passed yet.
+     */
     void roll() {
         Player player = game.getCurrentPlayer();
-        if (!game.canRoll(player) || passTimer.isRunning()) {
+        if (!game.canRoll(player) || passTimer.isRunning() || holding || choosingOpponent) {
             return;
         }
         game.roll(player);
@@ -298,12 +302,51 @@ public class GameController {
             }
         }
         Piece piece = game.getSurprisePiece();
+        int from = piece.getSteps();
         holding = true;
         game.takeSurprise(player);
-        String message = "No opponent has a piece that can go back, so nothing happens.";
+        String message;
+        String news;
+        List<Cell> path = List.of();
+        Runnable arrived = () -> showOutcome(player);
+        switch (surprise) {
+            case GO_TO_FINISH -> {
+                message = "The piece goes straight to the finish.";
+                news = "'s piece went straight to the finish";
+                // one jump, not a walk around the whole board: the surprise skips the way there (FR-34)
+                path = List.of(cellAt(piece, from), cellAt(piece, piece.getSteps()));
+                arrived = () -> showPieceHome(player);
+            }
+            case BACK_TO_CASTLE -> {
+                message = "The piece goes back to " + player.getName() + "'s castle.";
+                news = "'s piece went back to the castle";
+            }
+            case BACK_THREE -> {
+                int back = from - piece.getSteps();
+                if (back == 3) {
+                    message = "The piece goes back 3 squares.";
+                } else if (back == 0) {
+                    message = "The piece can't go back, so it stays where it is.";
+                } else {
+                    message = "The piece can go back only " + squares(back) + ".";
+                }
+                news = back == 0 ? "'s piece can't go back" : "'s piece goes back " + squares(back);
+                if (back > 0) {
+                    path = game.getBoard().path(piece.getColor(), from, piece.getSteps());
+                }
+            }
+            default -> {
+                message = "No opponent has a piece that can go back, so nothing happens.";
+                news = ": no opponent piece can go back";
+            }
+        }
         surprisePrompt.show(player, surprise, message);
-        view.showSurpriseNews(player, ": no opponent piece can go back");
-        walk(piece, List.of(), () -> showOutcome(player));
+        view.showSurpriseNews(player, news);
+        walk(piece, path, arrived);
+    }
+
+    private Cell cellAt(Piece piece, int steps) {
+        return game.getBoard().cellAt(piece.getColor(), steps);
     }
 
     /**
@@ -529,6 +572,7 @@ public class GameController {
             }
             case QUESTION_ANSWERED -> view.showAnswerNews(event.player(), event.answer().correct(),
                     event.answer().moved());
+            case BACK_IN_CASTLE -> view.refreshPieces();
             default -> {
                 // turns, moves, questions, pieces home and places are shown by the turn card as the turn goes on
             }
