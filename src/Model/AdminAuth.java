@@ -14,6 +14,8 @@ import java.time.Instant;
  * starting the game again clears it (the SRS doesn't ask for more).
  * <p>
  * A wrong username and a wrong password give the same result, and the result never holds the password.
+ * <p>
+ * Spaces before and after the username are ignored; spaces inside it, letter case and the password are not changed.
  */
 public class AdminAuth {
 
@@ -81,7 +83,9 @@ public class AdminAuth {
         if (!account.ok()) {
             return new Attempt(Result.UNAVAILABLE, 0, account.error());
         }
-        if (account.credential().matches(username, password)) {
+        // Spaces typed before or after the username are dropped, so "test " is the admin "test". The password is
+        // used exactly as typed.
+        if (account.credential().matches(username.trim(), password)) {
             failures = 0;
             loggedIn = true;
             return new Attempt(Result.LOGGED_IN, 0, null, account.warning());
