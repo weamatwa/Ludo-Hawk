@@ -167,6 +167,15 @@ class AdminFlowTest {
     }
 
     @Test
+    @DisplayName("spaces typed around the username on the login screen are ignored: \" test \" / test123 logs in")
+    void usernameSpacesIgnored() {
+        click(app.menuPanel(), "Manage Questions");
+        logIn(" test ", "test123");
+        assertTrue(app.isShowing(AppController.ADMIN));
+        assertDoesNotThrow(app.adminController()::requireAdmin);
+    }
+
+    @Test
     @DisplayName("test / test123 opens management; Log Out goes to the menu and ends the login; coming back asks again")
     void logInAndOut() {
         click(app.menuPanel(), "Manage Questions");
