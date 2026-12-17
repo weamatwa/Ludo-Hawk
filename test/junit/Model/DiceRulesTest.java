@@ -168,6 +168,40 @@ class DiceRulesTest {
         assertEquals(face, new UltraBoostDice(fixed(6, 4), fixed(6, face)).roll().multiplier());
     }
 
+    // ---- boundaries of one roll (T3.11, Samir): the step die is 1 to 6, the multiplier 0 (none, Easy) to 6
+
+    @ParameterizedTest(name = "step die {0}")
+    @ValueSource(ints = {0, 7, -1})
+    @DisplayName("a roll with the step die outside 1 to 6 is refused")
+    void stepOutsideTheDieIsRefused(int step) {
+        assertThrows(IllegalArgumentException.class, () -> new DiceRoll(step));
+    }
+
+    @ParameterizedTest(name = "step die {0}")
+    @ValueSource(ints = {1, 6})
+    @DisplayName("the lowest and highest step die values are a valid roll without a multiplier")
+    void stepBoundariesAreAccepted(int step) {
+        DiceRoll roll = new DiceRoll(step);
+        assertEquals(step, roll.step());
+        assertFalse(roll.hasMultiplier());
+    }
+
+    @ParameterizedTest(name = "multiplier {0}")
+    @ValueSource(ints = {-1, 7})
+    @DisplayName("a roll with a multiplier below 0 or above 6 is refused")
+    void multiplierOutsideTheRangeIsRefused(int multiplier) {
+        assertThrows(IllegalArgumentException.class, () -> new DiceRoll(3, multiplier));
+    }
+
+    @ParameterizedTest(name = "multiplier {0}")
+    @ValueSource(ints = {0, 1, 6})
+    @DisplayName("multiplier 0 (Easy, none), 1 and 6 are accepted")
+    void multiplierBoundariesAreAccepted(int multiplier) {
+        DiceRoll roll = new DiceRoll(3, multiplier);
+        assertEquals(multiplier, roll.multiplier());
+        assertEquals(multiplier != DiceRoll.NO_MULTIPLIER, roll.hasMultiplier());
+    }
+
     @Test
     @DisplayName("Boost and UltraBoost refuse a multiplier die with the wrong number of faces")
     void wrongMultiplierDieIsRefused() {
