@@ -106,6 +106,21 @@ class ForcedSquareTest {
         assertEquals(RED_SQUARE, pushed.move().to(), "test setup: red's piece is pushed onto red's square");
     }
 
+    @Test
+    @DisplayName("D1-11 (step die): a 6 on the step die of Move Opponent Back gives no extra roll; the turn passes")
+    void stepDieSixGivesNoExtraRoll() {
+        put(green, 1, GREEN_SURPRISE - 3);
+        put(red, 1, 15);
+        surprises.add(Surprise.MOVE_OPPONENT_BACK);
+        stepDie(3, 6);
+        game.roll(green);
+        move(green, 1);
+        OpponentMove pushed = game.moveOpponentBack(green, red.getPiece(1));
+        assertEquals(6, pushed.rolled(), "test setup: the step die shows a 6");
+        assertFalse(game.canRoll(green), "no roll again for the 6 of the step die");
+        assertSame(red, game.getCurrentPlayer());
+    }
+
     private long count(GameEvent.Type type) {
         return events.stream().filter(e -> e.type() == type).count();
     }
