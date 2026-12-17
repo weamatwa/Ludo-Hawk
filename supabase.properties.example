@@ -1,0 +1,16 @@
+# Copy this file to supabase.properties next to LudoHawk.jar and fill in the two lines marked below.
+# supabase.properties itself is not committed (see .gitignore).
+#
+# Only the PUBLISHABLE key goes here (Supabase dashboard > Project Settings > API Keys > Publishable key,
+# it starts with sb_publishable_). Never put a secret or service-role key, a database password or the
+# admin's password in this file: the game refuses a secret key.
+
+url=https://itogfeqnmalrdorqsgla.supabase.co
+# fill in:
+publishable_key=sb_publishable_REPLACE_ME
+
+# The username typed on the game's admin login screen, and the email of the Supabase Auth user it logs in as.
+# The password is checked by Supabase Auth; it is never stored by the game.
+admin_username=test
+# fill in:
+admin_email=REPLACE_ME@example.com

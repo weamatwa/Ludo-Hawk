@@ -10,6 +10,7 @@ import Model.HistoryFile;
 import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionBankFile;
+import Model.QuestionStore;
 import Model.SurpriseSource;
 import View.AdminLoginPanel;
 import View.AdminPanel;
@@ -53,7 +54,7 @@ public class AppController {
     private final GameController gameController;
     private final HistoryController history;
     private final AdminController admin;
-    private final QuestionBankFile questionBank;
+    private final QuestionStore questionBank;
     private Consumer<String> questionFileWarnings = gamePanel::showQuestionFileWarning;
     /** Where history saves run: a thread of their own, so the window never waits for the disk (CR-9). */
     private Executor saveThread = save -> new Thread(save, "history save").start();
@@ -83,7 +84,7 @@ public class AppController {
     }
 
     /** And their own question bank file, so a game's question squares ask from known questions. */
-    AppController(HistoryFile historyFile, AdminAuth adminAuth, QuestionBankFile questionBank) {
+    AppController(HistoryFile historyFile, AdminAuth adminAuth, QuestionStore questionBank) {
         this.questionBank = questionBank;
         history = new HistoryController(historyFile);
         frame.addScreen(MENU, menu);

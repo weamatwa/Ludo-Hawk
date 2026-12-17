@@ -35,7 +35,7 @@ import java.util.List;
  * <p>
  * The file is read and written by the shared steps of {@link CsvFileStore}; this class supplies the question format.
  */
-public class QuestionBankFile extends CsvFileStore<Question, QuestionBankException> {
+public class QuestionBankFile extends CsvFileStore<Question, QuestionBankException> implements QuestionStore {
 
     public static final String FILE_NAME = "questions.csv";
 
@@ -49,12 +49,19 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         super(path, "question file", "question");
     }
 
+    /** The file's name, like questions.csv. */
+    @Override
+    public String name() {
+        return getPath().getFileName().toString();
+    }
+
     /** questions.csv next to the jar, or in the working folder when running from the classes (NFR-09). */
     public static Path defaultPath() {
         return besideTheJar(FILE_NAME);
     }
 
     /** Reads every valid question in the file, in file order. A missing or empty file means no questions yet. */
+    @Override
     public Rows<Question> load() {
         return read();
     }
@@ -69,6 +76,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      * @throws QuestionBankException if the file was missing and couldn't be created (for example, the folder can't be
      *     written to; the message then says so in plain words); nothing is left behind
      */
+    @Override
     public boolean createIfMissing(List<Question> questions) throws QuestionBankException {
         if (!isMissing()) {
             return false;
@@ -124,11 +132,13 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
     }
 
     /** Whether there is no question file yet (nothing at all at its path). */
+    @Override
     public boolean isMissing() {
         return !Files.exists(getPath(), LinkOption.NOFOLLOW_LINKS);
     }
 
     /** Adds a question at the end of the file and returns it with its new id. An invalid question isn't saved (FR-45). */
+    @Override
     public Question add(Question question) throws QuestionBankException {
         if (question == null) {
             throw new IllegalArgumentException("no question to add");
@@ -146,6 +156,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      *
      * @return the question as saved
      */
+    @Override
     public Question update(Question shown, Question edited, boolean dropUnreadableRows) throws QuestionBankException {
         if (shown == null || edited == null) {
             throw new IllegalArgumentException("no question to change");
@@ -175,6 +186,7 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
      * {@link #update(Question, Question, boolean)}. The delete is refused, and the file isn't changed, if fewer than
      * {@link #MINIMUM_QUESTIONS} questions would be left, or none of the question's level (answer 82).
      */
+    @Override
     public void delete(Question shown, boolean dropUnreadableRows) throws QuestionBankException {
         if (shown == null) {
             throw new IllegalArgumentException("no question to delete");

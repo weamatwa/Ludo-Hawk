@@ -7,6 +7,7 @@ import Model.Difficulty;
 import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionBankFile;
+import Model.QuestionStore;
 import View.AdminLoginPanel;
 import View.AdminPanel;
 import java.io.IOException;
@@ -43,7 +44,7 @@ public class AdminController {
     }
 
     private final AdminAuth auth;
-    private final QuestionBankFile bank;
+    private final QuestionStore bank;
     private final AdminLoginPanel login;
     private final AdminPanel panel;
     private final Consumer<String> showScreen;
@@ -66,7 +67,7 @@ public class AdminController {
     /** The question open in the form, as it was shown, or null for a new question. */
     private Question editing;
 
-    AdminController(AdminAuth auth, QuestionBankFile bank, AdminLoginPanel login, AdminPanel panel,
+    AdminController(AdminAuth auth, QuestionStore bank, AdminLoginPanel login, AdminPanel panel,
             Consumer<String> showScreen, Runnable toMenu) {
         this.auth = auth;
         this.bank = bank;
@@ -217,7 +218,7 @@ public class AdminController {
      */
     void reload() {
         requireAdmin();
-        String fileName = bank.getPath().getFileName().toString();
+        String fileName = bank.name();
         if (bank.isMissing()) {
             shown = BuiltInQuestions.all();
             unreadableLines = List.of();
@@ -457,7 +458,7 @@ public class AdminController {
         if (!fileProblem) {
             return e.getMessage();
         }
-        String name = bank.getPath().getFileName().toString();
+        String name = bank.name();
         return e.getMessage() + " Close " + name + " if it is open in another program such as Excel, check that " + name
                 + ", " + name + ".bak and their folder aren't read-only, then try again.";
     }

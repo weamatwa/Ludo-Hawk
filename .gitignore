@@ -49,3 +49,7 @@ questions.csv.bak
 questions.csv.lock
 questions.csv.dropped.txt
 questions*.tmp
+
+# Supabase settings of each copy (publishable key and admin email); see supabase.properties.example
+supabase.properties
+.env
