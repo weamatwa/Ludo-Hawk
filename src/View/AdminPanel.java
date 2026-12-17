@@ -58,6 +58,8 @@ public class AdminPanel extends JPanel {
     private final JLabel account = new JLabel("Logged in as the administrator. Log out when you're done.");
     private final JLabel count = new JLabel(" ");
     private final RoundButton logOutButton = new RoundButton("Log Out", false);
+    /** Reads the questions again; with the online database it is also how to try again after a failed connection. */
+    private final RoundButton reloadButton = new RoundButton("Reload", false);
     private final JLabel notice = new WrapLabel("");
 
     private final Rows model = new Rows();
@@ -74,6 +76,9 @@ public class AdminPanel extends JPanel {
     private final RoundButton deleteButton = new RoundButton("Delete", false);
     private final RoundButton saveButton = new RoundButton("Add Question", true);
     private String messageText = "";
+    /** Whether the form shows a question to edit, so Delete can come back after a busy spell. */
+    private boolean formEditing;
+    private boolean busy;
 
     public AdminPanel() {
         super(new BorderLayout());
@@ -122,6 +127,8 @@ public class AdminPanel extends JPanel {
         left.add(info);
         JPanel right = new JPanel(new GridBagLayout());
         right.setOpaque(false);
+        right.add(reloadButton);
+        right.add(Box.createHorizontalStrut(8));
         right.add(logOutButton);
         header.add(left, BorderLayout.CENTER);
         header.add(right, BorderLayout.EAST);
@@ -312,7 +319,8 @@ public class AdminPanel extends JPanel {
             }
         }
         saveButton.setText(editing ? "Save Changes" : "Add Question");
-        deleteButton.setEnabled(editing);
+        formEditing = editing;
+        deleteButton.setEnabled(editing && !busy);
         if (!editing) {
             table.clearSelection();
         }
@@ -372,6 +380,34 @@ public class AdminPanel extends JPanel {
     }
 
     // ---- for the controller and the tests ----
+
+    /**
+     * While the online database is asked, the list and the buttons that change it wait; Log Out still works. False
+     * puts them back as they were.
+     */
+    public void setBusy(boolean busy) {
+        this.busy = busy;
+        newButton.setEnabled(!busy);
+        saveButton.setEnabled(!busy);
+        reloadButton.setEnabled(!busy);
+        deleteButton.setEnabled(!busy && formEditing);
+        table.setEnabled(!busy);
+        if (busy) {
+            showMessage("Working with the online question database...", false);
+        }
+    }
+
+    public boolean isBusy() {
+        return busy;
+    }
+
+    public boolean isSaveEnabled() {
+        return saveButton.isEnabled();
+    }
+
+    public void onReload(ActionListener listener) {
+        reloadButton.addActionListener(listener);
+    }
 
     public void onLogOut(ActionListener listener) {
         logOutButton.addActionListener(listener);

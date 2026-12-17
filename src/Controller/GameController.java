@@ -184,7 +184,7 @@ public class GameController {
      * it led to): the model may already have passed the turn, but on screen it hasn't passed yet.
      */
     void roll() {
-        Player player = game.getCurrentPlayer();
+        Player player = game.getActingPlayer();
         if (!game.canRoll(player) || passTimer.isRunning() || holding || choosingOpponent) {
             return;
         }
@@ -193,7 +193,7 @@ public class GameController {
     }
 
     void pieceChosen(Piece piece) {
-        Player player = game.getCurrentPlayer();
+        Player player = game.getActingPlayer();
         if (choosingOpponent) {
             opponentChosen(player, piece);
             return;
@@ -221,16 +221,21 @@ public class GameController {
         }
     }
 
-    /** Tells the player what their roll or move led to. */
+    /**
+     * Tells the player what their roll or move led to. A question, surprise or roll that waits is for the acting player:
+     * the owner of a piece another player's surprise pushed onto a special square plays it (D1), then the player who
+     * pushed it carries on.
+     */
     private void showOutcome(Player player) {
         TurnOutcome outcome = game.getOutcome();
         view.refreshPieces();
         if (game.getMissingQuestionLevel() != null) {
             prompt.showNoQuestion(player, game.getMissingQuestionLevel());
         }
+        Player acting = game.getActingPlayer();
         switch (outcome) {
-            case QUESTION -> askQuestion(player);
-            case SURPRISE -> takeSurprise(player);
+            case QUESTION -> askQuestion(acting);
+            case SURPRISE -> takeSurprise(acting);
             case MUST_MOVE -> {
                 Set<Piece> pieces = game.getLegalMoves().stream().map(Move::piece).collect(Collectors.toSet());
                 Map<Piece, Cell> targets = new HashMap<>();
@@ -240,20 +245,20 @@ public class GameController {
                 view.setMoveTargets(targets);
                 view.setSelectablePieces(pieces);
                 view.setRollEnabled(false);
-                view.setTurn(player, moveChoice(game.getLegalMoves()));
+                view.setTurn(acting, moveChoice(game.getLegalMoves()));
             }
             case ROLL_AGAIN -> {
                 view.setSelectablePieces(Set.of());
                 view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
-                view.setTurn(player, rollAgainText(game.getLastRoll(), false));
+                view.setTurn(acting, rollAgainText(game.getLastRoll(), false));
             }
             case ULTRA_BOOST_ROLL -> {
                 // one roll with the UltraBoost die, on every level (FR-37); the level's dice come back after it
                 view.setSelectablePieces(Set.of());
                 view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
-                view.setTurn(player, "UltraBoost roll: roll the dice");
+                view.setTurn(acting, "UltraBoost roll: roll the dice");
             }
             case NO_MOVE -> pause(player, "No move, turn passes");
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
@@ -270,7 +275,8 @@ public class GameController {
         view.setSelectablePieces(Set.of());
         view.setMoveTargets(Map.of());
         view.setRollEnabled(false);
-        view.setTurn(player, "Answer the " + game.getPendingQuestion().level().getCsvName() + " question");
+        view.setTurn(player, "Answer the " + game.getPendingQuestion().level().getCsvName() + " question"
+                + pushedBy(player));
         int chosen = prompt.ask(player, game.getPendingQuestion());
         holding = true;
         AnswerResult result = game.answer(player, chosen);
@@ -297,7 +303,7 @@ public class GameController {
         view.setSelectablePieces(Set.of());
         view.setMoveTargets(Map.of());
         view.setRollEnabled(false);
-        view.setTurn(player, "Surprise: " + surpriseName(surprise));
+        view.setTurn(player, "Surprise: " + surpriseName(surprise) + pushedBy(player));
         if (surprise == Surprise.MOVE_OPPONENT_BACK) {
             List<Piece> pieces = game.getMovableOpponentPieces();
             if (!pieces.isEmpty()) {
@@ -345,7 +351,11 @@ public class GameController {
             }
             case LOSE_TURN -> {
                 // the model decides what is lost (FR-36); this only says it
-                if (game.losesNextTurn(player)) {
+                if (game.losesNextTurn(player) && game.getOutcome() == TurnOutcome.ROLL_AGAIN) {
+                    // the team's reading of D5: the roll again for the 6 stays, the next regular turn is lost
+                    message = player.getName() + " still rolls again for the 6, then misses their next turn.";
+                    news = " rolls again for the 6, then will miss their next turn";
+                } else if (game.losesNextTurn(player)) {
                     message = player.getName() + " misses their next turn.";
                     news = " will miss their next turn";
                 } else {
@@ -367,6 +377,15 @@ public class GameController {
         surprisePrompt.show(player, surprise, message);
         view.showSurpriseNews(player, news);
         walk(piece, path, arrived);
+    }
+
+    /**
+     * Said after the question or surprise of a piece another player's surprise pushed onto the square (D1): the owner
+     * plays it while the turn is still the other player's. Empty on the player's own turn.
+     */
+    private String pushedBy(Player acting) {
+        Player turn = game.getCurrentPlayer();
+        return acting == turn ? "" : " (piece pushed in " + turn.getName() + "'s turn)";
     }
 
     private Cell cellAt(Piece piece, int steps) {
@@ -459,7 +478,7 @@ public class GameController {
                 view.setSelectablePieces(Set.of());
                 view.showDiceRule(game.getNextDice());
                 view.setRollEnabled(true);
-                view.setTurn(player, rollAgainText(game.getLastRoll(), true));
+                view.setTurn(game.getActingPlayer(), rollAgainText(game.getLastRoll(), game.getActingPlayer() == player));
             }
             case PLAYER_FINISHED -> pause(player, "Finished, " + ResultsPanel.ordinal(player.getPlace()) + " place");
             case GAME_OVER -> {

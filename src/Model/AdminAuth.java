@@ -31,7 +31,10 @@ public class AdminAuth {
         BLANK,
         /** Too many wrong logins: wait {@link Attempt#secondsLeft()} seconds. */
         LOCKED,
-        /** The admin file can't be used; see {@link Attempt#problem()}. Not counted as a wrong login. */
+        /**
+         * The login couldn't be checked: the admin file can't be used, or the online database can't be reached; see
+         * {@link Attempt#problem()}. Not counted as a wrong login.
+         */
         UNAVAILABLE
     }
 
@@ -46,7 +49,7 @@ public class AdminAuth {
         }
     }
 
-    private final AdminAccountFile file;
+    private final AdminVerifier verifier;
     private final Clock clock;
     private int failures;
     private Instant lockedUntil;
@@ -58,7 +61,15 @@ public class AdminAuth {
 
     /** The tests pass a clock they move by hand, so the lockout is tested without waiting. */
     public AdminAuth(AdminAccountFile file, Clock clock) {
-        this.file = file;
+        this(AdminVerifier.of(file), clock);
+    }
+
+    /**
+     * The same rules with another check of the username and password, like Supabase Auth
+     * ({@link SupabaseAdminVerifier}).
+     */
+    public AdminAuth(AdminVerifier verifier, Clock clock) {
+        this.verifier = verifier;
         this.clock = clock;
     }
 
@@ -79,16 +90,16 @@ public class AdminAuth {
         if (username == null || username.isBlank() || password == null || password.length == 0) {
             return new Attempt(Result.BLANK, 0, null);
         }
-        AdminAccountFile.Loaded account = file.load();
-        if (!account.ok()) {
-            return new Attempt(Result.UNAVAILABLE, 0, account.error());
-        }
         // Spaces typed before or after the username are dropped, so "test " is the admin "test". The password is
         // used exactly as typed.
-        if (account.credential().matches(username.trim(), password)) {
+        AdminVerifier.Verification checked = verifier.verify(username.trim(), password);
+        if (checked.kind() == AdminVerifier.Kind.UNAVAILABLE) {
+            return new Attempt(Result.UNAVAILABLE, 0, checked.problem());
+        }
+        if (checked.kind() == AdminVerifier.Kind.RIGHT) {
             failures = 0;
             loggedIn = true;
-            return new Attempt(Result.LOGGED_IN, 0, null, account.warning());
+            return new Attempt(Result.LOGGED_IN, 0, null, checked.warning());
         }
         failures++;
         if (failures >= MAX_FAILURES) {
@@ -111,6 +122,7 @@ public class AdminAuth {
     /** Ends the login. Leaving management does this, so coming back needs a new login (FR-48). */
     public synchronized void logOut() {
         loggedIn = false;
+        verifier.endSession();
     }
 
     /**

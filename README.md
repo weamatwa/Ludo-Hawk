@@ -17,13 +17,17 @@ outside the PC's code page (for example a Hebrew folder name on an English Windo
    folder the launcher can't open by full path, and it says so if Java is missing.
 3. From a terminal in the project folder: `java -jar LudoHawk.jar`
 
-**Admin login** (Manage Questions on the main menu): username `test`, password `test123`. There is one predefined
-administrator and no registration. After 5 wrong logins in a row, logging in is blocked for 60 seconds.
+**Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
+them for every new medium or hard game and can't start one without them (it offers Retry); an easy game has no
+question squares and starts offline too. `supabase.properties` next to `LudoHawk.jar` tells the game where the
+database is; it holds only the project's publishable key, which is meant to be shipped in an app.
+
+**Admin login** (Manage Questions on the main menu): username `test`; the password is the one of the team's Supabase
+admin account, given with the submission. The password is checked by Supabase Auth. There is one administrator and no
+registration. After 5 wrong logins in a row, logging in is blocked for 60 seconds.
 
 **Files the game creates**, always next to `LudoHawk.jar` (not in the folder Java was started from):
-- `questions.csv` - when the first game starts, filled with the 40 built-in questions if it isn't there yet
 - `history.csv` - when the first game is finished; one row per finished game
-- `admin.txt` - at the first admin login attempt; holds only a salted hash of the password
 
 If saving a finished game fails (for example while `history.csv` is open in Excel), the results screen says why and
 offers Retry.
@@ -58,29 +62,34 @@ game went into (hover for the full path). A game that is left before the end isn
 
 ## Question bank
 
-The questions asked on question squares are kept in `questions.csv` next to `LudoHawk.jar`, in UTF-8. If the file
-isn't there when a game starts, it is created with the 40 built-in questions from the course lectures (13 easy,
-14 medium, 13 hard);
-an existing file is never replaced. The file is read again for every new game. If it can't be read, the game says so
-when it starts. When editing it in Excel, keep every question on one line and save it as "CSV UTF-8". The lecture and
-slide behind each built-in question are listed in `docs/questions/question_sources.md`.
+Since 17.12.2026 the questions are kept online, in the table `questions` of the team's Supabase PostgreSQL database
+(project `ludo-hawk`). It starts with the 40 questions from the course lectures (13 easy, 14 medium, 13 hard), imported
+by `supabase/seed/questions_seed.sql`; `supabase/seed/questions_seed_40.csv` is the same bank as a backup, in the
+format of iteration 2's `questions.csv`. The game reads the table again for every new game. When the database can't be
+reached, the game says so and offers Retry; it never uses a local file instead. How the database is set up, and how
+to recreate it, is in `supabase/README.md`. The lecture and slide behind each question are listed in
+`docs/questions/question_sources.md`.
 
 ## Question management login
 
-Manage Questions on the main menu asks for the administrator login. There is one predefined administrator,
-and no way to register another. Its account is kept in `admin.txt` next to `LudoHawk.jar`, created the first
-time someone tries to log in. The file holds only a salted PBKDF2-HMAC-SHA256 hash of the password, never the
-password. If the file is damaged, logging in is refused until it is fixed; it is never silently replaced.
-After 5 wrong logins in a row, logging in is blocked for 60 seconds. Leaving the management screen logs out.
+Manage Questions on the main menu asks for the administrator login. There is one administrator, and no way to
+register another. The username `test` stands for the admin's Supabase Auth account (its email is set in
+`supabase.properties`), and Supabase Auth checks the password; the game never stores it. Spaces typed around the
+username are ignored, the password is used exactly as typed. After 5 wrong logins in a row, logging in is blocked for
+60 seconds. The login gives a short-lived access token, kept in memory only and renewed while the screen is open;
+leaving the management screen logs out and forgets it. Without a connection the login says so, and that doesn't count
+as a wrong try. (Iteration 2 kept the account in `admin.txt`; that code is kept for the tests.)
 
 ## Managing questions
 
 After logging in, the management screen lists every question with its level and correct answer. Select one to see
 its four answers and edit it, or press New to add a question. A question needs text, a level, four different answers
 and one marked as correct; otherwise it isn't saved and the screen says why. Delete asks first, and it is refused if
-the bank would drop below 30 questions or lose its last question of a level. Every change is saved to `questions.csv`
-at once (the previous version is kept as `questions.csv.bak`) and is used from the next game; a game already started
-keeps its questions.
+the bank would drop below 30 questions or lose its last question of a level. Every change is saved to the online
+database at once and is used from the next game; a game already started keeps its questions. While a change is being
+saved, the screen waits and says so; if it fails, it says that nothing was saved and keeps what was typed. Reload reads
+the list again. Only the admin can change questions: the database's row level security refuses a change from anyone
+else, whatever program sends it.
 
 ## Tests
 
@@ -101,3 +110,4 @@ The code follows MVC, as the course requires:
 - `src/View` - Swing screens, no game logic in here
 - `src/Controller` - takes the user's actions, calls the model, updates the screens
 - `test` - rule tests, run with `test.bat` / `test.sh`
+- `supabase` - the online question database: migration, seed and admin scripts (see `supabase/README.md`)

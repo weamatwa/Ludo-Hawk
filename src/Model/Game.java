@@ -3,8 +3,10 @@ package Model;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,8 +31,26 @@ public class Game {
     /**
      * Open question for the course staff (D5): when a player gets {@link Surprise#LOSE_TURN} after a 6, the roll again
      * is cancelled (FR-36). Whether the next regular turn is lost too isn't confirmed. Until it is, it isn't lost.
+     * Used only by {@link LoseTurnAfterSix#CANCEL_EXTRA_ROLL}.
      */
     private static final boolean LOSES_NEXT_TURN_AFTER_SIX = false;
+
+    /**
+     * What {@link Surprise#LOSE_TURN} does after a 6 (D5). The staff's answers 57 and 95 (ANSWERS.xlsx, Sheet1 B57 and
+     * B95) say the extra roll is cancelled: {@link #CANCEL_EXTRA_ROLL}, the behaviour before 17.12.2026. The team chose
+     * {@link #KEEP_EXTRA_ROLL} on 17.12.2026 instead. To follow the staff's answer, set {@link #LOSE_TURN_AFTER_SIX}
+     * back to {@link #CANCEL_EXTRA_ROLL}; nothing else has to change. The tests set the rule of one game with
+     * {@link #setLoseTurnAfterSix}, so both readings stay tested.
+     */
+    enum LoseTurnAfterSix {
+        /** The extra roll for the 6 is lost; the next regular turn is lost only if {@link #LOSES_NEXT_TURN_AFTER_SIX}. */
+        CANCEL_EXTRA_ROLL,
+        /** The player still takes the extra roll for the 6, then misses their next regular turn once. */
+        KEEP_EXTRA_ROLL
+    }
+
+    /** The team's choice for D5 (17.12.2026). It differs from the staff's answers 57 and 95, see {@link LoseTurnAfterSix}. */
+    static final LoseTurnAfterSix LOSE_TURN_AFTER_SIX = LoseTurnAfterSix.KEEP_EXTRA_ROLL;
 
     /**
      * Open question for the course staff (D2): a 6 brought the piece to {@link Surprise#ULTRA_BOOST_ROLL}, and the
@@ -59,6 +79,8 @@ public class Game {
     private boolean extraRoll;
     /** Players who lose their next turn. A set, so the penalty never adds up (FR-36, answer 43). */
     private final Set<Player> losingTurn = new HashSet<>();
+    /** What losing a turn after a 6 means in this game (D5); the team's choice unless a test sets another. */
+    private LoseTurnAfterSix loseTurnAfterSix = LOSE_TURN_AFTER_SIX;
     private Piece lastCaptured;
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
@@ -77,6 +99,19 @@ public class Game {
     private SurpriseSource surprises;
     private Surprise pendingSurprise;
     private Piece surprisePiece;
+
+    /**
+     * D1, the team's decision of 17.12.2026: a piece pushed onto a question or surprise square by another player's
+     * surprise sets the square off, and the piece's owner plays it (answers 29, 63 and 68: a piece that arrives on a
+     * square with an action sets it off however it got there). While the owner plays it they are the acting player,
+     * though the turn stays with {@link #getCurrentPlayer()}; their surprise may push another piece, so this is a stack.
+     * Each entry keeps the roll state of the player who acts again once the owner is done.
+     */
+    private final Deque<ForcedTurn> forced = new ArrayDeque<>();
+
+    /** The owner of a pushed piece plays its square; {@code resume} acts again afterwards with its roll state. */
+    private record ForcedTurn(Player owner, Player resume, boolean extraRoll, int sixesInRow) {
+    }
 
     /** The observers (T2.10). A copy-on-write list, so a listener may add or remove listeners while being told. */
     private final CopyOnWriteArrayList<GameListener> listeners = new CopyOnWriteArrayList<>();
@@ -175,6 +210,7 @@ public class Game {
         this.board = board;
         players.forEach(Player::reset);
         standings.clear();
+        forced.clear();
         currentIndex = 0;
         phase = TurnPhase.ROLL;
         lastRoll = null;
@@ -316,6 +352,14 @@ public class Game {
         return players.get(currentIndex);
     }
 
+    /**
+     * Who acts now: the player whose turn it is, or, while a pushed piece's square is being played, that piece's owner
+     * (D1). Rolling, moving, answering and taking a surprise are for this player.
+     */
+    public Player getActingPlayer() {
+        return forced.isEmpty() ? getCurrentPlayer() : forced.peek().owner();
+    }
+
     public int getCurrentIndex() {
         return currentIndex;
     }
@@ -331,17 +375,17 @@ public class Game {
 
     /** Only the player whose turn it is may roll, and only once per move (FR-07). */
     public boolean canRoll(Player player) {
-        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.ROLL;
+        return isRunning() && player == getActingPlayer() && phase == TurnPhase.ROLL;
     }
 
     /** Only the player whose turn it is may pick a piece, and only after rolling (FR-07). */
     public boolean canMove(Player player) {
-        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.MOVE;
+        return isRunning() && player == getActingPlayer() && phase == TurnPhase.MOVE;
     }
 
     /** Only the player whose piece landed on a question square may answer it, and only while it waits (FR-30). */
     public boolean canAnswer(Player player) {
-        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.ANSWER;
+        return isRunning() && player == getActingPlayer() && phase == TurnPhase.ANSWER;
     }
 
     /** The question the current player has to answer now, or null when no question is waiting. */
@@ -356,7 +400,7 @@ public class Game {
 
     /** Only the player whose piece landed on a surprise square may take the surprise, and only while it waits (FR-33). */
     public boolean canTakeSurprise(Player player) {
-        return isRunning() && player == getCurrentPlayer() && phase == TurnPhase.SURPRISE;
+        return isRunning() && player == getActingPlayer() && phase == TurnPhase.SURPRISE;
     }
 
     /** The surprise the current player has to take now, or null when none is waiting. */
@@ -412,7 +456,7 @@ public class Game {
             sixesInRow = lastRoll.isSix() ? sixesInRow + 1 : 0;
             if (sixesInRow == 3) {
                 outcome = TurnOutcome.THIRD_SIX;
-                passTurn();
+                turnDone(player);
                 return lastRoll;
             }
         }
@@ -423,7 +467,7 @@ public class Game {
                 phase = TurnPhase.ROLL;
             } else {
                 outcome = TurnOutcome.NO_MOVE;
-                passTurn();
+                turnDone(player);
             }
         } else {
             outcome = TurnOutcome.MUST_MOVE;
@@ -616,12 +660,25 @@ public class Game {
         endMove(player);
     }
 
-    /** The player loses the roll again they got for a 6, or else their next turn (FR-36). */
+    /**
+     * The player loses their next turn (FR-36). After a 6 it depends on {@link #loseTurnAfterSix} (D5): with
+     * {@link LoseTurnAfterSix#KEEP_EXTRA_ROLL} the extra roll stays and the next regular turn is skipped once; with
+     * {@link LoseTurnAfterSix#CANCEL_EXTRA_ROLL} the roll again for the 6 is what is lost.
+     */
     private void loseTurn(Player player) {
+        if (loseTurnAfterSix == LoseTurnAfterSix.KEEP_EXTRA_ROLL) {
+            losingTurn.add(player);
+            return;
+        }
         if (!extraRoll || LOSES_NEXT_TURN_AFTER_SIX) {
             losingTurn.add(player);
         }
         extraRoll = false;
+    }
+
+    /** For the tests: which reading of D5 this game uses (see {@link LoseTurnAfterSix}). */
+    void setLoseTurnAfterSix(LoseTurnAfterSix rule) {
+        loseTurnAfterSix = rule;
     }
 
     /** Whether the player's next turn will be skipped (FR-36). */
@@ -648,7 +705,7 @@ public class Game {
         if (pendingSurprise != Surprise.MOVE_OPPONENT_BACK) {
             return List.of();
         }
-        return players.stream().filter(p -> p != getCurrentPlayer()).flatMap(p -> p.getPieces().stream())
+        return players.stream().filter(p -> p != getActingPlayer()).flatMap(p -> p.getPieces().stream())
                 .filter(this::canGoBack).toList();
     }
 
@@ -661,7 +718,8 @@ public class Game {
     /**
      * The player sends one of {@link #getMovableOpponentPieces()} back by half a step die roll, rounded up (FR-35).
      * It walks and captures like any piece going back ({@link #moveBackward}). The roll only sets the distance: it
-     * isn't the player's turn roll, so a 6 gives nothing and isn't counted.
+     * isn't the player's turn roll, so a 6 gives nothing and isn't counted. If the piece lands on a question or
+     * surprise square, its owner plays that square first (D1, see {@link #activateSquareOfOpponent}).
      *
      * @throws IllegalStateException if no opponent's piece is waiting to be picked by this player
      * @throws IllegalArgumentException if {@code piece} isn't one of those pieces
@@ -678,7 +736,8 @@ public class Game {
             int steps = Surprise.halfOf(rolled);
             closeSurprise();
             OpponentMove result = new OpponentMove(rolled, steps, walkBack(piece, steps));
-            if (!activateSquareOfOpponent(piece)) {
+            // a piece that didn't move didn't land anywhere, so it sets nothing off (answer 82)
+            if (result.move() == null || !activateSquareOfOpponent(piece)) {
                 endMove(player);
             }
             return result;
@@ -686,13 +745,24 @@ public class Game {
     }
 
     /**
-     * Open question for the course staff (D1): whether a special square is activated by an opponent's piece that was
-     * pushed onto it, and who then plays it. Until it is answered the square isn't activated. Only this method
-     * decides it.
+     * D1, decided by the team on 17.12.2026 (see {@link #forced}): an opponent's piece pushed onto a question or
+     * surprise square sets it off, and its owner plays it now. The owner starts with no roll owed; when they are done,
+     * {@link #turnDone} lets the player who pushed the piece carry on. Before 17.12.2026 this returned false: the square
+     * wasn't set off. Only this method decides it.
      *
      * @return true when a question or a surprise is now waiting
      */
     private boolean activateSquareOfOpponent(Piece piece) {
+        Player owner = ownerOf(piece);
+        forced.push(new ForcedTurn(owner, getActingPlayer(), extraRoll, sixesInRow));
+        extraRoll = false;
+        sixesInRow = 0;
+        if (activateSquareOf(piece)) {
+            return true;
+        }
+        ForcedTurn none = forced.pop();
+        extraRoll = none.extraRoll();
+        sixesInRow = none.sixesInRow();
         return false;
     }
 
@@ -784,8 +854,27 @@ public class Game {
             phase = TurnPhase.ROLL;
         } else {
             outcome = TurnOutcome.MOVED;
-            passTurn();
+            turnDone(player);
         }
+    }
+
+    /**
+     * The player can't act any more now. Normally the turn passes; when they were playing a pushed piece's square (D1),
+     * the player who pushed it carries on instead, with the roll state they had (another roll for a 6, or the next
+     * player).
+     */
+    private void turnDone(Player player) {
+        if (forced.isEmpty() || forced.peek().owner() != player) {
+            passTurn();
+            return;
+        }
+        ForcedTurn done = forced.pop();
+        extraRoll = done.extraRoll();
+        sixesInRow = done.sixesInRow();
+        phase = TurnPhase.ROLL;
+        legalMoves = List.of();
+        ultraBoostNext = false;
+        endMove(done.resume());
     }
 
     /**
@@ -803,7 +892,10 @@ public class Game {
             pending.add(GameEvent.over());
         } else {
             outcome = TurnOutcome.PLAYER_FINISHED;
-            passTurn();
+            turnDone(player);
+            if (!isOver() && outcome != TurnOutcome.ROLL_AGAIN) {
+                outcome = TurnOutcome.PLAYER_FINISHED;
+            }
         }
     }
 
@@ -1040,6 +1132,7 @@ public class Game {
      * players the same one may play again. If nobody else is left, the turn stays where it is.
      */
     private void passTurn() {
+        forced.clear();
         int before = currentIndex;
         // two rounds are enough: the first one uses up every lost turn
         for (int i = 1; i <= 2 * players.size(); i++) {

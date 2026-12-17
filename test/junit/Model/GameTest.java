@@ -87,6 +87,8 @@ class GameTest {
     @Test
     @DisplayName("JU-W02: after a 6 the roll again is cancelled and the turn passes")
     void testLoseTurnAfterSixCancelsExtraRoll() {
+        // the staff's reading of D5 (answers 57 and 95); the game's default is the team's, see JU-W23 on
+        game.setLoseTurnAfterSix(Game.LoseTurnAfterSix.CANCEL_EXTRA_ROLL);
         stepDie(6);
         greenTakes(Surprise.LOSE_TURN, 6);
         assertEquals(TurnOutcome.MOVED, game.getOutcome());
