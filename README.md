@@ -102,6 +102,18 @@ test.bat        (Windows)
 ./test.sh       (Mac / Linux)
 ```
 
+The JUnit tests are in their own source folder, `test/junit`, one package per layer (`Model`, `Controller`,
+`View`), and never in `src`: `build.bat` compiles `src` only, so `LudoHawk.jar` holds no test code and no JUnit.
+`test/junit/Suites` has a suite per layer and one with every test (`AllJUnitTests`). After `test.bat` or
+`test.sh` has compiled the tests into `out-test`, one suite or one class runs on its own:
+
+```
+java -jar lib/junit-platform-console-standalone-1.10.2.jar execute --class-path out-test --select-class Suites.ModelTestSuite
+java -jar lib/junit-platform-console-standalone-1.10.2.jar execute --class-path out-test --select-class Model.DiceRulesTest
+```
+
+No unit test uses the real Supabase project: `FakeSupabase` and the stubs in the tests answer on this computer.
+
 ## Project layout
 
 The code follows MVC, as the course requires:

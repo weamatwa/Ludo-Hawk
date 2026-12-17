@@ -169,9 +169,11 @@ class QuestionManagementTest {
         assertFalse(Files.exists(bankFile), "viewing never creates the file");
     }
 
+    // was one test, listAndForm; the list, a selected question and the New button are separate tests now (T3.11, Samir)
+
     @Test
-    @DisplayName("every question is listed with its id, level, text and correct answer; selecting one shows all 4 answers")
-    void listAndForm() throws Exception {
+    @DisplayName("every question is listed with its id, level, text and correct answer")
+    void listShowsEachQuestion() throws Exception {
         new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
         logIn();
         assertEquals("", panel.getNotice());
@@ -180,14 +182,28 @@ class QuestionManagementTest {
         assertEquals("Hard", panel.getCellText(28, 1));
         assertEquals(q29.text(), panel.getCellText(28, 2));
         assertEquals("4. 4", panel.getCellText(28, 3));
+    }
 
+    @Test
+    @DisplayName("selecting a question shows all 4 answers with the correct one marked, ready to save or delete")
+    void selectingFillsTheForm() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
+        logIn();
+        Question q29 = BuiltInQuestions.all().get(28);
         panel.selectRow(28);
         assertEquals("Question 29", panel.getFormTitle());
         assertEquals(q29.answers(), of(JTextField.class).stream().map(JTextField::getText).toList());
-        assertTrue(of(JRadioButton.class).get(3).isSelected());
+        assertTrue(of(JRadioButton.class).get(3).isSelected(), "answer 4 is the correct one");
         assertEquals("Save Changes", panel.getSaveLabel());
         assertTrue(panel.isDeleteEnabled());
+    }
 
+    @Test
+    @DisplayName("New after a selection clears the form for a new question, and Delete is off")
+    void newClearsTheForm() throws Exception {
+        new QuestionBankFile(bankFile).createIfMissing(BuiltInQuestions.all());
+        logIn();
+        panel.selectRow(28);
         click(panel, "New");
         assertEquals("New question", panel.getFormTitle());
         assertFalse(panel.isDeleteEnabled());

@@ -3,6 +3,7 @@ package Model;
 import static Model.DiceRulesTest.fixed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -131,7 +132,7 @@ class HomeFinishTest {
             if (steps == 6) {
                 assertTrue(m != null && g.reachesFinish(m), level + " " + c + ": arrow + 6 is the finish");
             } else {
-                assertTrue(m == null, level + " " + c + ": a multiplied " + steps + " from the arrow is past the finish");
+                assertNull(m, level + " " + c + ": a multiplied " + steps + " from the arrow is past the finish");
             }
         }
     }

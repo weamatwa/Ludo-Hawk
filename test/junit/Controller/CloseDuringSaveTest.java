@@ -4,6 +4,7 @@ import static Controller.HistorySaveTest.onEdt;
 import static Controller.HistorySaveTest.playToTheEnd;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import Model.AdminAccountFile;
@@ -115,11 +116,8 @@ class CloseDuringSaveTest {
             throw new OutOfMemoryError("unable to create native thread");
         });
         onEdt(() -> {
-            try {
-                playToTheEnd(app);
-            } catch (OutOfMemoryError expected) {
-                // the error still reaches the error handler, as before
-            }
+            // the error still reaches the error handler, as before; assertThrows makes the test fail if it doesn't
+            assertThrows(OutOfMemoryError.class, () -> playToTheEnd(app));
             assertFalse(app.saveRunning(), "not counted as running");
             close(app);
             return null;
@@ -136,11 +134,8 @@ class CloseDuringSaveTest {
             throw new IllegalStateException("executor failed after running the save");
         });
         onEdt(() -> {
-            try {
-                playToTheEnd(app);
-            } catch (IllegalStateException expected) {
-                // reported like any unexpected error
-            }
+            // reported like any unexpected error; assertThrows makes the test fail if it isn't
+            assertThrows(IllegalStateException.class, () -> playToTheEnd(app));
             assertFalse(app.saveRunning());
             return null;
         });

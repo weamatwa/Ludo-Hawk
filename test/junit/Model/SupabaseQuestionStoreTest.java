@@ -153,14 +153,22 @@ class SupabaseQuestionStoreTest {
         assertTrue(server.bodies.get(0).contains("\"password\":\" " + FakeSupabase.ADMIN_PASSWORD + "\""));
     }
 
+    // was one test, authRules (SB-A04); its two rules are separate tests now (T3.11, Samir)
+
     @Test
-    @DisplayName("SB-A04: AdminAuth keeps its rules with Supabase: spaces around the username, and the lockout")
-    void authRules() {
+    @DisplayName("SB-A04a: with Supabase, spaces around the username are still ignored at login")
+    void authTrimsTheUsername() {
         AdminAuth auth = new AdminAuth(verifier, clock);
         assertEquals(AdminAuth.Result.LOGGED_IN, auth.logIn(" test ", FakeSupabase.ADMIN_PASSWORD.toCharArray()).result());
-        auth.logOut();
+        assertTrue(auth.isLoggedIn());
+    }
+
+    @Test
+    @DisplayName("SB-A04b: with Supabase, 4 wrong passwords are WRONG and the 5th locks (NFR-06)")
+    void authLocksAfterFiveWrongTries() {
+        AdminAuth auth = new AdminAuth(verifier, clock);
         for (int i = 0; i < AdminAuth.MAX_FAILURES - 1; i++) {
-            assertEquals(AdminAuth.Result.WRONG, auth.logIn("test", "bad".toCharArray()).result());
+            assertEquals(AdminAuth.Result.WRONG, auth.logIn("test", "bad".toCharArray()).result(), "try " + (i + 1));
         }
         assertEquals(AdminAuth.Result.LOCKED, auth.logIn("test", "bad".toCharArray()).result());
     }
@@ -254,13 +262,23 @@ class SupabaseQuestionStoreTest {
         assertFalse(store.load().records().contains(shown));
     }
 
+    // SB-W04 and SB-W07 each checked several cases in one test; each case is its own test now (T3.11, Samir)
+
     @Test
-    @DisplayName("SB-W04: an invalid question (blank answer, same answers) isn't sent at all")
-    void invalidNotSent() {
+    @DisplayName("SB-W04a: a question with a blank answer isn't sent at all")
+    void blankAnswerNotSent() {
         logIn();
         int before = server.requests.size();
         Question blank = new Question(0, "Q?", Difficulty.EASY, List.of("a", "", "c", "d"), 0);
         assertThrows(QuestionBankException.class, () -> store.add(blank));
+        assertEquals(before, server.requests.size());
+    }
+
+    @Test
+    @DisplayName("SB-W04b: a question with two answers that are the same isn't sent at all")
+    void sameAnswersNotSent() {
+        logIn();
+        int before = server.requests.size();
         Question same = new Question(0, "Q?", Difficulty.EASY, List.of("a", "A", "c", "d"), 0);
         assertThrows(QuestionBankException.class, () -> store.add(same));
         assertEquals(before, server.requests.size());
@@ -294,11 +312,24 @@ class SupabaseQuestionStoreTest {
     }
 
     @Test
-    @DisplayName("SB-W07: without a login, add, edit and delete are refused and nothing changes")
-    void anonymousRefused() {
-        Question shown = store.load().records().get(0);
+    @DisplayName("SB-W07a: without a login, adding is refused and nothing changes")
+    void anonymousAddRefused() {
         assertThrows(QuestionBankException.class, () -> store.add(newQuestion(Difficulty.EASY)));
+        assertEquals(BuiltInQuestions.all(), store.load().records());
+    }
+
+    @Test
+    @DisplayName("SB-W07b: without a login, editing is refused and nothing changes")
+    void anonymousEditRefused() {
+        Question shown = store.load().records().get(0);
         assertThrows(QuestionBankException.class, () -> store.update(shown, newQuestion(Difficulty.EASY), false));
+        assertEquals(BuiltInQuestions.all(), store.load().records());
+    }
+
+    @Test
+    @DisplayName("SB-W07c: without a login, deleting is refused and nothing changes")
+    void anonymousDeleteRefused() {
+        Question shown = store.load().records().get(0);
         assertThrows(QuestionBankException.class, () -> store.delete(shown, false));
         assertEquals(40, server.rows.size());
         assertEquals(BuiltInQuestions.all(), store.load().records());

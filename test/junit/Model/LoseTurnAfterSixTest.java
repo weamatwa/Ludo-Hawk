@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
@@ -210,5 +211,31 @@ class LoseTurnAfterSixTest {
                 .orElseThrow());
         assertTrue(game.isOver());
         assertEquals(List.of(red, green), game.getStandings());
+    }
+
+    @Test
+    @DisplayName("D5-09 (T3.11, Samir): the extra roll lands on an UltraBoost roll: green rolls it, then loses one turn")
+    void penaltyThenUltraBoost() {
+        game.getBoard().squareAt(PlayerColor.GREEN, HERE + 5).mark(SquareType.SURPRISE, null);
+        Iterator<Surprise> draws = List.of(Surprise.LOSE_TURN, Surprise.ULTRA_BOOST_ROLL).iterator();
+        game.useSurprises(draws::next);
+        game.setUltraBoostDie(fixed(6, 2));
+        stepDie(6, 5, 1, 1, 1);
+        greenLosesTurnAfterSix();
+        game.roll(green); // the extra roll for the 6: 20 -> 25, the second surprise square
+        moveGreen(1);
+        assertEquals(TurnOutcome.SURPRISE, game.getOutcome(), "test setup: green is on the second surprise square");
+        game.takeSurprise(green);
+        assertEquals(TurnOutcome.ULTRA_BOOST_ROLL, game.getOutcome());
+        assertSame(green, game.getCurrentPlayer(), "the UltraBoost roll is green's, penalty or not");
+        game.roll(green); // 1 x (2 - 1) = 1 square
+        moveGreen(1);
+        assertEquals(26, green.getPiece(1).getSteps());
+        assertSame(red, game.getCurrentPlayer());
+        assertTrue(game.losesNextTurn(green), "the lost turn is still waiting");
+        rollWithoutMove();
+        assertSame(red, game.getCurrentPlayer(), "green's next regular turn is skipped");
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer(), "and only that one");
     }
 }

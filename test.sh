@@ -14,7 +14,8 @@ checks=$?
 
 echo
 echo "== JUnit tests"
-java -jar "$JUNIT" execute --class-path out-test --scan-class-path --disable-banner --details=summary
+# The suites in test/junit/Suites hold the same tests, so they are left out here: each test runs once.
+java -jar "$JUNIT" execute --class-path out-test --scan-class-path --exclude-engine=junit-platform-suite --disable-banner --details=summary
 junit=$?
 
 [ "$checks" -eq 0 ] && [ "$junit" -eq 0 ] || exit 1

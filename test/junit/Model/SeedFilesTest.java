@@ -1,6 +1,7 @@
 package Model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -61,8 +62,10 @@ class SeedFilesTest {
             assertTrue(policy.find(), cmd + " policy");
             assertEquals("authenticated", policy.group(1), cmd + " is never for anon");
         }
-        assertTrue(!sql.contains("sb_secret_") && !sql.contains("service_role") && !sql.contains("eyj"),
-                "no secret key or token in the SQL");
-        assertTrue(!sql.contains("crypt(") && !sql.contains("encrypted_password"), "and no admin password");
+        assertFalse(sql.contains("sb_secret_"), "no secret key in the SQL");
+        assertFalse(sql.contains("service_role"), "no service role key in the SQL");
+        assertFalse(sql.contains("eyj"), "no token in the SQL");
+        assertFalse(sql.contains("crypt("), "no admin password in the SQL");
+        assertFalse(sql.contains("encrypted_password"), "no stored password in the SQL");
     }
 }

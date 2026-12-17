@@ -17,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Spaces before and after a name are dropped: the admin username at login (FR-43) and player names at setup (FR-01,
@@ -59,12 +61,11 @@ class UsernameTrimTest {
             assertEquals(AdminAuth.Result.LOGGED_IN, logIn(" test", "test123"));
         }
 
-        @Test
+        @ParameterizedTest(name = "typed \"{0}\"")
+        @ValueSource(strings = {"  test  ", "\ttest"})
         @DisplayName("both sides, and a tab: \"  test  \" and \"\\ttest\" log in as test")
-        void bothSides() {
-            assertEquals(AdminAuth.Result.LOGGED_IN, logIn("  test  ", "test123"));
-            auth.logOut();
-            assertEquals(AdminAuth.Result.LOGGED_IN, logIn("\ttest", "test123"));
+        void bothSides(String typed) {
+            assertEquals(AdminAuth.Result.LOGGED_IN, logIn(typed, "test123"));
         }
 
         @Test
@@ -120,14 +121,13 @@ class UsernameTrimTest {
             return game.getPlayers().stream().map(Player::getName).toList();
         }
 
-        @Test
+        @ParameterizedTest(name = "typed \"{0}\"")
+        @ValueSource(strings = {"test ", " test", "  test  "})
         @DisplayName("\"test \", \" test\" and \"  test  \" are all stored as test")
-        void trimmed() {
-            for (String typed : List.of("test ", " test", "  test  ")) {
-                GameSetup setup = setup(typed, "Mor");
-                assertTrue(setup.validate().isEmpty(), typed);
-                assertEquals(List.of("test", "Mor"), names(setup.createGame()), "typed \"" + typed + "\"");
-            }
+        void trimmed(String typed) {
+            GameSetup setup = setup(typed, "Mor");
+            assertTrue(setup.validate().isEmpty(), "no problem reported");
+            assertEquals(List.of("test", "Mor"), names(setup.createGame()));
         }
 
         @Test
