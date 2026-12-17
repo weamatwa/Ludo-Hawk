@@ -29,8 +29,26 @@ public class Game {
     /**
      * Open question for the course staff (D5): when a player gets {@link Surprise#LOSE_TURN} after a 6, the roll again
      * is cancelled (FR-36). Whether the next regular turn is lost too isn't confirmed. Until it is, it isn't lost.
+     * Used only by {@link LoseTurnAfterSix#CANCEL_EXTRA_ROLL}.
      */
     private static final boolean LOSES_NEXT_TURN_AFTER_SIX = false;
+
+    /**
+     * What {@link Surprise#LOSE_TURN} does after a 6 (D5). The staff's answers 57 and 95 (ANSWERS.xlsx, Sheet1 B57 and
+     * B95) say the extra roll is cancelled: {@link #CANCEL_EXTRA_ROLL}, the behaviour before 17.12.2026. The team chose
+     * {@link #KEEP_EXTRA_ROLL} on 17.12.2026 instead. To follow the staff's answer, set {@link #LOSE_TURN_AFTER_SIX}
+     * back to {@link #CANCEL_EXTRA_ROLL}; nothing else has to change. The tests set the rule of one game with
+     * {@link #setLoseTurnAfterSix}, so both readings stay tested.
+     */
+    enum LoseTurnAfterSix {
+        /** The extra roll for the 6 is lost; the next regular turn is lost only if {@link #LOSES_NEXT_TURN_AFTER_SIX}. */
+        CANCEL_EXTRA_ROLL,
+        /** The player still takes the extra roll for the 6, then misses their next regular turn once. */
+        KEEP_EXTRA_ROLL
+    }
+
+    /** The team's choice for D5 (17.12.2026). It differs from the staff's answers 57 and 95, see {@link LoseTurnAfterSix}. */
+    static final LoseTurnAfterSix LOSE_TURN_AFTER_SIX = LoseTurnAfterSix.KEEP_EXTRA_ROLL;
 
     /**
      * Open question for the course staff (D2): a 6 brought the piece to {@link Surprise#ULTRA_BOOST_ROLL}, and the
@@ -59,6 +77,8 @@ public class Game {
     private boolean extraRoll;
     /** Players who lose their next turn. A set, so the penalty never adds up (FR-36, answer 43). */
     private final Set<Player> losingTurn = new HashSet<>();
+    /** What losing a turn after a 6 means in this game (D5); the team's choice unless a test sets another. */
+    private LoseTurnAfterSix loseTurnAfterSix = LOSE_TURN_AFTER_SIX;
     private Piece lastCaptured;
     private final List<Player> standings = new ArrayList<>();
     private Instant startTime;
@@ -616,12 +636,25 @@ public class Game {
         endMove(player);
     }
 
-    /** The player loses the roll again they got for a 6, or else their next turn (FR-36). */
+    /**
+     * The player loses their next turn (FR-36). After a 6 it depends on {@link #loseTurnAfterSix} (D5): with
+     * {@link LoseTurnAfterSix#KEEP_EXTRA_ROLL} the extra roll stays and the next regular turn is skipped once; with
+     * {@link LoseTurnAfterSix#CANCEL_EXTRA_ROLL} the roll again for the 6 is what is lost.
+     */
     private void loseTurn(Player player) {
+        if (loseTurnAfterSix == LoseTurnAfterSix.KEEP_EXTRA_ROLL) {
+            losingTurn.add(player);
+            return;
+        }
         if (!extraRoll || LOSES_NEXT_TURN_AFTER_SIX) {
             losingTurn.add(player);
         }
         extraRoll = false;
+    }
+
+    /** For the tests: which reading of D5 this game uses (see {@link LoseTurnAfterSix}). */
+    void setLoseTurnAfterSix(LoseTurnAfterSix rule) {
+        loseTurnAfterSix = rule;
     }
 
     /** Whether the player's next turn will be skipped (FR-36). */

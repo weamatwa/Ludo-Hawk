@@ -345,7 +345,11 @@ public class GameController {
             }
             case LOSE_TURN -> {
                 // the model decides what is lost (FR-36); this only says it
-                if (game.losesNextTurn(player)) {
+                if (game.losesNextTurn(player) && game.getOutcome() == TurnOutcome.ROLL_AGAIN) {
+                    // the team's reading of D5: the roll again for the 6 stays, the next regular turn is lost
+                    message = player.getName() + " still rolls again for the 6, then misses their next turn.";
+                    news = " rolls again for the 6, then will miss their next turn";
+                } else if (game.losesNextTurn(player)) {
                     message = player.getName() + " misses their next turn.";
                     news = " will miss their next turn";
                 } else {
