@@ -158,45 +158,64 @@ class GameEventsScreenTest {
 
     // ---------------------------------------------------------------- dice
 
+    // was one test, diceOfEveryLevel, covering all three levels; each level is its own test now (T3.11, Samir)
+
     @Test
-    @DisplayName("Easy shows the step die only; Medium adds the Boost die and Hard the UltraBoost die, with what the roll is worth")
-    void diceOfEveryLevel() {
+    @DisplayName("Easy shows the step die only, and the roll text is just the step die")
+    void diceOnEasy() {
         Game easy = game(Difficulty.EASY);
         easy.setDice(new StepOnlyDice(always(6, 4)));
         GamePanel e = new GamePanel();
         GameController ce = controller(e);
-        ce.start(easy);
-        assertFalse(e.isMultiplierShown(), "no multiplier die on Easy (FR-09)");
-        ce.roll();
-        assertEquals(4, e.getDieValue());
-        assertEquals("Mor rolled 4", e.getRollText());
+        try {
+            ce.start(easy);
+            assertFalse(e.isMultiplierShown(), "no multiplier die on Easy (FR-09)");
+            ce.roll();
+            assertEquals(4, e.getDieValue());
+            assertEquals("Mor rolled 4", e.getRollText());
+        } finally {
+            ce.stop();
+        }
+    }
 
+    @Test
+    @DisplayName("Medium adds the Boost die, blank before the first roll, and shows what the roll is worth")
+    void diceOnMedium() {
         Game medium = game(Difficulty.MEDIUM);
         medium.setDice(new BoostDice(always(6, 4), always(3, 3)));
         GamePanel m = new GamePanel();
         GameController cm = controller(m);
-        cm.start(medium);
-        assertTrue(m.isMultiplierShown());
-        assertEquals("BOOST", m.getMultiplierName());
-        assertEquals(0, m.getMultiplierValue(), "blank before the first roll");
-        cm.roll();
-        assertEquals(4, m.getDieValue(), "the step die");
-        assertEquals(3, m.getMultiplierValue(), "the Boost die");
-        assertEquals("Mor rolled 4 × (3 − 1) = 8 squares", m.getRollText(), "FR-09");
+        try {
+            cm.start(medium);
+            assertTrue(m.isMultiplierShown());
+            assertEquals("BOOST", m.getMultiplierName());
+            assertEquals(0, m.getMultiplierValue(), "blank before the first roll");
+            cm.roll();
+            assertEquals(4, m.getDieValue(), "the step die");
+            assertEquals(3, m.getMultiplierValue(), "the Boost die");
+            assertEquals("Mor rolled 4 × (3 − 1) = 8 squares", m.getRollText(), "FR-09");
+        } finally {
+            cm.stop();
+        }
+    }
 
+    @Test
+    @DisplayName("Hard shows the UltraBoost die and what the roll is worth")
+    void diceOnHard() {
         Game hard = game(Difficulty.HARD);
         hard.setDice(new UltraBoostDice(always(6, 5), always(6, 6)));
         GamePanel h = new GamePanel();
         GameController ch = controller(h);
-        ch.start(hard);
-        assertEquals("ULTRABOOST", h.getMultiplierName());
-        ch.roll();
-        assertEquals(5, h.getDieValue());
-        assertEquals(6, h.getMultiplierValue(), "the UltraBoost die");
-        assertEquals("Mor rolled 5 × (6 − 1) = 25 squares", h.getRollText());
-        ce.stop();
-        cm.stop();
-        ch.stop();
+        try {
+            ch.start(hard);
+            assertEquals("ULTRABOOST", h.getMultiplierName());
+            ch.roll();
+            assertEquals(5, h.getDieValue());
+            assertEquals(6, h.getMultiplierValue(), "the UltraBoost die");
+            assertEquals("Mor rolled 5 × (6 − 1) = 25 squares", h.getRollText());
+        } finally {
+            ch.stop();
+        }
     }
 
     @Test

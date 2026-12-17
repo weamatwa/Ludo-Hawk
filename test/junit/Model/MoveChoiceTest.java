@@ -385,36 +385,68 @@ class MoveChoiceTest {
         }
     }
 
+    // ---- kindOf (FR-16). These were one test, kindOfEdgeCases; each case is its own test now (T3.11, Samir).
+
     @Test
-    @DisplayName("kindOf: refused before start(), and only tells apart the legal moves of the roll (FR-16)")
-    void kindOfEdgeCases() {
+    @DisplayName("kindOf before start() is a clear refusal, not a NullPointerException from the missing board")
+    void kindOfBeforeStartIsRefused() {
         Game notStarted = new Game(Difficulty.HARD, List.of(mor, noy));
         Piece piece = mor.getPiece(1);
         assertThrows(IllegalStateException.class, () -> notStarted.kindOf(Move.leaveCastle(piece)),
                 "no roll yet, so no move to tell");
         assertThrows(IllegalStateException.class, () -> notStarted.kindOf(new Move(piece, 3, 5)),
-                "a clear refusal, not a NullPointerException from the missing board");
+                "a track move is refused the same way");
+    }
 
-        Game g = game(Difficulty.HARD, hard(1, 2));
-        Board board = g.getBoard();
+    @Test
+    @DisplayName("on Hard the last arrow (step 181) is on the track and step 182 is the first lane square")
+    void laneStartsAfterTheLastArrow() {
+        Board board = game(Difficulty.HARD, hard(1, 2)).getBoard();
         assertFalse(board.isInLane(PlayerColor.GREEN, 181), "the last arrow is on the track");
         assertTrue(board.isInLane(PlayerColor.GREEN, 182), "first lane square");
-        // none of these is a legal move for this roll, so none of them is classified
-        assertTrue(g.getLegalMoves().isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 181, 190)));
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 182, 200)));
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, 187, 188)));
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, -1, 50)));
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(Move.leaveCastle(noy.getPiece(1))),
-                "a piece of the player who isn't on turn");
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(null));
+    }
 
+    @ParameterizedTest(name = "a move from {0} to {1}")
+    @CsvSource({"181, 190", "182, 200", "187, 188", "-1, 50"})
+    @DisplayName("before the roll there are no legal moves, so a move of the player on turn isn't classified")
+    void moveTheRollDoesntGiveIsRefused(int from, int to) {
+        Game g = game(Difficulty.HARD, hard(1, 2));
+        Piece piece = mor.getPiece(1);
+        assertTrue(g.getLegalMoves().isEmpty(), "test setup: nothing rolled yet");
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(piece, from, to)));
+    }
+
+    @Test
+    @DisplayName("a move of a piece of the player who isn't on turn is refused")
+    void otherPlayersMoveIsRefused() {
+        Game g = game(Difficulty.HARD, hard(1, 2));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(Move.leaveCastle(noy.getPiece(1))));
+    }
+
+    @Test
+    @DisplayName("kindOf(null) is refused")
+    void nullMoveIsRefused() {
+        Game g = game(Difficulty.HARD, hard(1, 2));
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(null));
+    }
+
+    @Test
+    @DisplayName("after a roll a move from the first lane square is HOME_LANE and one from the last arrow is TRACK")
+    void legalMovesAreClassified() {
+        Game g = game(Difficulty.HARD, hard(1, 2));
         Piece lane = place(2, 182);
         Piece track = place(3, 181);
         g.roll(mor);
         assertEquals(Move.Kind.HOME_LANE, g.kindOf(moveOf(g, lane)));
         assertEquals(Move.Kind.TRACK, g.kindOf(moveOf(g, track)), "from the last arrow is still the track");
-        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(lane, 182, 200)),
-                "a move of the right piece that the roll doesn't give");
+    }
+
+    @Test
+    @DisplayName("after a roll a move of the right piece that the roll doesn't give is still refused")
+    void wrongLengthOfTheRightPieceIsRefused() {
+        Game g = game(Difficulty.HARD, hard(1, 2));
+        Piece lane = place(2, 182);
+        g.roll(mor);
+        assertThrows(IllegalArgumentException.class, () -> g.kindOf(new Move(lane, 182, 200)));
     }
 }

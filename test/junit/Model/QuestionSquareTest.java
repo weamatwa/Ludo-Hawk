@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * T2.8: landing on a question square (FR-25, FR-28 to FR-32). The exact rules are checked on an Easy board with
@@ -231,21 +232,21 @@ class QuestionSquareTest {
         }
     }
 
-    @Test
+    // was one test with a loop over the four answers; each answer index is its own case now (T3.11, Samir)
+    @ParameterizedTest(name = "answer index {0}")
+    @ValueSource(ints = {0, 1, 2, 3})
     @DisplayName("every wrong answer index counts as wrong, only the correct index as right")
-    void onlyTheCorrectIndexIsRight() {
-        for (int chosen = 0; chosen < Question.ANSWERS; chosen++) {
-            Game g = plainEasy(PlayerColor.BLUE);
-            Player p = g.getCurrentPlayer();
-            mark(g, PlayerColor.BLUE, 20, Difficulty.MEDIUM);
-            Piece piece = put(p, 1, 18);
-            g.setDice(dice(Difficulty.EASY, 2));
-            rollAndMove(g, piece);
-            AnswerResult r = g.answer(p, chosen);
-            assertEquals(chosen == RIGHT, r.correct());
-            assertEquals(chosen, r.chosen());
-            assertEquals(chosen == RIGHT ? 22 : 18, piece.getSteps());
-        }
+    void onlyTheCorrectIndexIsRight(int chosen) {
+        Game g = plainEasy(PlayerColor.BLUE);
+        Player p = g.getCurrentPlayer();
+        mark(g, PlayerColor.BLUE, 20, Difficulty.MEDIUM);
+        Piece piece = put(p, 1, 18);
+        g.setDice(dice(Difficulty.EASY, 2));
+        rollAndMove(g, piece);
+        AnswerResult r = g.answer(p, chosen);
+        assertEquals(chosen == RIGHT, r.correct());
+        assertEquals(chosen, r.chosen());
+        assertEquals(chosen == RIGHT ? 22 : 18, piece.getSteps(), "a right answer moves forward, a wrong one back");
     }
 
     @Test

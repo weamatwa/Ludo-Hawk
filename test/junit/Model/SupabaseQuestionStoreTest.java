@@ -153,14 +153,22 @@ class SupabaseQuestionStoreTest {
         assertTrue(server.bodies.get(0).contains("\"password\":\" " + FakeSupabase.ADMIN_PASSWORD + "\""));
     }
 
+    // was one test, authRules (SB-A04); its two rules are separate tests now (T3.11, Samir)
+
     @Test
-    @DisplayName("SB-A04: AdminAuth keeps its rules with Supabase: spaces around the username, and the lockout")
-    void authRules() {
+    @DisplayName("SB-A04a: with Supabase, spaces around the username are still ignored at login")
+    void authTrimsTheUsername() {
         AdminAuth auth = new AdminAuth(verifier, clock);
         assertEquals(AdminAuth.Result.LOGGED_IN, auth.logIn(" test ", FakeSupabase.ADMIN_PASSWORD.toCharArray()).result());
-        auth.logOut();
+        assertTrue(auth.isLoggedIn());
+    }
+
+    @Test
+    @DisplayName("SB-A04b: with Supabase, 4 wrong passwords are WRONG and the 5th locks (NFR-06)")
+    void authLocksAfterFiveWrongTries() {
+        AdminAuth auth = new AdminAuth(verifier, clock);
         for (int i = 0; i < AdminAuth.MAX_FAILURES - 1; i++) {
-            assertEquals(AdminAuth.Result.WRONG, auth.logIn("test", "bad".toCharArray()).result());
+            assertEquals(AdminAuth.Result.WRONG, auth.logIn("test", "bad".toCharArray()).result(), "try " + (i + 1));
         }
         assertEquals(AdminAuth.Result.LOCKED, auth.logIn("test", "bad".toCharArray()).result());
     }
