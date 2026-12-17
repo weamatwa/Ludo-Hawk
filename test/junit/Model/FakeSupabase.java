@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -45,6 +46,9 @@ final class FakeSupabase implements AutoCloseable {
     long expiresIn = 3600;
     /** When set, the server waits this long before answering, to test the timeouts. */
     volatile long delayMillis;
+    /** When set, a refresh request counts down {@link #refreshArrived} and waits for this before it is answered. */
+    volatile CountDownLatch holdRefresh;
+    final CountDownLatch refreshArrived = new CountDownLatch(1);
 
     FakeSupabase() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -83,6 +87,11 @@ final class FakeSupabase implements AutoCloseable {
         accessTokens.clear();
     }
 
+    /** Makes every refresh token given so far invalid, as when the login was ended elsewhere. */
+    synchronized void forgetRefreshTokens() {
+        refreshTokens.clear();
+    }
+
     @Override
     public void close() {
         server.stop(0);
@@ -113,6 +122,11 @@ final class FakeSupabase implements AutoCloseable {
                 return;
             }
             String token = auth != null && auth.startsWith("Bearer ") ? auth.substring(7) : null;
+            CountDownLatch hold = holdRefresh;
+            if (hold != null && "grant_type=refresh_token".equals(uri.getRawQuery())) {
+                refreshArrived.countDown();
+                hold.await();
+            }
             synchronized (this) {
                 route(ex, uri, body, token);
             }
