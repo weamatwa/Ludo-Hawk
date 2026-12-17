@@ -7,6 +7,7 @@ import Model.CsvFileStore;
 import Model.Game;
 import Model.GameResult;
 import Model.HistoryFile;
+import Model.OnlineQuestionBank;
 import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionBankFile;
@@ -58,6 +59,15 @@ public class AppController {
     private Consumer<String> questionFileWarnings = gamePanel::showQuestionFileWarning;
     /** Where history saves run: a thread of their own, so the window never waits for the disk (CR-9). */
     private Executor saveThread = save -> new Thread(save, "history save").start();
+    /** Where the online questions are loaded for a new game: a thread of its own, so the window never waits. */
+    private Executor questionLoader = load -> {
+        Thread t = new Thread(load, "load questions");
+        t.setDaemon(true);
+        t.start();
+    };
+    private Executor onEventThread = SwingUtilities::invokeLater;
+    private java.util.function.Predicate<String> retryLoad = setup::askRetry;
+    private boolean loadingQuestions;
     /** The game on the results screen now; an answer for an older game is not shown over it. */
     private GameResult shownResult;
 
@@ -69,8 +79,16 @@ public class AppController {
     private long closeWaitMillis = CLOSE_WAIT_MILLIS;
     private Runnable exit = () -> System.exit(0);
 
+    /**
+     * The game as shipped: the history in history.csv, and the questions and the admin login through the online
+     * question database (17.12.2026; see {@link OnlineQuestionBank}).
+     */
     public AppController() {
-        this(new HistoryFile(HistoryFile.defaultPath()));
+        this(new HistoryFile(HistoryFile.defaultPath()), OnlineQuestionBank.open());
+    }
+
+    private AppController(HistoryFile historyFile, OnlineQuestionBank online) {
+        this(historyFile, online.auth(), online.store());
     }
 
     /** The app writing its history to {@code historyFile}; the tests use a file in a temp folder. */
@@ -198,6 +216,10 @@ public class AppController {
      * nothing (FR-32). Surprise squares draw their surprises by chance (FR-33).
      */
     private void gameReady(Game game) {
+        if (questionBank.isOnline()) {
+            loadOnline(game);
+            return;
+        }
         String notCreated = null;
         try {
             questionBank.createIfMissing(BuiltInQuestions.all());
@@ -205,14 +227,99 @@ public class AppController {
             notCreated = e.getMessage() + "\nQuestion squares won't ask any questions in this game.";
         }
         CsvFileStore.Rows<Question> rows = questionBank.load();
+        startGame(game, rows, notCreated != null ? notCreated : questionFileWarning(rows));
+    }
+
+    /** Starts the game with these questions, and shows the warning, if any, over the board. */
+    private void startGame(Game game, CsvFileStore.Rows<Question> rows, String warning) {
         game.useQuestions(rows.records());
         game.useSurprises(SurpriseSource.random(new Random()));
         gameController.start(game);
         frame.showScreen(GAME);
-        String warning = notCreated != null ? notCreated : questionFileWarning(rows);
         if (warning != null) {
             questionFileWarnings.accept(warning);
         }
+    }
+
+    /**
+     * With the online question database the questions are read away from the event thread, so the window never waits
+     * for the network (team decision of 17.12.2026: questions are online only). Start Game says it is loading. When the
+     * database can't be reached, a game whose board has question squares (medium, hard) doesn't start: the players
+     * choose Retry or Cancel, and no old or local questions are used instead. A board without question squares (easy)
+     * starts anyway, as it never asks a question.
+     */
+    private void loadOnline(Game game) {
+        if (loadingQuestions) {
+            return;
+        }
+        loadingQuestions = true;
+        setup.setLoading(true);
+        Runnable load = () -> {
+            CsvFileStore.Rows<Question> rows;
+            try {
+                rows = questionBank.load();
+            } catch (RuntimeException e) {
+                rows = new CsvFileStore.Rows<>(List.of(), List.of(), "The questions couldn't be loaded.");
+            }
+            CsvFileStore.Rows<Question> loaded = rows;
+            onEventThread.execute(() -> questionsLoaded(game, loaded));
+        };
+        try {
+            questionLoader.execute(load);
+        } catch (RuntimeException e) {
+            loadingQuestions = false;
+            setup.setLoading(false);
+            throw e;
+        }
+    }
+
+    private void questionsLoaded(Game game, CsvFileStore.Rows<Question> rows) {
+        loadingQuestions = false;
+        setup.setLoading(false);
+        if (!frame.isCurrent(SETUP)) {
+            return; // the players left the setup screen meanwhile
+        }
+        boolean asksQuestions = game.getBoard().getQuestionsPerLevel() > 0;
+        if (rows.error() != null && asksQuestions) {
+            if (retryLoad.test(rows.error() + "\n\nThe game needs the questions of the online database to start. "
+                    + "Check the internet connection, then choose Retry.")) {
+                loadOnline(game);
+            }
+            return;
+        }
+        startGame(game, rows, asksQuestions ? questionDatabaseWarning(rows) : null);
+    }
+
+    /**
+     * What to tell the players about questions of the online database the game can't use, or when it has none. Null
+     * when every question loaded.
+     */
+    static String questionDatabaseWarning(CsvFileStore.Rows<Question> rows) {
+        if (rows.error() != null) {
+            return rows.error() + "\nQuestion squares won't ask any questions in this game.";
+        }
+        if (rows.skippedRows() > 0) {
+            int n = rows.skippedRows();
+            return (n == 1 ? "1 question" : n + " questions") + " in the online database couldn't be used, so "
+                    + (n == 1 ? "it was" : "they were") + " left out of this game.\nThe other " + rows.records().size()
+                    + " " + (rows.records().size() == 1 ? "question is" : "questions are") + " used.";
+        }
+        if (rows.records().isEmpty()) {
+            return "The online question database has no questions, so question squares won't ask any questions in this "
+                    + "game.\nAdd questions on the Manage Questions screen.";
+        }
+        return null;
+    }
+
+    /** Replaces the question loader, the event thread and the Retry dialog (used by the tests). */
+    void loadQuestionsOn(Executor loader, Executor eventThread, java.util.function.Predicate<String> retry) {
+        this.questionLoader = loader;
+        this.onEventThread = eventThread;
+        this.retryLoad = retry;
+    }
+
+    boolean isLoadingQuestions() {
+        return loadingQuestions;
     }
 
     /**
