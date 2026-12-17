@@ -57,6 +57,26 @@ public class AdminController {
     };
     private boolean loginPending;
     private boolean loginAbandoned;
+    /**
+     * Where requests to the online question database run: a thread of their own, so the window never waits for the
+     * network. The answer is shown on the event thread. A question file is still read and written at once.
+     */
+    private Executor storeExecutor = task -> {
+        Thread worker = new Thread(task, "question database");
+        worker.setDaemon(true);
+        worker.start();
+    };
+    private Executor uiExecutor = task -> {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
+        }
+    };
+    /** Whether a request to the online database is running; the screen waits for it. */
+    private boolean storeBusy;
+    /** Counts logins, so an answer for an earlier login is never shown after logging out. */
+    private int sessionNumber;
 
     /** The questions in the list, in its order. */
     private List<Question> shown = List.of();
@@ -83,6 +103,7 @@ public class AdminController {
         panel.onNew(e -> newQuestion());
         panel.onSave(e -> save());
         panel.onDelete(e -> delete());
+        panel.onReload(e -> reloadPressed());
     }
 
     /** Manage Questions on the main menu: always asks for the login (FR-48). */
@@ -189,6 +210,9 @@ public class AdminController {
      * calls it whenever the main menu is shown.
      */
     void endSession() {
+        sessionNumber++;
+        storeBusy = false;
+        panel.setBusy(false);
         if (loginPending) {
             loginAbandoned = true;
         } else {
@@ -218,6 +242,11 @@ public class AdminController {
      */
     void reload() {
         requireAdmin();
+        if (bank.isOnline()) {
+            panel.showNotice("Loading the questions from " + bank.name() + "...");
+            inBackground(bank::load, this::showOnline);
+            return;
+        }
         String fileName = bank.name();
         if (bank.isMissing()) {
             shown = BuiltInQuestions.all();
@@ -290,6 +319,10 @@ public class AdminController {
         if (!canChange()) {
             return;
         }
+        if (bank.isOnline()) {
+            saveOnline(typed);
+            return;
+        }
         try {
             Question saved;
             String done;
@@ -346,6 +379,10 @@ public class AdminController {
             panel.showMessage("Question " + target.id() + " wasn't deleted.", false);
             return;
         }
+        if (bank.isOnline()) {
+            deleteOnline(target);
+            return;
+        }
         Boolean drop = dropUnreadableRows();
         if (drop == null) {
             return;
@@ -368,6 +405,14 @@ public class AdminController {
 
     /** Whether the file could be read when the list was loaded; if not, says what to do. */
     private boolean canChange() {
+        if (storeBusy) {
+            return false;
+        }
+        if (!readable && bank.isOnline()) {
+            panel.showMessage("Nothing was saved, because the questions couldn't be loaded from " + bank.name()
+                    + " (see the message above). Press Reload to try again.", true);
+            return false;
+        }
         if (!readable) {
             panel.showMessage("Nothing was saved, because the question file can't be read (see the message above). "
                     + "Fix the file, then open Manage Questions again.", true);
@@ -472,6 +517,138 @@ public class AdminController {
     /** The tests answer confirmations themselves instead of a dialog. */
     void setConfirm(Confirm confirm) {
         this.confirm = confirm;
+    }
+
+    // ---- the online question database (17.12.2026) ----
+
+    /** What a change to the online database did, and the questions read right after it. */
+    private record Change(Question saved, QuestionBankException error, CsvFileStore.Rows<Question> rows) {
+    }
+
+    /** Reload on the management screen: the questions are read again; after a failed connection it is the retry. */
+    void reloadPressed() {
+        requireAdmin();
+        if (!storeBusy) {
+            reload();
+        }
+    }
+
+    /** Shows the questions loaded from the online database, or why they couldn't be loaded. */
+    private void showOnline(CsvFileStore.Rows<Question> rows) {
+        shown = rows.records();
+        unreadableLines = rows.skippedLines();
+        readable = rows.error() == null;
+        if (!readable) {
+            panel.showNotice(rows.error() + "\nNothing can be changed until the questions are loaded. Press Reload "
+                    + "to try again.");
+        } else if (!unreadableLines.isEmpty()) {
+            int n = unreadableLines.size();
+            panel.showNotice((n == 1 ? "1 question" : n + " questions") + " in " + bank.name() + " couldn't be used and "
+                    + (n == 1 ? "isn't" : "aren't") + " shown.");
+        } else {
+            panel.showNotice(null);
+        }
+        panel.showQuestions(shown, summary(shown));
+    }
+
+    private void saveOnline(Question typed) {
+        Question was = editing;
+        if (was != null && sameAs(was, typed)) {
+            panel.showMessage("Nothing to save: the question is unchanged.", false);
+            return;
+        }
+        inBackground(() -> {
+            try {
+                Question saved = was == null ? bank.add(typed) : bank.update(was, typed, false);
+                return new Change(saved, null, bank.load());
+            } catch (QuestionBankException e) {
+                return new Change(null, e, bank.load());
+            }
+        }, change -> {
+            showOnline(change.rows());
+            if (change.error() == null) {
+                select(change.saved().id());
+                panel.showMessage("Question " + change.saved().id() + (was == null ? " was added." : " was saved.")
+                        + " It is used from the next game.", false);
+            } else {
+                editing = was;
+                reselectEditing();
+                panel.showMessage(change.error().getMessage(), true);
+            }
+        });
+    }
+
+    private void deleteOnline(Question target) {
+        inBackground(() -> {
+            try {
+                bank.delete(target, false);
+                return new Change(target, null, bank.load());
+            } catch (QuestionBankException e) {
+                return new Change(null, e, bank.load());
+            }
+        }, change -> {
+            showOnline(change.rows());
+            if (change.error() == null) {
+                editing = null;
+                panel.showForm(null);
+                panel.showMessage("Question " + target.id() + " was deleted. The next game won't ask it.", false);
+            } else {
+                editing = target;
+                reselectEditing();
+                panel.showMessage(change.error().getMessage(), true);
+            }
+        });
+    }
+
+    /**
+     * Runs {@code work} on the database thread and gives its answer to {@code done} on the event thread. Meanwhile the
+     * screen waits ({@link AdminPanel#setBusy}); an answer that comes after a logout is dropped.
+     */
+    private <T> void inBackground(java.util.function.Supplier<T> work, Consumer<T> done) {
+        if (storeBusy) {
+            return;
+        }
+        storeBusy = true;
+        panel.setBusy(true);
+        int session = sessionNumber;
+        Runnable task = () -> {
+            T result;
+            try {
+                result = work.get();
+            } catch (RuntimeException e) {
+                result = null;
+            }
+            T answer = result;
+            uiExecutor.execute(() -> {
+                if (session != sessionNumber) {
+                    return;
+                }
+                storeBusy = false;
+                panel.setBusy(false);
+                if (answer == null) {
+                    panel.showMessage("Something went wrong with " + bank.name() + ". Press Reload to try again.", true);
+                    return;
+                }
+                done.accept(answer);
+            });
+        };
+        try {
+            storeExecutor.execute(task);
+        } catch (RejectedExecutionException e) {
+            storeBusy = false;
+            panel.setBusy(false);
+            panel.showMessage("The request couldn't be started. Press Reload to try again.", true);
+        }
+    }
+
+    boolean isStoreBusy() {
+        return storeBusy;
+    }
+
+    /** The tests run the database requests and their answers on threads they choose. */
+    void setStoreExecutors(Executor work, Executor ui) {
+        this.storeExecutor = work;
+        this.uiExecutor = ui;
     }
 
     /** The tests control when the login task runs. */
