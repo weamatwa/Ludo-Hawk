@@ -146,8 +146,8 @@ class FileHardeningTest {
             AdminAuth auth = new AdminAuth(new AdminAccountFile(dir.resolve("missing").resolve(AdminAccountFile.FILE_NAME)));
             AdminAuth.Attempt attempt = auth.logIn("test", "test123".toCharArray());
             assertEquals(AdminAuth.Result.LOGGED_IN, attempt.result());
-            assertTrue(attempt.warning() != null && attempt.warning().startsWith("admin.txt couldn't be created"),
-                    String.valueOf(attempt.warning()));
+            assertNotNull(attempt.warning(), "a warning is given");
+            assertTrue(attempt.warning().startsWith("admin.txt couldn't be created"), attempt.warning());
         }
     }
 

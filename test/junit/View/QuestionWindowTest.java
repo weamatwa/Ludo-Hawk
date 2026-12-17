@@ -2,6 +2,8 @@ package View;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import Model.AnswerResult;
@@ -154,7 +156,7 @@ class QuestionWindowTest {
             collect(d.getContentPane(), JRadioButton.class, options);
             assertEquals(4, options.size());
             JRadioButton last = options.get(3);
-            assertTrue(SwingUtilities.getAncestorOfClass(JScrollPane.class, last) != null,
+            assertNotNull(SwingUtilities.getAncestorOfClass(JScrollPane.class, last),
                     "the answers are in the scrolling part");
             last.scrollRectToVisible(new Rectangle(last.getSize()));
             last.setSelected(true);
@@ -213,7 +215,7 @@ class QuestionWindowTest {
                 "the text is longer than the window, so it scrolls");
         AbstractButton b = button(d, buttonText);
         assertTrue(b.isShowing(), buttonText + " is showing");
-        assertTrue(SwingUtilities.getAncestorOfClass(JScrollPane.class, b) == null,
+        assertNull(SwingUtilities.getAncestorOfClass(JScrollPane.class, b),
                 buttonText + " is outside the scrolling part, so it never scrolls away");
         Rectangle onRoot = SwingUtilities.convertRectangle(b.getParent(), b.getBounds(), d.getRootPane());
         assertTrue(new Rectangle(d.getRootPane().getSize()).contains(onRoot),

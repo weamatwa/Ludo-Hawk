@@ -2,6 +2,7 @@ package Controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -310,7 +311,7 @@ class GameEventsScreenTest {
         c.setStepDelay(200);
         c.roll();
         c.pieceChosen(mine);
-        assertTrue(onEdt(() -> view.getBoardView().getKeptSquare(theirs) != null), "test setup: kept during the walk");
+        assertNotNull(onEdt(() -> view.getBoardView().getKeptSquare(theirs)), "test setup: kept during the walk");
         SwingUtilities.invokeAndWait(c::stop);
         assertNull(onEdt(() -> view.getBoardView().getKeptSquare(theirs)));
     }

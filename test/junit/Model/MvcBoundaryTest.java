@@ -1,5 +1,6 @@
 package Model;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -65,8 +66,8 @@ class MvcBoundaryTest {
         assertTrue(p.matcher("import javax.swing.JPanel;").find());
         assertTrue(p.matcher("import View.GamePanel;").find());
         assertTrue(p.matcher("        java.awt.Color c = null;").find());
-        assertTrue(!p.matcher(" * shown by {@link View.GamePanel}").find(), "a Javadoc line is not code");
-        assertTrue(!p.matcher("        // the View. draws it").find(), "a comment is not code");
-        assertTrue(!p.matcher("import java.util.List;").find());
+        assertFalse(p.matcher(" * shown by {@link View.GamePanel}").find(), "a Javadoc line is not code");
+        assertFalse(p.matcher("        // the View. draws it").find(), "a comment is not code");
+        assertFalse(p.matcher("import java.util.List;").find(), "an import of another package is not the View");
     }
 }
