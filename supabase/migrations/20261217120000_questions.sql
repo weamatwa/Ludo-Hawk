@@ -143,6 +143,8 @@ grant delete on table public.questions to authenticated;
 -- the new id of an added question comes from the column's sequence
 do $$
 begin
+    -- Supabase's default privileges also give anon this sequence; anon never adds a question, so take it back
+    execute format('revoke all on sequence %s from public, anon, authenticated', pg_get_serial_sequence('public.questions', 'id'));
     execute format('grant usage on sequence %s to authenticated', pg_get_serial_sequence('public.questions', 'id'));
 end;
 $$;
