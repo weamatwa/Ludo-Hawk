@@ -162,6 +162,6 @@ How the tests are kept independent:
 ## 8. Open points (not changed)
 
 1. **Two "lose a turn" surprises before the turn is skipped.** The penalty is a set (`Game.losingTurn`), so a player who gets two penalties before their next turn loses one turn, not two. No requirement or staff answer says which is right. No test was written, so neither reading is locked in. This is a question for the team or the TA.
-2. **D5.** The team's reading is still that the extra roll is kept and the next turn skipped once. It still differs from the staff's answers 57 and 95 in ANSWERS.xlsx, and the rule was not changed.
+2. **D5.** At the time of this audit the team's reading was that the extra roll is kept and the next turn skipped once, which differed from the staff's answers 57 and 95 in ANSWERS.xlsx. This audit didn't change the rule. On 18.12.2026 the game was switched to the staff's answers (branch `iteration3/final-d5-ta-alignment`), with new tests D5-10 to D5-15 and D5-S2.
 3. **Leading zeros in JSON.** `Json` reads `01` as 1, which strict JSON doesn't allow. Supabase never sends it, so it was left as it is, and no test locks it in.
 4. **What the live RLS check proves.** It sent anonymous updates and deletes of id 999999, a row that doesn't exist. A 401 there shows the anonymous role has no write grant. It doesn't show what row level security does with existing rows: that is shown by the migration's policies and by `FakeSupabase` (SB-W08, SB-X12 - SB-X14). An isolated test project would be needed to test it against PostgreSQL with real writes.

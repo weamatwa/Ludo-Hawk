@@ -37,9 +37,9 @@ public class Game {
 
     /**
      * What {@link Surprise#LOSE_TURN} does after a 6 (D5). The staff's answers 57 and 95 (ANSWERS.xlsx, Sheet1 B57 and
-     * B95) say the extra roll is cancelled: {@link #CANCEL_EXTRA_ROLL}, the behaviour before 17.12.2026. The team chose
-     * {@link #KEEP_EXTRA_ROLL} on 17.12.2026 instead. To follow the staff's answer, set {@link #LOSE_TURN_AFTER_SIX}
-     * back to {@link #CANCEL_EXTRA_ROLL}; nothing else has to change. The tests set the rule of one game with
+     * B95) and FR-36 say the extra roll is cancelled: {@link #CANCEL_EXTRA_ROLL}. The team had chosen
+     * {@link #KEEP_EXTRA_ROLL} on 17.12.2026 and went back to the staff's answer on 18.12.2026, so
+     * {@link #LOSE_TURN_AFTER_SIX} is {@link #CANCEL_EXTRA_ROLL} again. The tests set the rule of one game with
      * {@link #setLoseTurnAfterSix}, so both readings stay tested.
      */
     enum LoseTurnAfterSix {
@@ -49,8 +49,8 @@ public class Game {
         KEEP_EXTRA_ROLL
     }
 
-    /** The team's choice for D5 (17.12.2026). It differs from the staff's answers 57 and 95, see {@link LoseTurnAfterSix}. */
-    static final LoseTurnAfterSix LOSE_TURN_AFTER_SIX = LoseTurnAfterSix.KEEP_EXTRA_ROLL;
+    /** The rule for D5: the staff's answers 57 and 95 (18.12.2026), see {@link LoseTurnAfterSix}. */
+    static final LoseTurnAfterSix LOSE_TURN_AFTER_SIX = LoseTurnAfterSix.CANCEL_EXTRA_ROLL;
 
     /**
      * Open question for the course staff (D2): a 6 brought the piece to {@link Surprise#ULTRA_BOOST_ROLL}, and the
