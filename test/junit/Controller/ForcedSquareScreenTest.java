@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import Model.AnswerResult;
 import Model.Board;
 import Model.BoostDice;
+import Model.D5Readings;
 import Model.Die;
 import Model.Difficulty;
 import Model.Game;
@@ -30,7 +31,8 @@ import org.junit.jupiter.api.Test;
 /**
  * D1 and D5 on the game screen (17.12.2026). D1: when Mor's "move an opponent back" pushes Noy's piece onto a question
  * square, the question window is Noy's and Noy answers; then Mor's turn ends as it would have. D5: "lose a turn"
- * after a 6 says that the roll again stays and the next turn is lost, and Roll stays on.
+ * after a 6 says that the extra roll is lost and the turn passes (the game's rule, staff answers 57 and 95); with the
+ * team's earlier reading it says that the roll again stays and the next turn is lost, and Roll stays on.
  * <p>
  * A Medium game of Mor (green) and Noy (yellow) on the board of {@code new Random(4)}, the same as in
  * {@link GameControllerSurpriseTest}. The prompts record what they would show; walks jump straight to their square.
@@ -160,9 +162,10 @@ class ForcedSquareScreenTest {
     }
 
     @Test
-    @DisplayName("D5-S1: lose a turn after a 6 says the roll again stays, and Roll stays on for Mor")
+    @DisplayName("D5-S1 (team reading): lose a turn after a 6 says the roll again stays, and Roll stays on for Mor")
     void loseTurnAfterSixMessage() {
         start(6);
+        D5Readings.useTeamReading(game);
         next = Surprise.LOSE_TURN;
         Piece morPiece = put(mor, 1, morSurprise(6) - 6);
         controller.start(game);
@@ -173,6 +176,21 @@ class ForcedSquareScreenTest {
         assertTrue(view.isRollEnabled());
         assertEquals("Mor - Rolled a 6, roll again", view.getTurnText());
         assertTrue(game.losesNextTurn(mor));
+    }
+
+    @Test
+    @DisplayName("D5-S2: with the game's rule, lose a turn after a 6 says the extra roll is lost, and Noy plays next")
+    void loseTurnAfterSixCancelsMessage() {
+        start(6);
+        next = Surprise.LOSE_TURN;
+        Piece morPiece = put(mor, 1, morSurprise(6) - 6);
+        controller.start(game);
+        controller.roll();
+        controller.pieceChosen(morPiece);
+        assertEquals(List.of("The extra roll for the 6 is lost, so the turn passes."), surprises.messages);
+        assertSame(noy, game.getCurrentPlayer());
+        assertEquals("Noy - Roll the die", view.getTurnText());
+        assertFalse(game.losesNextTurn(mor));
     }
 
     private static Die always(int faces, int value) {

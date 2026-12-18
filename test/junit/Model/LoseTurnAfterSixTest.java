@@ -16,9 +16,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * D5, the team's reading chosen on 17.12.2026: "lose a turn" reached with a 6 keeps the extra roll for the 6, and the
- * player misses their next regular turn exactly once (FR-36). The staff's answers 57 and 95 say the extra roll is
- * cancelled instead; that reading is still tested by JU-W02 in {@link GameTest}.
+ * D5: "lose a turn" reached with a 6. The game follows the staff's answers 57 and 95 and FR-36 (18.12.2026): the
+ * extra roll for the 6 is cancelled and the turn passes; the next regular turn is not lost as well (D5-01, D5-10 to
+ * D5-15). The team's earlier reading (17.12.2026), where the extra roll stays and the next regular turn is skipped
+ * once, is still in the code as {@link Game.LoseTurnAfterSix#KEEP_EXTRA_ROLL}; D5-02 to D5-09 set it on their game
+ * and test it.
  * <p>
  * Same setup as {@link GameTest}: a Medium game on a small board whose only special square is a surprise on green's
  * step 20; the Boost die always shows 2, so a roll walks what the step die shows.
@@ -50,6 +52,14 @@ class LoseTurnAfterSixTest {
         }
         g.getBoard().squareAt(PlayerColor.GREEN, HERE).mark(SquareType.SURPRISE, null);
         g.useSurprises(() -> Surprise.LOSE_TURN);
+        g.setLoseTurnAfterSix(Game.LoseTurnAfterSix.KEEP_EXTRA_ROLL);
+        return g;
+    }
+
+    /** A game with the game's own D5 rule, the staff's reading (used by D5-10 to D5-15). */
+    private Game newStaffGame(Player... players) {
+        Game g = newGame(players);
+        g.setLoseTurnAfterSix(Game.LOSE_TURN_AFTER_SIX);
         return g;
     }
 
@@ -85,13 +95,13 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-01: the team's reading is the game's default")
-    void teamReadingIsTheDefault() {
-        assertSame(Game.LoseTurnAfterSix.KEEP_EXTRA_ROLL, Game.LOSE_TURN_AFTER_SIX);
+    @DisplayName("D5-01: the staff's reading (answers 57 and 95) is the game's default")
+    void staffReadingIsTheDefault() {
+        assertSame(Game.LoseTurnAfterSix.CANCEL_EXTRA_ROLL, Game.LOSE_TURN_AFTER_SIX);
     }
 
     @Test
-    @DisplayName("D5-02: after a 6 the extra roll stays and the next turn is marked as lost")
+    @DisplayName("D5-02 (team reading): after a 6 the extra roll stays and the next turn is marked as lost")
     void extraRollKept() {
         stepDie(6, 1);
         greenLosesTurnAfterSix();
@@ -102,7 +112,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-03: two players: after the extra roll red plays twice, then green again")
+    @DisplayName("D5-03 (team reading): two players: after the extra roll red plays twice, then green again")
     void twoPlayersOrder() {
         stepDie(6, 5, 1, 1, 1);
         greenLosesTurnAfterSix();
@@ -119,7 +129,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-04: three players: the order is red, blue, red, then green")
+    @DisplayName("D5-04 (team reading): three players: the order is red, blue, red, then green")
     void threePlayersOrder() {
         game = newGame(green, red, blue);
         stepDie(6, 5, 1, 1, 1, 1);
@@ -138,7 +148,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-05: two more 6s after the penalty: the third 6 ends the turn, and the penalty still holds once")
+    @DisplayName("D5-05 (team reading): two more 6s after the penalty: the third 6 ends the turn, and the penalty still holds once")
     void consecutiveSixes() {
         stepDie(6, 6, 6, 1, 1);
         greenLosesTurnAfterSix();
@@ -155,7 +165,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-06: the extra roll gives no move: the turn passes and the penalty is still waiting")
+    @DisplayName("D5-06 (team reading): the extra roll gives no move: the turn passes and the penalty is still waiting")
     void extraRollWithoutMove() {
         stepDie(6, 2);
         greenLosesTurnAfterSix();
@@ -172,7 +182,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-07: a player who has finished is skipped as before, and the lost turn is still used once")
+    @DisplayName("D5-07 (team reading): a player who has finished is skipped as before, and the lost turn is still used once")
     void finishedPlayerSkipped() {
         game = newGame(green, red, blue);
         for (Piece piece : blue.getPieces()) {
@@ -193,7 +203,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-08: the game still ends normally while green's lost turn is waiting")
+    @DisplayName("D5-08 (team reading): the game still ends normally while green's lost turn is waiting")
     void gameEndsWithPenaltyWaiting() {
         int finish = game.getBoard().stepsToFinish(PlayerColor.RED);
         put(red, 1, finish - 5);
@@ -214,7 +224,7 @@ class LoseTurnAfterSixTest {
     }
 
     @Test
-    @DisplayName("D5-09 (T3.11, Samir): the extra roll lands on an UltraBoost roll: green rolls it, then loses one turn")
+    @DisplayName("D5-09 (T3.11, Samir; team reading): the extra roll lands on an UltraBoost roll: green rolls it, then loses one turn")
     void penaltyThenUltraBoost() {
         game.getBoard().squareAt(PlayerColor.GREEN, HERE + 5).mark(SquareType.SURPRISE, null);
         Iterator<Surprise> draws = List.of(Surprise.LOSE_TURN, Surprise.ULTRA_BOOST_ROLL).iterator();
@@ -237,5 +247,92 @@ class LoseTurnAfterSixTest {
         assertSame(red, game.getCurrentPlayer(), "green's next regular turn is skipped");
         rollWithoutMove();
         assertSame(green, game.getCurrentPlayer(), "and only that one");
+    }
+
+    // ---- the game's rule: the staff's answers 57 and 95
+
+    @Test
+    @DisplayName("D5-10: after a 6 the extra roll is cancelled and the turn passes at once")
+    void staffExtraRollCancelled() {
+        game = newStaffGame(green, red);
+        stepDie(6, 1);
+        greenLosesTurnAfterSix();
+        assertEquals(TurnOutcome.MOVED, game.getOutcome());
+        assertSame(red, game.getCurrentPlayer());
+        assertFalse(game.canRoll(green));
+    }
+
+    @Test
+    @DisplayName("D5-11: after a 6 only the extra roll is lost: green's next regular turn is played")
+    void staffNextTurnNotLost() {
+        game = newStaffGame(green, red);
+        stepDie(6, 1, 1);
+        greenLosesTurnAfterSix();
+        assertFalse(game.losesNextTurn(green), "the cancelled extra roll is the lost turn");
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer(), "green plays the next regular turn");
+    }
+
+    @Test
+    @DisplayName("D5-12: three players: after a 6 the order is red, blue, then green")
+    void staffThreePlayersOrder() {
+        game = newStaffGame(green, red, blue);
+        stepDie(6, 1, 1, 1);
+        greenLosesTurnAfterSix();
+        assertSame(red, game.getCurrentPlayer());
+        rollWithoutMove();
+        assertSame(blue, game.getCurrentPlayer());
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer());
+    }
+
+    @Test
+    @DisplayName("D5-13: without a 6 the next regular turn is lost once (red plays twice)")
+    void staffNoSixLosesNextTurn() {
+        game = newStaffGame(green, red);
+        stepDie(5, 1, 1, 1);
+        put(green, 1, HERE - 5);
+        game.roll(green);
+        moveGreen(1);
+        assertEquals(TurnOutcome.SURPRISE, game.getOutcome(), "test setup: green is on the surprise square");
+        game.takeSurprise(green);
+        assertSame(red, game.getCurrentPlayer());
+        assertTrue(game.losesNextTurn(green));
+        rollWithoutMove();
+        assertSame(red, game.getCurrentPlayer(), "green's next turn is skipped");
+        assertFalse(game.losesNextTurn(green));
+        rollWithoutMove();
+        assertSame(green, game.getCurrentPlayer(), "only one turn is lost");
+    }
+
+    @Test
+    @DisplayName("D5-14: a second 6 in a row onto the surprise: the run of 6s ends and the turn passes")
+    void staffSecondSixInARow() {
+        game = newStaffGame(green, red);
+        stepDie(6, 6, 1);
+        put(green, 2, 0);
+        put(green, 1, HERE - 6);
+        game.roll(green); // first 6: piece 2 moves to a normal square
+        game.move(green, game.getLegalMoves().stream().filter(m -> m.piece() == green.getPiece(2)).findFirst()
+                .orElseThrow());
+        assertEquals(TurnOutcome.ROLL_AGAIN, game.getOutcome(), "test setup: green rolls again for the first 6");
+        game.roll(green); // second 6: piece 1 onto the surprise square
+        moveGreen(1);
+        assertEquals(TurnOutcome.SURPRISE, game.getOutcome(), "test setup: green is on the surprise square");
+        game.takeSurprise(green);
+        assertEquals(TurnOutcome.MOVED, game.getOutcome());
+        assertSame(red, game.getCurrentPlayer());
+        assertFalse(game.losesNextTurn(green));
+    }
+
+    @Test
+    @DisplayName("D5-15: a new game after the penalty starts with no roll again and no lost turn")
+    void staffRestartClears() {
+        game = newStaffGame(green, red);
+        stepDie(6, 1);
+        greenLosesTurnAfterSix();
+        game.start();
+        assertFalse(game.losesNextTurn(green));
+        assertSame(green, game.getCurrentPlayer());
     }
 }
