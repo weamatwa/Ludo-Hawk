@@ -8,7 +8,7 @@ Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 **Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows, Mac or Linux.
 
 **Before you start:** extract the zip to a folder whose path has English letters only, for example
-`C:\iteration2_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
+`C:\iteration3_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
 outside the PC's code page (for example a Hebrew folder name on an English Windows).
 
 **Start the game** (any one of these):

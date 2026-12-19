@@ -1,6 +1,6 @@
 # Question bank: where every question comes from (T2.7, T3.9)
 
-The game's built-in question bank is in `src/Model/BuiltInQuestions.java`. When `questions.csv` is missing next to the jar, the game creates it from these questions. The CSV has no column for sources, so this file records them.
+The game's built-in question bank is in `src/Model/BuiltInQuestions.java`. Since Iteration 3 the game reads its questions from the team's Supabase database (table `questions`, 40 questions, seeded from `supabase/seed/questions_seed_40.csv`); the local `questions.csv` of Iteration 2 is no longer used by the released game. Neither the database nor the seed has a column for sources, so this file records them.
 
 ## Sources
 
