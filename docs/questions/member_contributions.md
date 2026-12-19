@@ -76,4 +76,4 @@ In Iteration 3 each member wrote one question, and the team approved all four. T
 
 The full questions, their correct answers, the authors' explanations and the slide check are in [question_sources.md](question_sources.md).
 
-**Where the 40 questions live (Iteration 3):** the released game reads them from the Supabase table `questions` (seed: `supabase/seed/questions_seed_40.csv`), not from a local questions.csv. The note of Iteration 2 about an older questions.csv with 36 questions no longer applies to the released game.
+**Where the 40 questions live (Iteration 3):** the released game reads them from the Supabase table `questions` (seed: `supabase/seed/questions_seed_40.csv`), not from a local questions.csv. The Iteration 2 note about an older questions.csv with 36 questions no longer applies to the released game.
