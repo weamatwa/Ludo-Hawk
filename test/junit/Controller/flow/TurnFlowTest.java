@@ -206,4 +206,30 @@ class TurnFlowTest {
         assertTrue(turns > 0);
         assertTrue(finished > 0);
     }
+
+    @Test
+    @DisplayName("a piece pushed onto a special square: its owner is asked, and the game goes on to the end (D1)")
+    void ownerOfPushedPieceIsAsked() {
+        int pushed = 0;
+        for (Difficulty level : Difficulty.values()) {
+            for (long seed = 1; seed <= 20; seed++) {
+                TableSetup table = FlowTestKit.table(seed, level, 4);
+                Game game = table.newGame(Recording.FIXED_CLOCK);
+                TurnFlow flow = new TurnFlow(game, new Recording(table), new FlowTestKit.RecordingStage());
+                Random policy = new Random(seed);
+                int[] asked = {0};
+                flow.watchPrompts(p -> {
+                    if (p instanceof Prompt.Answer a && game.getActingPlayer() != game.getCurrentPlayer()) {
+                        assertEquals(game.getActingPlayer(), a.player());
+                        asked[0]++;
+                    }
+                    FlowTestKit.answer(flow, p, policy);
+                });
+                flow.begin();
+                assertTrue(game.isOver(), level + " seed " + seed + " did not finish");
+                pushed += asked[0];
+            }
+        }
+        assertTrue(pushed > 0, "no game had a pushed piece on a question square");
+    }
 }
