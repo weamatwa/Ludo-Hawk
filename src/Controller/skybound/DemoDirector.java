@@ -21,9 +21,6 @@ import java.util.List;
  */
 final class DemoDirector {
 
-    /** In the victory game: Noa rolls 8 and walks past the chance to take Lior's piece. A test keeps it a clear miss. */
-    static final int MISSED_CAPTURE = 852;
-
     private static final String SURPRISE = "Surprise  ·  ";
 
     private static List<DemoScenarios.Scenario> cache;
@@ -54,7 +51,7 @@ final class DemoDirector {
     /** The first futures and replays are slow, until Java has compiled them: do some while the presenter waits anyway. */
     private static void warmUp(List<DemoScenarios.Scenario> list) {
         Recording game = list.get(list.size() - 1).full();
-        try (ForkRun run = ForkRun.start(Fork.at(game, MISSED_CAPTURE), 150);
+        try (ForkRun run = ForkRun.start(Fork.at(game, DemoScenarios.missedCapture(game)), 150);
              ProofRun proof = ProofRun.start(game, 20, 50_000)) {
             run.await(4_000);
             proof.await(2_000);
@@ -109,7 +106,7 @@ final class DemoDirector {
 
     static void openFork(SkyboundApp app, List<DemoScenarios.Scenario> list) {
         DemoScenarios.Scenario v = list.get(list.size() - 1);
-        ReplayTheatre.openFork(app, v.full(), people(v), MISSED_CAPTURE);
+        ReplayTheatre.openFork(app, v.full(), people(v), DemoScenarios.missedCapture(v.full()));
     }
 
     static ProofSheet openProof(SkyboundApp app, List<DemoScenarios.Scenario> list) {

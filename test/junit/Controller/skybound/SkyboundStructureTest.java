@@ -1,6 +1,7 @@
 package Controller.skybound;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import Analysis.HuntReport;
@@ -17,12 +18,14 @@ import Model.Difficulty;
 import Model.Game;
 import Model.GameEvent;
 import Model.PlayerColor;
+import Model.TurnPhase;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +98,37 @@ class SkyboundStructureTest {
     }
 
     @Test
+    @DisplayName("every scenario starts at a roll of a running game and its scripted turn reaches its moment; the "
+            + "fork is a walk where a capture was possible")
+    void scenariosValid() {
+        List<DemoScenarios.Scenario> all = DemoScenarios.all();
+        List<GameEvent.Type> moments = new ArrayList<>(Collections.nCopies(all.size(), GameEvent.Type.SURPRISE_DRAWN));
+        moments.set(0, GameEvent.Type.PIECE_CAPTURED);
+        moments.set(1, GameEvent.Type.QUESTION_ASKED);
+        moments.set(2, null); // Hawk Vision only looks, nothing is played
+        moments.set(all.size() - 2, GameEvent.Type.PIECE_CAPTURED);
+        moments.set(all.size() - 1, GameEvent.Type.GAME_OVER);
+        for (int i = 0; i < all.size(); i++) {
+            DemoScenarios.Scenario s = all.get(i);
+            Game g = s.full().prefix(s.startAt()).replay();
+            assertFalse(g.isOver(), s.name());
+            assertEquals(TurnPhase.ROLL, g.getPhase(), s.name());
+            List<GameEvent.Type> seen = new ArrayList<>();
+            g.addListener(e -> seen.add(e.type()));
+            s.full().decisions().subList(s.startAt(), s.until()).forEach(d -> d.applyTo(g));
+            assertTrue(moments.get(i) == null || seen.contains(moments.get(i)), s.name() + ": " + seen);
+        }
+        Recording victory = all.get(all.size() - 1).full();
+        int at = DemoScenarios.missedCapture(victory);
+        assertTrue(Fork.places(victory).contains(at), "a real choice: " + at);
+        assertEquals(at, DemoScenarios.missedCapture(victory), "the same one every time");
+        Fork fork = Fork.at(victory, at);
+        assertEquals("Noa", fork.player(), "the menu names her");
+        assertFalse(fork.options().get(0).text().startsWith("Take "));
+        assertTrue(fork.options().stream().anyMatch(o -> o.text().startsWith("Take ")));
+    }
+
+    @Test
     @DisplayName("the replay seats play a recorded game back through the turn flow exactly")
     void replayBotsReproduce() {
         Recording full = DemoScenarios.play(DemoScenarios.table(5, Difficulty.HARD), 9);
@@ -162,7 +196,8 @@ class SkyboundStructureTest {
     @DisplayName("the demo's fork is a real choice with a clear answer: taking the piece was better")
     void demoFork() throws InterruptedException {
         List<DemoScenarios.Scenario> all = DemoScenarios.all();
-        Fork fork = Fork.at(all.get(all.size() - 1).full(), DemoDirector.MISSED_CAPTURE);
+        Recording victory = all.get(all.size() - 1).full();
+        Fork fork = Fork.at(victory, DemoScenarios.missedCapture(victory));
         try (ForkRun run = ForkRun.start(fork, 500)) {
             assertTrue(run.await(60_000));
             int best = run.odds().best();
