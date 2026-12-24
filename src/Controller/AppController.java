@@ -294,7 +294,7 @@ public class AppController {
      * What to tell the players about questions of the online database the game can't use, or when it has none. Null
      * when every question loaded.
      */
-    static String questionDatabaseWarning(CsvFileStore.Rows<Question> rows) {
+    public static String questionDatabaseWarning(CsvFileStore.Rows<Question> rows) {
         if (rows.error() != null) {
             return rows.error() + "\nQuestion squares won't ask any questions in this game.";
         }
