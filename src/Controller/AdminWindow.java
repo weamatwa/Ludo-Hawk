@@ -1,14 +1,15 @@
 package Controller;
 
-import Model.AdminAccountFile;
 import Model.AdminAuth;
-import Model.QuestionBankFile;
+import Model.QuestionStore;
 import View.AdminLoginPanel;
 import View.AdminPanel;
 import View.MainFrame;
 
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /**
  * The question management screens (admin login, then the question table) in a window of their own, so any front end
@@ -20,68 +21,71 @@ public final class AdminWindow {
     /** The window opened with the game's own login, or null. */
     private static volatile MainFrame mine;
 
-    /** The window with a login of its own, and that login; only used on Swing's thread. */
-    private static MainFrame asked;
-    private static AdminAuth login;
+    /** The window that asked for the login itself, or null. */
+    private static volatile MainFrame asked;
 
     private AdminWindow() {
     }
 
-    /** Opens the admin login in a new window. Safe to call from any thread. */
-    public static void open() {
+    /**
+     * Opens the admin login in a new window, for the questions of {@code bank}. The login ends with the window. Safe to
+     * call from any thread.
+     */
+    public static void ask(AdminAuth login, QuestionStore bank) {
         SwingUtilities.invokeLater(() -> {
             if (asked != null && asked.isDisplayable()) {
                 asked.toFront();
                 return;
             }
-            if (login == null) { // one for all windows: opening a new one gives no new tries
-                login = new AdminAuth(new AdminAccountFile(AdminAccountFile.defaultPath()));
-            }
-            login.logOut();
-            asked = show(login, false);
+            asked = show(login, bank, false);
         });
     }
 
     /**
-     * For an admin who is signed in to the game: opens the questions at once. Anyone else gets the login, as in
-     * {@link #open()}. Log Out or closing the window ends only the window, never the game's sign-in; when the admin
-     * signs out of the game, {@link #close()} takes the window away. Safe to call from any thread.
+     * For an admin who is signed in to the game: opens the questions at once, and does nothing for anyone else. Log Out
+     * or closing the window ends only the window, never the game's sign-in; when the admin signs out of the game,
+     * {@link #close()} takes the window away. Safe to call from any thread.
      */
-    public static void open(AdminAuth alreadyIn) {
-        if (!alreadyIn.isLoggedIn()) {
-            open();
-            return;
-        }
+    public static void open(AdminAuth alreadyIn, QuestionStore bank) {
         SwingUtilities.invokeLater(() -> {
             if (alreadyIn.isLoggedIn()) { // still
                 if (mine != null) {
                     mine.dispose();
                 }
-                mine = show(borrowed(alreadyIn), true);
+                mine = show(borrowed(alreadyIn), bank, true);
             }
         });
     }
 
-    /** Closes the window that was opened with the game's own login, if it is open. */
+    /** Closes the question windows that are open: the login they were opened with is over. */
     public static void close() {
-        if (mine != null) {
+        if (mine != null || asked != null) {
             SwingUtilities.invokeLater(() -> {
                 if (mine != null) {
                     mine.dispose();
                     mine = null;
                 }
+                if (asked != null) {
+                    asked.dispose();
+                    asked = null;
+                }
             });
         }
     }
 
-    private static MainFrame show(AdminAuth auth, boolean loggedIn) {
+    private static MainFrame show(AdminAuth auth, QuestionStore bank, boolean loggedIn) {
         MainFrame frame = new MainFrame();
         AdminLoginPanel login = new AdminLoginPanel();
         AdminPanel panel = new AdminPanel();
         frame.addScreen(AppController.ADMIN_LOGIN, login);
         frame.addScreen(AppController.ADMIN, panel);
-        AdminController admin = new AdminController(auth, new QuestionBankFile(QuestionBankFile.defaultPath()), login,
-                panel, frame::showScreen, frame::dispose);
+        AdminController admin = new AdminController(auth, bank, login, panel, frame::showScreen, frame::dispose);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                admin.endSession(); // however it was closed
+            }
+        });
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.setTitle("Manage Questions");
         if (loggedIn) {

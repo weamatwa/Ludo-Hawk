@@ -13,7 +13,6 @@ import Analysis.store.Catalogue;
 import Analysis.store.Item;
 import Analysis.store.Loadout;
 import Controller.AdminWindow;
-import Model.AdminAccountFile;
 import View.skybound.art.ArtKit;
 import View.skybound.app.AccountSheet;
 import View.skybound.app.SeatSignIn;
@@ -40,6 +39,7 @@ final class Reception {
     private final Session session = new Session();
     private final AccountStore store;
     private final Door door;
+    private final SessionBank bank;
     private final WelcomeScreen welcome;
     /** What the administrator wears; it is kept nowhere. */
     private Loadout look = Loadout.NONE;
@@ -47,7 +47,7 @@ final class Reception {
     private int turn;
 
     Reception(SkyboundApp app, SkyboundShell shell, ArtKit art, Supplier<ViewSettings> settings, Path folder,
-              boolean measuring) {
+              boolean measuring, SessionBank bank) {
         this.app = app;
         this.shell = shell;
         this.settings = settings;
@@ -55,9 +55,8 @@ final class Reception {
         this.folder = folder;
         store = new AccountStore(folder);
         Accounts accounts = store.load();
-        // a measuring run has no real administrator
-        door = new Door(accounts, store, new AdminAccountFile(measuring ? folder.resolve("admin.txt")
-                : AdminAccountFile.defaultPath()));
+        this.bank = bank; // a measuring run has no real administrator
+        door = new Door(accounts, store, bank.auth(), bank.admin());
         welcome = new WelcomeScreen(art, settings);
         welcome.setNameNote(this::note);
         welcome.onSignIn((name, password) -> check(() -> door.signIn(name, password), welcome, welcome::setBusy,
@@ -131,12 +130,12 @@ final class Reception {
         look = new Loadout(items);
     }
 
-    /** The question files: at once for the administrator, after a login for anyone else. */
+    /** The question management: at once for the administrator, after a login for anyone else. */
     void questions() {
         if (isAdmin()) {
-            AdminWindow.open(door.admin());
+            AdminWindow.open(door.admin(), bank.store());
         } else {
-            AdminWindow.open();
+            AdminWindow.ask(door.windowLogin(), bank.store());
         }
     }
 
@@ -308,7 +307,7 @@ final class Reception {
             Platform.runLater(() -> {
                 if (mine != turn || where.getScene() == null) { // left in the meantime
                     if (in != null && in.kind() == Session.Kind.ADMIN) {
-                        door.signOut();
+                        door.giveUp(in);
                     }
                     return;
                 }
@@ -317,7 +316,8 @@ final class Reception {
                     then.accept(in);
                 } else {
                     problem.accept(in == null ? "Something went wrong. Try again." : in.note() != null
-                            ? Words.t(problem(in)) + "\n" + in.note() : problem(in));
+                            && in.problem() != Accounts.Problem.UNCHECKED
+                            ? Words.t(problem(in)) + "\n" + Words.t(in.note()) : problem(in));
                 }
             });
         }, "sign-in");
@@ -335,6 +335,8 @@ final class Reception {
             case PASSWORD_LONG -> "The password is too long.";
             case WRONG -> "The name or the password is wrong.";
             case WAIT -> "Too many wrong passwords. Try again in " + Math.max(1, in.secondsLeft()) + " seconds.";
+            case UNCHECKED -> in.note() == null ? "Something went wrong. Try again."
+                    : "Can't sign in now: " + in.note() + (in.note().endsWith(".") ? "" : ".");
         };
     }
 }
