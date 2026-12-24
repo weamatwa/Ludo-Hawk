@@ -38,6 +38,44 @@ build.bat       ./build.sh       (builds LudoHawk.jar)
 test.bat        ./test.sh        (runs all tests; ends with "All tests passed.")
 ```
 
+## HAWK Skybound (JavaFX front end)
+
+A second front end on the same model and rules: a floating marble board above the clouds, Hawk Vision (exact capture
+chances), the Hawk Dive capture moment, computer players (Sparrow, Falcon, Owl, Hawk), save and continue, replay, a
+Hunt Report after each game, Fork in the Wind ("What if?" in a replay: how every other choice changes the chance to win), the Sky Chronicle
+(a finished game as a 3D sculpture of ribbons), day/night themes and accessibility settings. The classic screens above are unchanged.
+
+**Needs:** the JavaFX SDK (version 23, from openjfx.io) unpacked so that `lib/javafx-sdk/lib/javafx.controls.jar` exists.
+It is not in git.
+
+- Build: `build_skybound.bat` (makes `LudoHawk-Skybound.jar`).
+- Run: `run_skybound.bat`, or `java -jar LudoHawk-Skybound.jar` with `lib/javafx-sdk` beside the jar. Add `--classic`
+  for the original screens.
+- The game opens in full screen on a 3D board: drag to turn it, wheel to zoom, B flat or 3D board, C first view,
+  F11 full screen or window. Both are also in Settings.
+- Progress (main menu): right answers per course topic, practice by topic, and trophies. Step Away: a bird plays for
+  you until you come back.
+- Keys: Space roll or confirm, Tab next piece, V Hawk Vision, S skip animation, 1-4 answer, Esc pause, F3 frame rate,
+  Ctrl+Shift+D demo scenarios.
+- Extra files, next to the game: `skybound_save.txt` (a saved game), `skybound_stats.csv` (Hall of the Hawks),
+  `skybound_leagues.txt`, `skybound_progress.txt`, `skybound_settings.properties`. `history.csv` keeps its format and gets a row only when a game ends.
+- The game opens with a 15-second live 3D flight up to the menu. Any key or click skips it; Settings > Opening flight
+  turns it off, and Reduced motion leaves it out.
+- Sky Chronicle (Hunt Report > Sky Chronicle): drag to look around, wheel to zoom, Left/Right for the moments, 0 for the
+  whole view, Esc to close. "Watch" opens the replay at the chosen moment. It needs 3D graphics; without them the
+  Hunt Report's chart shows the same numbers.
+- Modes: Classic (the course's rules), 2v2, Knockout, Quick and Ranked. Only Classic games go into `history.csv`.
+- Online: a room with a code, on the same Wi-Fi or through the game server in `server/` (see its README), and Find a Match.
+- Accounts and coins are kept on this computer only, in `skybound_accounts.txt` and `skybound_coins*`; passwords are
+  stored as salted hashes. None of the `skybound_*` files belong in git.
+- The Proof (Ctrl+Shift+D > The Proof): replays one finished game 100 times and compares every event and position, and
+  rolls the dice a million times against the expected shares.
+- Developer modes: `--perf` prints frame times, `--shots <folder>` saves screenshots of every screen, `--opening-shots <folder>`
+  saves frames of the opening and checks that a key skips it, `--chronicle-shots <folder>` does the same for the Sky Chronicle,
+  and `--proof-shots <folder>` for The Proof.
+
+`test.bat` includes the Skybound tests when the JavaFX SDK is present and skips the JavaFX code when it isn't.
+
 ## Running it
 
 You need JDK 19 or newer to build. To only play, see "For graders" above.
