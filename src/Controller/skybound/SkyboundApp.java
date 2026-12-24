@@ -25,8 +25,6 @@ import Controller.record.Recording;
 import Controller.record.SaveFile;
 import Controller.record.ScriptedRandom;
 import Controller.record.TableSetup;
-import Model.BuiltInQuestions;
-import Model.CsvFileStore;
 import Model.Difficulty;
 import Model.Game;
 import Model.GameResult;
@@ -36,8 +34,6 @@ import Model.HistoryRecord;
 import Model.Player;
 import Model.PlayerColor;
 import Model.Question;
-import Model.QuestionBankException;
-import Model.QuestionBankFile;
 import View.skybound.app.FrameLoop;
 import View.skybound.app.Opening;
 import View.skybound.app.GameScreen;
@@ -88,6 +84,10 @@ public final class SkyboundApp extends Application {
     private SettingsStore store;
     /** Started for screenshots, clips or measurements: the player's saved settings stay as they are. */
     private boolean measuring;
+    /** The flags of such runs. */
+    private static final List<String> MEASURES = List.of("--shots", "--clips", "--perf", "--opening-shots",
+            "--dice-shots", "--academy-shots", "--fork-shots", "--chronicle-shots", "--proof-shots", "--feature-shots",
+            "--online-shots");
     private final FrameLoop loop = new FrameLoop();
     private SoundBank sound;
     private SkyboundShell shell;
@@ -122,6 +122,9 @@ public final class SkyboundApp extends Application {
     private Path saveFile;
     private List<String> playedBy = List.of();
     private Reception reception;
+    private QuestionDesk questions;
+    /** What stands on the screen while questions load, or after they couldn't be, or null. */
+    private Region questionSheet;
     /** Whose people were signed in when the match began: only they are paid, ranked and given trophies. */
     private Set<PlayerColor> counted = Set.of();
     private WalletStore walletStore;
@@ -148,11 +151,7 @@ public final class SkyboundApp extends Application {
         store = new SettingsStore(dataDir.resolve("skybound_settings.properties"));
         settings = store.load();
         List<String> flags = getParameters().getRaw();
-        measuring = flags.contains("--shots") || flags.contains("--clips") || flags.contains("--perf")
-                || flags.contains("--opening-shots") || flags.contains("--dice-shots")
-                || flags.contains("--academy-shots") || flags.contains("--fork-shots")
-                || flags.contains("--chronicle-shots") || flags.contains("--proof-shots")
-                || flags.contains("--feature-shots") || flags.contains("--online-shots");
+        measuring = isMeasuring(flags);
         if (measuring) {
             try { // a measuring run never touches the player's own files
                 dataDir = Files.createTempDirectory("skybound-shots");
@@ -199,7 +198,10 @@ public final class SkyboundApp extends Application {
         nest = new Nest(); // a signed-in player's own is loaded by seated()
         careerStore = new CareerStore(dataDir.resolve("skybound_leagues.txt"));
         careers = measuring ? new Careers() : careerStore.load();
-        reception = new Reception(this, shell, art, () -> settings, dataDir, measuring);
+        SessionBank bank = SessionBank.of(flags, this::ownFolder, SessionBank::online);
+        questions = new QuestionDesk(bank.store(), new QuestionSheets(), QuestionDesk::inBackground,
+                Platform::runLater);
+        reception = new Reception(this, shell, art, () -> settings, dataDir, measuring, bank);
         setup.setRanks(this::rankText);
         logbookStore = new LogbookStore(dataDir.resolve("skybound_progress.txt"));
         logbook = measuring ? new Logbook() : logbookStore.load();
@@ -386,6 +388,23 @@ public final class SkyboundApp extends Application {
         int demo = args.indexOf("--demo");
         if (demo >= 0) {
             Platform.runLater(this::openDemoDirector);
+        }
+    }
+
+    /** Whether a run with these flags is for screenshots, clips or measurements. */
+    static boolean isMeasuring(List<String> flags) {
+        return flags.stream().anyMatch(MEASURES::contains);
+    }
+
+    /** A folder without anything of the player's: a measuring run has one already, the demo gets one. */
+    private Path ownFolder() {
+        if (measuring) {
+            return dataDir;
+        }
+        try {
+            return Files.createTempDirectory("skybound-demo");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
     }
 
@@ -577,7 +596,7 @@ public final class SkyboundApp extends Application {
                     SetupScreen.Seat.HAWK));
             showSetup();
         });
-        menu.nest().setOnAction(e -> openNest(loadBank()));
+        menu.nest().setOnAction(e -> questions.forPractice(this::openNest));
         menu.history().setOnAction(e -> HistorySheet.show(shell, HistoryFile.defaultPath(), huntReport));
         menu.progress().setOnAction(e -> openProgress(null));
         menu.howTo().setOnAction(e -> InfoSheets.howTo(shell));
@@ -774,7 +793,7 @@ public final class SkyboundApp extends Application {
         boolean saved = Files.isRegularFile(saveFile);
         menu.resume().setVisible(saved);
         menu.resume().setManaged(saved);
-        menu.setWaiting(nest.isEmpty() ? 0 : nest.waiting(loadBank()).size());
+        showWaiting();
         showWallet();
         shell.show(menu);
         showMenuGame();
@@ -803,14 +822,12 @@ public final class SkyboundApp extends Application {
         }
     }
 
-    private List<Question> loadBank() {
-        QuestionBankFile bank = new QuestionBankFile(QuestionBankFile.defaultPath());
-        try {
-            bank.createIfMissing(BuiltInQuestions.all());
-        } catch (QuestionBankException ex) {
-            return BuiltInQuestions.all(); // practice works even when the file can't be written
+    /** The number at Practice. The menu never waits for it: it comes when the questions have been read. */
+    private void showWaiting() {
+        menu.setWaiting(0);
+        if (!nest.isEmpty()) {
+            questions.refresh(bank -> menu.setWaiting(nest.waiting(bank).size()));
         }
-        return bank.load().records();
     }
 
     NestSheet openNest(List<Question> bank) {
@@ -824,15 +841,23 @@ public final class SkyboundApp extends Application {
     void openProgress(String name) {
         String who = name != null ? name : logbook.names().stream()
                 .filter(n -> Careers.key(n).equals(Careers.key(reception.name()))).findFirst().orElse(null);
-        ProgressSheet.show(shell, settings, logbook, CourseTopic.in(loadBank()), who, this::practise);
+        if (logbook.names().isEmpty()) { // nothing to show, so no topics are needed
+            ProgressSheet.show(shell, settings, logbook, Set.of(), who, this::practise);
+            return;
+        }
+        questions.ifPossible(bank -> ProgressSheet.show(shell, settings, logbook, CourseTopic.in(bank), who,
+                this::practise));
     }
 
     /** Questions of one topic from the whole bank; the answers count for {@code name}. */
     private void practise(String name, CourseTopic topic) {
-        List<Question> bank = loadBank();
+        questions.forPractice(bank -> practise(name, topic, bank));
+    }
+
+    private void practise(String name, CourseTopic topic, List<Question> bank) {
         List<Question> own = new ArrayList<>(bank.stream().filter(q -> CourseTopic.of(q) == topic).toList());
         if (own.isEmpty()) {
-            shell.confirm(topic.title(), "The question file has no questions on this topic now.", "OK", "Close",
+            shell.confirm(topic.title(), "There are no questions on this topic now.", "OK", "Close",
                     () -> { }, () -> { });
             return;
         }
@@ -895,10 +920,11 @@ public final class SkyboundApp extends Application {
             seats.add(new TableSetup.Seat(cleaned.get(i).getName(), choice.seats().get(i).color()));
             who.add(choice.seats().get(i).who().name());
         }
-        Bank bank = readBank();
-        startGame(new Recording(new TableSetup(new SecureRandom().nextLong(), choice.level(), seats, bank.questions(),
-                mode)), who, 0);
-        warn(bank);
+        questions.forGame(choice.level(), bank -> {
+            startGame(new Recording(new TableSetup(new SecureRandom().nextLong(), choice.level(), seats,
+                    bank.questions(), mode)), who, 0);
+            warn(bank);
+        });
     }
 
     /** A ranked game on this computer: the lobby gives the computer players, the level and the clock. */
@@ -922,10 +948,11 @@ public final class SkyboundApp extends Application {
         for (int i = 0; i < 4; i++) {
             seats.add(new TableSetup.Seat(at.names().get(i), choice.seats().get(i).color()));
         }
-        Bank bank = readBank();
-        startGame(new Recording(TableSetup.ranked(new SecureRandom().nextLong(), lobby.level(), seats, bank.questions(),
-                duo, lobby.rank().index())), at.who(), 0);
-        warn(bank);
+        questions.forGame(lobby.level(), bank -> {
+            startGame(new Recording(TableSetup.ranked(new SecureRandom().nextLong(), lobby.level(), seats,
+                    bank.questions(), duo, lobby.rank().index())), at.who(), 0);
+            warn(bank);
+        });
     }
 
     /** The lobby these players of this computer come into; a null is an empty seat. */
@@ -967,25 +994,57 @@ public final class SkyboundApp extends Application {
 
     static final String RANKED_TEXT = "Win to climb the leagues, lose and you fall. No extra help for anyone.";
 
-    /** The question file as it is now, and what is wrong with it, or null. */
-    record Bank(List<Question> questions, String warning) { }
-
-    static Bank readBank() {
-        String warning = null;
-        QuestionBankFile bank = new QuestionBankFile(QuestionBankFile.defaultPath());
-        try {
-            bank.createIfMissing(BuiltInQuestions.all());
-        } catch (QuestionBankException ex) {
-            warning = ex.getMessage();
-        }
-        CsvFileStore.Rows<Question> rows = bank.load();
-        return new Bank(rows.records(), rows.error() != null ? rows.error() : warning);
+    QuestionDesk questions() {
+        return questions;
     }
 
-    void warn(Bank bank) {
+    void warn(QuestionDesk.Bank bank) {
         if (bank.warning() != null) {
-            shell.confirm("Question file", bank.warning() + "\nQuestion squares may ask nothing in this game.", "OK",
-                    "Back to menu", () -> { }, this::showMenu);
+            shell.confirm(questions.isOnline() ? "Questions" : "Question file", bank.warning(), "OK", "Back to menu",
+                    () -> { }, this::showMenu);
+        }
+    }
+
+    /** The waiting and the failure of {@link QuestionDesk}, as sheets like every other. */
+    private final class QuestionSheets implements QuestionDesk.Screen {
+
+        @Override
+        public void loading(Runnable stop) {
+            Label text = Ui.label("Loading the questions…", "muted");
+            put(shell.sheet("Questions", text, Ui.button("Cancel", "quiet", stop)), stop);
+        }
+
+        @Override
+        public void done() {
+            if (questionSheet != null) {
+                shell.closeSheet(questionSheet);
+                questionSheet = null;
+            }
+        }
+
+        @Override
+        public void failed(String problem, Runnable retry, Runnable stop) {
+            shell.confirm("Questions", problem + "\nThe questions are kept online. Check the internet connection, then "
+                    + "choose Retry.", "Retry", "Back to menu", retry, () -> {
+                        stop.run();
+                        showMenu();
+                    });
+            put((Region) shell.topSheet(), stop);
+        }
+
+        /** However the sheet goes away, nobody waits any more; {@code stop} does nothing once the answer was used. */
+        private void put(Region sheet, Runnable stop) {
+            questionSheet = sheet;
+            sheet.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_CLICKED, e -> {
+                if (e.getTarget() == sheet) {
+                    stop.run();
+                }
+            });
+            sheet.sceneProperty().addListener((o, was, is) -> {
+                if (is == null) {
+                    stop.run();
+                }
+            });
         }
     }
 
@@ -1686,6 +1745,9 @@ public final class SkyboundApp extends Application {
                 var top = shell.topSheet();
                 boolean last = shell.isLastSheet();
                 shell.closeSheet(top);
+                if (top == questionSheet) {
+                    questions.stop();
+                }
                 if (last || top == pauseSheet) {
                     director.setPaused(false);
                 }

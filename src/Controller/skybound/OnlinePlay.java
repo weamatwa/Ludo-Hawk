@@ -630,6 +630,7 @@ final class OnlinePlay {
     void leave() {
         newAttempt();
         stopSearch();
+        app.questions().stop();
         strangers = false;
         arranged = null;
         looking = false;
@@ -902,7 +903,20 @@ final class OnlinePlay {
                     "Main Menu", () -> { }, app::showMenu);
             return;
         }
-        SkyboundApp.Bank bank = SkyboundApp.readBank();
+        app.questions().forGame(ranked ? rankedLobby().level() : level, this::startWith);
+    }
+
+    /** The questions are here: the game starts with everyone who is in the room by now. */
+    private void startWith(QuestionDesk.Bank bank) {
+        if (host == null) {
+            return;
+        }
+        names = host.names();
+        List<String[]> seats = seating();
+        if (!enough(seats)) {
+            again(); // somebody left while they were loading: it says so
+            return;
+        }
         List<TableSetup.Seat> at = new ArrayList<>();
         for (int i = 0; i < seats.size(); i++) {
             at.add(new TableSetup.Seat(seats.get(i)[0], colorAt(i, seats.size())));

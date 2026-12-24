@@ -27,7 +27,7 @@ import java.util.function.BiConsumer;
 /** The Nest: practice with the questions a player missed, one at a time, each with its insight. No game, no score. */
 final class NestSheet {
 
-    /** How many questions a round from the whole question file has. */
+    /** How many questions a round from the whole question bank has. */
     private static final int MIXED = 10;
 
     private final SkyboundShell shell;
@@ -67,7 +67,7 @@ final class NestSheet {
     private void intro() {
         List<Question> missed = nest.waiting(bank);
         int n = missed.size();
-        Label text = Ui.label(bank.isEmpty() ? "The question file has no questions to practise."
+        Label text = Ui.label(bank.isEmpty() ? "There are no questions to practise."
                 : n == 0 ? "No missed questions. When you get one wrong in a game, it waits here for you."
                 : n + (n == 1 ? " question is" : " questions are") + " waiting. Answer one right "
                 + (Nest.GOAL == 2 ? "twice" : Nest.GOAL + " times") + " in a row and it is done.", "muted");

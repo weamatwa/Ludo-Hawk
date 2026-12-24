@@ -28,7 +28,7 @@ final class ProgressSheet {
     }
 
     /**
-     * @param bank the topics the question file has
+     * @param bank the topics the question bank has
      * @param practise starts a practice round for a player on a topic
      */
     static void show(SkyboundShell shell, ViewSettings settings, Logbook book, Set<CourseTopic> bank, String player,
