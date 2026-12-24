@@ -178,6 +178,23 @@ Close|סגירה|إغلاق
 Question file|קובץ השאלות|ملف الأسئلة
 Question squares may ask nothing in this game.|ייתכן שמשבצות השאלה לא ישאלו דבר במשחק זה.|قد لا تسأل مربعات الأسئلة شيئًا في هذه اللعبة.
 Back to menu|חזרה לתפריט|العودة إلى القائمة
+Loading the questions…|השאלות נטענות…|جارٍ تحميل الأسئلة…
+Retry|ניסיון חוזר|إعادة المحاولة
+The questions are kept online. Check the internet connection, then choose Retry.|השאלות נשמרות ברשת. בדקו את החיבור לאינטרנט ובחרו ״ניסיון חוזר״.|الأسئلة محفوظة على الإنترنت. تحقّق من الاتصال ثم اختر «إعادة المحاولة».
+The questions couldn't be loaded.|לא ניתן לטעון את השאלות.|تعذّر تحميل الأسئلة.
+The questions couldn't be loaded: {}.|לא ניתן לטעון את השאלות: {1}.|تعذّر تحميل الأسئلة: {1}.
+the online question database can't be reached; check the internet connection|אין גישה למאגר השאלות ברשת; בדקו את החיבור לאינטרנט|تعذّر الوصول إلى قاعدة الأسئلة على الإنترنت؛ تحقّق من الاتصال
+the online question database didn't answer in time; check the internet connection|מאגר השאלות ברשת לא ענה בזמן; בדקו את החיבור לאינטרנט|لم تُجب قاعدة الأسئلة على الإنترنت في الوقت المناسب؛ تحقّق من الاتصال
+the online question database answered with an error (#)|מאגר השאלות ברשת החזיר שגיאה ({1})|أجابت قاعدة الأسئلة على الإنترنت بخطأ ({1})
+The online question database isn't available: {}.|מאגר השאלות ברשת אינו זמין: {1}.|قاعدة الأسئلة على الإنترنت غير متاحة: {1}.
+the online question database isn't set up: {} is missing next to the game|המאגר לא הוגדר: הקובץ {1} חסר ליד המשחק|لم يتم إعداد قاعدة الأسئلة: الملف {1} مفقود بجانب اللعبة
+There are no questions on this topic now.|אין כרגע שאלות בנושא הזה.|لا أسئلة في هذا الموضوع الآن.
+The online question database has no questions, so question squares won't ask any questions in this game.|אין שאלות במאגר ברשת, ולכן משבצות השאלה לא ישאלו דבר במשחק זה.|لا أسئلة في القاعدة على الإنترنت، لذا لن تسأل مربعات الأسئلة شيئًا في هذه اللعبة.
+Add questions on the Manage Questions screen.|אפשר להוסיף שאלות במסך ניהול השאלות.|أضف أسئلة من شاشة إدارة الأسئلة.
+1 question in the online database couldn't be used, so it was left out of this game.|אי אפשר להשתמש בשאלה אחת מהמאגר ברשת, ולכן היא לא נכללת במשחק זה.|تعذّر استخدام سؤال واحد من القاعدة على الإنترنت، فلم يُدرج في هذه اللعبة.
+# questions in the online database couldn't be used, so they were left out of this game.|אי אפשר להשתמש ב־{1} שאלות מהמאגר ברשת, ולכן הן לא נכללות במשחק זה.|تعذّر استخدام {1} من أسئلة القاعدة على الإنترنت، فلم تُدرج في هذه اللعبة.
+The other 1 question is used.|השאלה הנותרת בשימוש.|السؤال المتبقي مستخدم.
+The other # questions are used.|{1} השאלות האחרות בשימוש.|الأسئلة الأخرى ({1}) مستخدمة.
 Can't continue|לא ניתן להמשיך|لا يمكن المتابعة
 The saved game couldn't be read: {}|לא ניתן לקרוא את המשחק השמור: {1}|تعذّرت قراءة اللعبة المحفوظة: {1}
 Delete it|מחיקה|احذفها
@@ -252,7 +269,7 @@ THE SKY BELONGS TO|השמיים שייכים ל|السماء ملكٌ لـ
 Practise {}|תרגול: {1}|تدرّب: {1}
 Practise again|תרגול נוסף|تدرّب مجددًا
 No missed questions. When you get one wrong in a game, it waits here for you.|אין שאלות שפספסתם. כשתטעו בשאלה במשחק, היא תחכה לכם כאן.|لا أسئلة فائتة. عندما تخطئ في سؤال أثناء اللعب سينتظرك هنا.
-The question file has no questions to practise.|אין בקובץ שאלות לתרגול.|لا أسئلة للتدريب في الملف.
+There are no questions to practise.|אין שאלות לתרגול.|لا أسئلة للتدريب.
 # question is waiting. Answer one right # times in a row and it is done.|שאלה {1} מחכה. ענו עליה נכון {2} פעמים ברצף והיא נעלמת.|سؤال {1} ينتظر. أجب عنه صحيحًا {2} مرات متتالية وينتهي.
 # questions are waiting. Answer one right # times in a row and it is done.|{1} שאלות מחכות. ענו על שאלה נכון {2} פעמים ברצף והיא נעלמת.|{1} أسئلة تنتظر. أجب عن سؤال صحيحًا {2} مرات متتالية وينتهي.
 Any # questions|{1} שאלות כלשהן|أي {1} أسئلة
@@ -483,6 +500,7 @@ Too many wrong passwords. Try again in # seconds.|יותר מדי סיסמאות
 This name can't be used. Choose another one, or sign in.|אי אפשר להשתמש בשם הזה. אפשר לבחור שם אחר, או להתחבר.|لا يمكن استخدام هذا الاسم. اختر اسمًا آخر، أو سجّل الدخول.
 This name has already played here. Its rank, trophies and coins become yours.|השם הזה כבר שיחק כאן. הדרגה, הגביעים והמטבעות שלו יעברו אליך.|سبق أن لعب هذا الاسم هنا. ستصبح رتبته وكؤوسه وعملاته لك.
 The account works now, but it couldn't be saved. Is the disk full, or the folder read-only?|החשבון פועל עכשיו, אבל לא ניתן לשמור אותו. אולי הדיסק מלא, או שהתיקייה פתוחה לקריאה בלבד?|الحساب يعمل الآن، لكن تعذّر حفظه. هل القرص ممتلئ، أم المجلد للقراءة فقط؟
+Can't sign in now: {}.|לא ניתן להתחבר עכשיו: {1}.|يتعذّر تسجيل الدخول الآن: {1}.
 Something went wrong. Try again.|משהו השתבש. אפשר לנסות שוב.|حدث خطأ ما. حاول مجددًا.
 Manage Questions|ניהול שאלות|إدارة الأسئلة
 Every item is yours, and your games are not recorded.|כל הפריטים שלך, והמשחקים שלך לא נרשמים.|كل العناصر لك، ولا تُسجَّل ألعابك.
