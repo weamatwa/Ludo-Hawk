@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 
 rm -rf out
 mkdir out
-find src -name "*.java" > out/sources.txt
+# the classic jar: everything except the JavaFX Skybound screens
+find src -name "*.java" -not -path "*/skybound/*" > out/sources.txt
 javac --release 19 -encoding UTF-8 -d out @out/sources.txt
 rm out/sources.txt
 
