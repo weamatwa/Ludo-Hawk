@@ -22,6 +22,7 @@ import Analysis.fork.Fork;
 import Controller.flow.TurnFlow;
 import Controller.record.Mode;
 import Controller.record.Recording;
+import Controller.record.ResumeClock;
 import Controller.record.SaveFile;
 import Controller.record.ScriptedRandom;
 import Controller.record.TableSetup;
@@ -1033,10 +1034,12 @@ public final class SkyboundApp extends Application {
             }
         }
         counted = more.kept() != null ? more.kept() : now;
-        gameClock = Clock.offset(Clock.systemDefaultZone(), Duration.ofMillis(-elapsedMillis));
+        ResumeClock clock = new ResumeClock(Clock.systemDefaultZone(), Duration.ofMillis(elapsedMillis));
+        gameClock = clock;
         TableSetup t = recording.table();
         Game game = recording.replay(recording.size(), gameClock, new ScriptedRandom(t.seed()),
                 new ScriptedRandom(TableSetup.surpriseSeed(t.seed())));
+        clock.catchUp(); // the time played before the save counts too
         Recording live = new Recording(t, recording.decisions());
         Map<PlayerColor, Bot> bots = new EnumMap<>(PlayerColor.class);
         boolean allBots = true;
