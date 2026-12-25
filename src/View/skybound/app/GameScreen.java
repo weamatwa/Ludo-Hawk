@@ -41,6 +41,8 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
 
     private final ArtKit art;
     private long frames;
+    /** How far the board's clock is behind, after the scenes it stood still for. */
+    private double boardLate;
     private final SoundBank sound;
     private final Supplier<ViewSettings> settings;
     private final BoardCanvas board;
@@ -1210,8 +1212,10 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         if (podium != null) {
             tickPodium(t, dt);
         }
-        if (board.isVisible()) {
-            board.tick(t, dt);
+        if (scene != null) {
+            boardLate += dt; // the board holds its breath: a still 3D picture behind a scene costs nothing
+        } else if (board.isVisible()) {
+            board.tick(t - boardLate, dt);
         }
         if (scene != null && !held) {
             scene.tick(t, dt);

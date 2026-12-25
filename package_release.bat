@@ -1,6 +1,6 @@
 @echo off
 rem Builds both jars and puts together the folder to submit: release\SQAproject_HAWK.
-rem Needs JDK 21 or newer on PATH and the JavaFX SDK in lib\javafx-sdk (see README).
+rem Needs JDK 19 or newer on PATH.
 rem Every run replaces the folder of the run before. Don't play or edit in it; copy it somewhere else first.
 setlocal
 cd /d "%~dp0"
@@ -8,7 +8,7 @@ set RELEASE=release
 set OUT=%RELEASE%\SQAproject_HAWK
 rem This file marks a folder this script made. Without it nothing is deleted.
 set MARK=%RELEASE%\made_by_package_release.txt
-set FX=lib\javafx-sdk
+set FX=lib\javafx
 
 rem An old run must not be taken for this one, so it goes first.
 if not exist "%OUT%" goto :build
@@ -41,9 +41,9 @@ for %%d in (src test docs server supabase) do (
 call :copyFolder %FX%
 if errorlevel 1 goto :failed
 
-for %%f in (LudoHawk.jar LudoHawk-Skybound.jar README.md hawk.ico ludo-hawk.ico supabase.properties.example
+for %%f in ("Play HAWK.bat" LudoHawk.jar LudoHawk-Skybound.jar README.md hawk.ico ludo-hawk.ico supabase.properties.example
     build.bat build.sh build_skybound.bat run.bat run_skybound.bat test.bat test.sh package_release.bat) do (
-    copy /y "%%f" "%OUT%\" >nul
+    copy /y "%%~f" "%OUT%\" >nul
     if errorlevel 1 goto :failed
 )
 copy /y "lib\junit-platform-console-standalone-*.jar" "%OUT%\lib\" >nul

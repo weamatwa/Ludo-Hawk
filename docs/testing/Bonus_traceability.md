@@ -80,8 +80,8 @@ Status values: **Covered** (the logic has automated tests; the look is still a m
 | BF-37 | Day and night, board themes, sound and music | Settings; Store | `View/skybound/art/ThemeArt`, `View/skybound/app/Daylight`, `SoundBank`, `SoundMixer` | `BoardThemeTest.dayAndNight`; `DaylightTest`; `ImpactTest.mix`, `limit` | BA-40 | Covered | |
 | BF-38 | Keyboard control and full screen | Everywhere; F11 | `Controller/skybound/SkyboundApp`, `View/skybound/app/WindowButtons` | none for the keys | BA-43, BA-44 | Manual only | |
 
-Not tied to one feature: Windows scaling 125% (BA-45), Java 21 (BA-46), build from a clean copy (BA-47), clean folder
-(BA-48), second computer (BA-49) and missing JavaFX (BA-50).
+Not tied to one feature: Windows scaling 125% (BA-45), Java 19 (BA-46), build from a clean copy (BA-47), clean folder
+(BA-48), second computer (BA-49) and the jar alone (BA-50).
 
 ## Mandatory behaviour is preserved
 
@@ -101,7 +101,7 @@ The bonus must not change the course's game. These tests check that.
 |---|---|---|---|
 | G-1 | **Bug: game time is lost by Continue.** Fixed on branch `bonus/fix-continue-clock` (`ResumeClock`, `ResumeClockTest`); verify after merge. Found on commit `ce9a14a`: `SkyboundApp.startGame` moves the clock back by the saved time before it replays the game. The start time is then moved back too, so the elapsed time begins at 0. | After Continue the clock on screen starts at 00:00:00, and a Classic game gets too short a duration in `history.csv`. Saving again also loses the earlier time. | Fix in `SkyboundApp` or `Recording.replay`, then add a test and run BA-24 |
 | G-2 | **To decide:** a guest's Classic game and an administrator's are not written to `history.csv` in Skybound (`SkyboundApp.isKept`), unless a signed-in player plays along. | In the classic screens every finished game is written (FR-40). The guest screen says that nothing is kept; the README doesn't mention it. | The team decides: write it, or say it in the README |
-| G-3 | Skybound needs Java 21: the classes of JavaFX 23 are built for it. README names Java 19 or newer without this difference, and `run_skybound.bat` doesn't check. | With Java 19 or 20 the program can end without a message, because `javaw` shows none. | Write it in the README; check the version in the script |
+| G-3 | Closed: JavaFX 21 is inside the jar now, so Java 19 is enough, and the start scripts check it. Before: Skybound needed Java 21, because the classes of JavaFX 23 are built for it. README named Java 19 or newer without this difference, and `run_skybound.bat` didn't check. | With Java 19 or 20 the program can end without a message, because `javaw` shows none. | Run BA-46 on Java 19 |
 | G-4 | Ranks, progress and missed questions have no backup file; accounts and coins do. | A file with unreadable letters starts empty, and the next save replaces it. | Accept, or use the way of `WalletStore` |
 | G-5 | The rest of the "Gap" columns above: Hall of the Hawks file, turn clock, Step Away, keys, next knockout round, reading aloud. | Only a person sees a mistake there. | The manual cases named in the row |
 

@@ -3,8 +3,8 @@
 # Needs JDK 19 or newer on PATH. JUnit comes from lib/ and is only used here, not in LudoHawk.jar.
 cd "$(dirname "$0")" || exit 1
 JUNIT=lib/junit-platform-console-standalone-1.10.2.jar
-# The Skybound screens need JavaFX (lib/javafx-sdk). Without it they are left out; everything else is still tested.
-FXLIB=lib/javafx-sdk/lib
+# The Skybound screens need JavaFX (lib/javafx). Without it they are left out; everything else is still tested.
+FXLIB=lib/javafx
 FX=""
 if [ -f "$FXLIB/javafx.controls.jar" ]; then
     SEP=":"; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";";; esac

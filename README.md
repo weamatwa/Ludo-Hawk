@@ -3,23 +3,60 @@
 Ludo, built for the Software Engineering and Software Quality Assurance course at the University of Haifa.
 Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 
+## Play
+
+Double-click **`LudoHawk-Skybound.jar`**, or `Play HAWK.bat` if the folder has a Hebrew name. The one jar is the whole
+game, with everything it needs inside. Where the 3D screens can't run, it says why and opens the classic ones.
+
+| On this computer | What opens |
+|---|---|
+| Windows with Java 19 or newer | HAWK Skybound, the 3D screens |
+| Mac or Linux with Java 19 or newer | the classic screens, with the same rules |
+| no Java | a message that says where to get it |
+
+Medium and hard games also need the internet and `supabase.properties` next to the jar, see below.
+
+## One model, two views
+
+HAWK has one set of rules and two sets of screens. Neither has rules of its own: both ask the same `Game` what is
+allowed, and both show what it answers.
+
+```
+   classic screens (Swing)            HAWK Skybound (JavaFX)
+   src/View                           src/View/skybound
+          |                                  |
+   GameController                     GameDirector + TurnFlow
+   src/Controller                     src/Controller/skybound, flow
+          \                                 /
+           \_________  src/Model  _________/
+              Game, Board, dice, questions,
+              surprises, history, admin
+```
+
+- **Why two:** the classic screens were built in iterations 1 and 2 and run on plain Java 19 with nothing to install.
+  Skybound came later. That it needed no second copy of the rules is what MVC is for.
+- **What keeps it true:** `MvcBoundaryTest` and `SkyboundStructureTest` fail if the model imports a screen, or a screen
+  imports a controller.
+- **Status:** the classic screens get bug fixes only; new features go to Skybound.
+
+Where every requirement is in the code, and the test that proves it: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
 ## For graders
 
-**Requirements:** Java 19 or newer for the classic game, Java 21 or newer for Skybound (a JRE is enough to play;
-building and testing need a JDK). The classic game runs on Windows, Mac or Linux; the JavaFX files for Skybound are the
-Windows ones.
+**Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows; on Mac and Linux
+the classic screens.
 
 **Before you start:** extract the zip to a folder whose path has English letters only, for example
 `C:\SQAproject_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
 outside the PC's code page (for example a Hebrew folder name on an English Windows).
 
-**Start the game** (any one of these):
+**Start the classic screens** (any one of these):
 1. Double-click `LudoHawk.jar`.
 2. Double-click `run.bat` (Windows). It starts the jar from its own folder with a relative path, so it works even in a
    folder the launcher can't open by full path, and it says so if Java is missing.
 3. From a terminal in the project folder: `java -jar LudoHawk.jar`
 
-**Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 21 or newer). It says so if Java is
+**Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 19 or newer). It says so if Java is
 missing or too old. All the bonuses, and where to see them, are in `docs/bonus/HAWK_bonus.md`.
 
 **Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
@@ -38,8 +75,7 @@ administrator and no registration. After 5 wrong logins in a row, logging in is 
 If saving a finished game fails (for example while `history.csv` is open in Excel), the results screen says why and
 offers Retry.
 
-**Build and test** (JDK 19+ on PATH, or JDK 21+ for Skybound and for the tests when JavaFX is in `lib/`; JUnit is included
-in `lib/`):
+**Build and test** (JDK 19+ on PATH; JUnit and JavaFX are included in `lib/`):
 ```
 build.bat       ./build.sh       (builds LudoHawk.jar)
 test.bat        ./test.sh        (runs all tests; ends with "All tests passed.")
@@ -52,20 +88,21 @@ chances), the Hawk Dive capture moment, computer players (Sparrow, Falcon, Owl, 
 Hunt Report after each game, Fork in the Wind ("What if?" in a replay: how every other choice changes the chance to win), the Sky Chronicle
 (a finished game as a 3D sculpture of ribbons), day/night themes and accessibility settings. The classic screens above are unchanged.
 
-**Needs:** Java 21 or newer (JavaFX 23 doesn't load on an older one), and the JavaFX SDK (version 23, from openjfx.io)
-unpacked so that `lib/javafx-sdk/lib/javafx.controls.jar` exists. It is not in git, but it is in the submitted folder.
+**Needs:** Java 19 or newer. JavaFX 21 is in `lib/javafx` and is built into the jar.
 
 **Internet:** Skybound uses the same online question bank and the same admin login as the classic game, so starting a
 medium or hard game needs a connection and `supabase.properties` next to the jar. An easy game starts offline too.
 Playing against people in other networks also goes through the internet.
 
 - Build: `build_skybound.bat` (makes `LudoHawk-Skybound.jar`).
-- Run: `run_skybound.bat`, or `java -jar LudoHawk-Skybound.jar` with `lib/javafx-sdk` beside the jar. Add `--classic`
+- Run: `Play HAWK.bat`, `run_skybound.bat`, or `java -jar LudoHawk-Skybound.jar`. Add `--classic`
   for the original screens.
 - The game opens in full screen on a 3D board: drag to turn it, wheel to zoom, B flat or 3D board, C first view,
   F11 full screen or window. Both are also in Settings.
 - Progress (main menu): right answers per course topic, practice by topic, and trophies. Step Away: a bird plays for
   you until you come back.
+- Moving: click a lit piece once and it moves; point at it first to see where it lands. Settings > Move with one press
+  brings back two clicks.
 - Keys: Space roll or confirm, Tab next piece, V Hawk Vision, S skip animation, 1-4 answer, Esc pause, F3 frame rate,
   Ctrl+Shift+D demo scenarios.
 - Extra files, next to the game: `skybound_save.txt` (a saved game), `skybound_stats.csv` (Hall of the Hawks),
@@ -86,8 +123,7 @@ Playing against people in other networks also goes through the internet.
   saves frames of the opening and checks that a key skips it, `--chronicle-shots <folder>` does the same for the Sky Chronicle,
   and `--proof-shots <folder>` for The Proof.
 
-`test.bat` includes the Skybound tests when the JavaFX SDK is present (JDK 21+ then) and skips the JavaFX code when it
-isn't.
+`test.bat` runs the Skybound tests too, with the JavaFX in `lib/javafx`.
 
 **The folder to submit:** `package_release.bat` builds both jars and puts everything together in `release/SQAproject_HAWK`,
 with JavaFX and without players' files. It warns when `supabase.properties` is missing. Run it from a terminal, so the
@@ -183,7 +219,7 @@ No unit test uses the real Supabase project: `FakeSupabase` and the stubs in the
 The code follows MVC, as the course requires:
 
 - `src/Model` - game data and rules
-- `src/View` - Swing screens, no game logic in here
+- `src/View` - Swing screens, and the JavaFX screens in `src/View/skybound`; no game logic in here
 - `src/Controller` - takes the user's actions, calls the model, updates the screens
 - `test` - rule tests, run with `test.bat` / `test.sh`
 - `supabase` - the online question database: migration, seed and admin scripts (see `supabase/README.md`)

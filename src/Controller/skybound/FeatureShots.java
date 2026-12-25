@@ -211,6 +211,69 @@ final class FeatureShots {
                 app.gameScreen().podium() == null && app.gameScreen().board().isVisible()));
     }
 
+    /** Real clicks on pawns in a running game, on the 3D and the flat board, with one press and with two. */
+    private void pressing() {
+        Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
+        int at = whenMoves(rec, whenAt(rec, 0.35));
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        step(3.0, () -> { });
+        for (boolean solid : new boolean[]{true, false}) {
+            for (boolean one : new boolean[]{true, false}) {
+                String where = (solid ? "3D, " : "flat, ") + (one ? "one press: " : "two presses: ");
+                step(3.0, () -> {
+                    app.setSettings(app.settings().withSolid(solid).withOnePress(one));
+                    app.startGame(rec.prefix(at), people, 0);
+                });
+                step(0.3, () -> check(where + "a move is waiting",
+                        app.director().flow().prompt() instanceof Controller.flow.Prompt.PickMove));
+                Model.Piece[] picked = new Model.Piece[1];
+                int[] steps = new int[1];
+                step(0.4, () -> {
+                    var moves = app.director().flow().game().getLegalMoves();
+                    picked[0] = moves.get(moves.size() - 1).piece();
+                    steps[0] = picked[0].getSteps();
+                    check(where + "the pawn is under the mouse", click(picked[0], 1));
+                    check(where + (one ? "it moves at once" : "it only shows the way"),
+                            app.director().flow().recording().size() == at + (one ? 1 : 0));
+                });
+                step(0.1, () -> {
+                    click(picked[0], one ? 2 : 1);
+                    check(where + "one move was made, by that pawn",
+                            app.director().flow().recording().size() == at + 1 && picked[0].getSteps() != steps[0]);
+                });
+                shot("press_" + (solid ? "solid_" : "flat_") + (one ? "one" : "two"));
+            }
+        }
+    }
+
+    /** Moves the mouse over the board until it points at this pawn, and clicks there; false when it never does. */
+    private boolean click(Model.Piece p, int clicks) {
+        View.skybound.app.BoardCanvas board = app.gameScreen().board();
+        Model.Piece[] under = new Model.Piece[1];
+        board.setOnPieceHovered(x -> under[0] = x);
+        try {
+            for (double y = 4; y < board.getHeight(); y += 7) {
+                for (double x = 4; x < board.getWidth(); x += 7) {
+                    board.fireEvent(mouse(javafx.scene.input.MouseEvent.MOUSE_MOVED, x, y, 0));
+                    if (under[0] == p) {
+                        board.fireEvent(mouse(javafx.scene.input.MouseEvent.MOUSE_CLICKED, x, y, clicks));
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } finally {
+            board.setOnPieceHovered(x -> { });
+        }
+    }
+
+    private static javafx.scene.input.MouseEvent mouse(javafx.event.EventType<javafx.scene.input.MouseEvent> type,
+                                                       double x, double y, int clicks) {
+        return new javafx.scene.input.MouseEvent(type, x, y, x, y, clicks == 0 ? javafx.scene.input.MouseButton.NONE
+                : javafx.scene.input.MouseButton.PRIMARY, clicks, false, false, false, false, false, false, false,
+                false, false, true, null);
+    }
+
     private void islands(String where) {
         long n = app.gameScreen().board().islandsShown();
         check("all islands in " + where + " (" + n + ")", n == 4);
@@ -313,6 +376,11 @@ final class FeatureShots {
         }
         if (Boolean.getBoolean("shots.podium")) {
             podium();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.press")) {
+            pressing();
             next(0);
             return;
         }

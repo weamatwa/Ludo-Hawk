@@ -1,36 +1,41 @@
 @echo off
-rem Builds LudoHawk-Skybound.jar: the classic game plus the Skybound screens (JavaFX).
-rem Needs JDK 21 or newer on PATH (an older one can't read JavaFX 23) and the JavaFX SDK in lib\javafx-sdk
-rem (lib\javafx-sdk\lib\javafx.controls.jar).
+rem Builds LudoHawk-Skybound.jar: the whole game, with the 3D screens, the classic ones, and JavaFX inside.
+rem The one jar is all a player needs besides Java 19 or newer. Building needs a JDK, 19 or newer, on PATH.
 setlocal
 cd /d "%~dp0"
-set FXLIB=lib\javafx-sdk\lib
-if not exist "%FXLIB%\javafx.controls.jar" (
-    echo JavaFX was not found in %FXLIB%. Put the JavaFX SDK there, see README.
+set FX=lib\javafx
+for %%m in (base graphics controls media) do if not exist "%FX%\javafx.%%m.jar" (
+    echo %FX%\javafx.%%m.jar is missing. It is part of the project, see lib\javafx\README.md.
     exit /b 1
 )
 
 if exist out-sky rmdir /s /q out-sky
 mkdir out-sky
+rem JavaFX 21 for Windows goes in first. Without its module files it is a plain part of the jar.
+pushd out-sky
+for %%m in (base graphics controls media) do (
+    java -m jdk.jartool/sun.tools.jar.Main --extract --file ..\%FX%\javafx.%%m.jar
+    if errorlevel 1 (popd & exit /b 1)
+)
+if exist module-info.class del module-info.class
+if exist META-INF rmdir /s /q META-INF
+popd
+
 type nul > out-sky\sources.txt
 call :listSources src
-javac --release 19 -encoding UTF-8 --module-path "%FXLIB%" --add-modules javafx.controls -d out-sky @out-sky\sources.txt
+javac --release 19 -encoding UTF-8 -cp "%FX%\javafx.base.jar;%FX%\javafx.graphics.jar;%FX%\javafx.controls.jar;%FX%\javafx.media.jar" -d out-sky @out-sky\sources.txt
 if errorlevel 1 (
-    echo Build failed. Skybound needs JDK 21 or newer.
+    echo Build failed. Building needs JDK 19 or newer.
     exit /b 1
 )
 del out-sky\sources.txt
 rem The logo and the icons go into the jar too.
 xcopy /q /y /i "src\View\skybound\art\logo" "out-sky\View\skybound\art\logo" >nul
 if errorlevel 1 exit /b 1
-rem The manifest lists the JavaFX jars next to the jar, so "java -jar LudoHawk-Skybound.jar" runs it too.
-> out-sky-manifest.txt echo Main-Class: Controller.skybound.SkyboundMain
->> out-sky-manifest.txt echo Class-Path: lib/javafx-sdk/lib/javafx.base.jar lib/javafx-sdk/lib/javafx.graphics.jar lib/javafx-sdk/lib/javafx.controls.jar lib/javafx-sdk/lib/javafx.media.jar
-java -m jdk.jartool/sun.tools.jar.Main --create --file LudoHawk-Skybound.jar --manifest out-sky-manifest.txt -C out-sky .
+java -m jdk.jartool/sun.tools.jar.Main --create --file LudoHawk-Skybound.jar --main-class Controller.skybound.SkyboundMain -C out-sky .
 if errorlevel 1 exit /b 1
-del out-sky-manifest.txt
 echo Done: LudoHawk-Skybound.jar
-echo Run with: run_skybound.bat  (or: java -jar LudoHawk-Skybound.jar)
+echo Run with: java -jar LudoHawk-Skybound.jar  (or double-click it, or "Play HAWK.bat")
 exit /b 0
 
 :listSources
