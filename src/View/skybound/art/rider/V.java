@@ -39,6 +39,10 @@ final class V {
         return of(a[0] / n, a[1] / n, a[2] / n);
     }
 
+    static double far(double x, double y) {
+        return Math.sqrt(x * x + y * y);
+    }
+
     static double clamp(double x) {
         return Math.max(0, Math.min(1, x));
     }

@@ -6,7 +6,8 @@ import javafx.scene.shape.TriangleMesh;
 
 /**
  * Body, neck and head in one smooth skin. It is made of slices from the belly to the crown; each slice moves as a stiff
- * whole, so the neck bends without seams and a pose costs one short loop.
+ * whole, so the neck bends without seams. JavaFX takes long to draw a mesh after its points have changed, so only the
+ * slices of the neck move by points; the body and the head are carried by their nodes.
  */
 final class Skin {
 
@@ -17,23 +18,31 @@ final class Skin {
     static final int SLICES = UNDER + LEVEL + CROWN;
 
     private final BirdShape shape;
-    private final double[][] middle = new double[SLICES][];
+    private final double[][] middle;
     /** How much each slice follows the neck, the head and the chest. */
-    private final double[] neck = new double[SLICES];
-    private final double[] head = new double[SLICES];
-    private final double[] chest = new double[SLICES];
-    private final float[] rest = new float[SLICES * (AROUND + 1) * 3];
-    private final float[] restNormal = new float[rest.length];
-    private final float[] points = new float[rest.length];
-    private final float[] normals = new float[rest.length];
+    private final double[] neck;
+    private final double[] head;
+    private final double[] chest;
+    private final float[] rest;
+    private final float[] restNormal;
+    private final float[] points;
+    private final float[] normals;
     /** Length along the skin from the belly, 0 to 1; pictures use it as their height. */
-    final double[] along = new double[SLICES];
+    final double[] along;
     double length;
-    private TriangleMesh mesh;
+    /** The first slice that belongs to the head, and the first one that bends. */
+    private int crown;
+    private int bendFrom;
+    private MeshKit[] kits;
+    private TriangleMesh trunk;
+    private TriangleMesh skull;
+    private double shownChest;
+    private double shownFall;
     private final double[] turn = new double[9];
-    private final double[] bend = new double[9];
-    private final double[] body = new double[9];
-    /** The head's and the collar's turn and shift after the last pose. */
+    private final double[] whole = new double[9];
+    /** The turn and shift of the body, the head and the collar after the last pose. */
+    final double[] bodyTurn = new double[9];
+    final double[] bodyAt = new double[3];
     final double[] headTurn = new double[9];
     final double[] headAt = new double[3];
     final double[] collarTurn = new double[9];
@@ -41,6 +50,13 @@ final class Skin {
 
     Skin(BirdShape shape) {
         this.shape = shape;
+        middle = new double[SLICES][];
+        neck = new double[SLICES];
+        head = new double[SLICES];
+        chest = new double[SLICES];
+        along = new double[SLICES];
+        rest = new float[SLICES * (AROUND + 1) * 3];
+        restNormal = new float[rest.length];
         double[] foot = V.of(0, shape.low, shape.lowZ);
         for (int s = 0; s < SLICES; s++) {
             double up = 0;
@@ -60,12 +76,16 @@ final class Skin {
             neck[s] = V.soft(shape.neck, shape.nape + .06, top);
             head[s] = V.soft(shape.nape - .12, shape.nape + .10, top);
             chest[s] = s < UNDER ? 0 : V.soft(.45, .80, top) * V.soft(shape.collar + .10, shape.collar - .16, top);
-            for (int i = 0; i <= AROUND; i++) {
+            for (int i = 0; i <= AROUND / 2; i++) {
                 double[] p = shape.surface(o, V.aim(180 + 360.0 * i / AROUND, up));
                 double[] n = shape.normal(p);
                 for (int k = 0; k < 3; k++) {
+                    // the other half is the same in the mirror
+                    int sign = k == 0 ? -1 : 1;
                     rest[at(s, i) + k] = (float) p[k];
                     restNormal[at(s, i) + k] = (float) n[k];
+                    rest[at(s, AROUND - i) + k] = (float) (sign * p[k]);
+                    restNormal[at(s, AROUND - i) + k] = (float) (sign * n[k]);
                 }
             }
             if (s > 0) {
@@ -77,7 +97,33 @@ final class Skin {
         }
         for (int s = 0; s < SLICES; s++) {
             along[s] /= length;
+            if (neck[s] == 0 && head[s] == 0) {
+                bendFrom = s + 1;
+            }
+            if (neck[s] < 1 || head[s] < 1) {
+                crown = s + 1;
+            }
         }
+        points = rest.clone();
+        normals = restNormal.clone();
+        kits = new MeshKit[]{part(0, crown), part(crown, SLICES - 1)};
+    }
+
+    /** Another skin of the same shape that bends by itself. */
+    Skin(Skin like) {
+        shape = like.shape;
+        middle = like.middle;
+        neck = like.neck;
+        head = like.head;
+        chest = like.chest;
+        along = like.along;
+        rest = like.rest;
+        restNormal = like.restNormal;
+        crown = like.crown;
+        bendFrom = like.bendFrom;
+        kits = like.kits;
+        points = rest.clone();
+        normals = restNormal.clone();
     }
 
     private static int at(int slice, int i) {
@@ -105,14 +151,22 @@ final class Skin {
         }
     }
 
-    MeshView view(PhongMaterial material) {
+    /** The part that stands on the legs and the part that goes with the head; they share one slice. */
+    MeshView[] views(PhongMaterial material) {
+        MeshView[] v = {kits[0].view(material), kits[1].view(material)};
+        trunk = (TriangleMesh) v[0].getMesh();
+        skull = (TriangleMesh) v[1].getMesh();
+        return v;
+    }
+
+    private MeshKit part(int from, int to) {
         MeshKit kit = new MeshKit();
-        for (int s = 0; s < SLICES; s++) {
+        for (int s = from; s <= to; s++) {
             for (int i = 0; i <= AROUND; i++) {
                 int at = at(s, i);
                 int p = kit.point(rest[at], rest[at + 1], rest[at + 2], (double) i / AROUND, along[s]);
                 kit.normal(p, restNormal[at], restNormal[at + 1], restNormal[at + 2]);
-                if (s > 0 && i > 0) {
+                if (s > from && i > 0) {
                     int below = p - AROUND - 1;
                     if (s > 1) {
                         kit.face(below - 1, below, p);
@@ -123,59 +177,52 @@ final class Skin {
                 }
             }
         }
-        MeshView v = kit.view(material);
-        mesh = (TriangleMesh) v.getMesh();
-        return v;
+        return kit.ready();
     }
 
-    /** The body's own turn and shift for a pose: it leans over its legs. */
-    void body(double[] f, double[] turnOut, double[] shift) {
-        V.turn(turnOut, f[Feelings.LEAN], 0, 0);
+    /**
+     * Bends the neck and finds where the body, the head and the collar go.
+     *
+     * @param wide how much the body's node is stretched sideways by breathing, and {@code deep} forward; the top of
+     *     the neck takes it back, so that it always meets the head
+     */
+    void pose(double[] f, double wide, double deep) {
+        V.turn(bodyTurn, f[Feelings.LEAN], 0, 0);
+        // the body leans over its legs
         double hip = .34;
-        shift[0] = 0;
-        shift[1] = hip - turnOut[4] * hip - f[Feelings.SINK];
-        shift[2] = -turnOut[7] * hip;
-    }
-
-    void pose(double[] f, double breath) {
-        double[] shift = new double[3];
-        body(f, body, shift);
-        double fall = shape.rider == Rider.CARDINAL ? Math.max(0, -f[Feelings.CREST]) : 0;
+        bodyAt[1] = hip - bodyTurn[4] * hip - f[Feelings.SINK];
+        bodyAt[2] = -bodyTurn[7] * hip;
+        double chestOut = f[Feelings.CHEST];
+        int first = chestOut == shownChest ? bendFrom : 0;
         double x = 0;
-        double y = 0;
-        double z = 0;
-        for (int s = 0; s < SLICES; s++) {
-            V.turn(bend, f[Feelings.NECK] * neck[s] + f[Feelings.HEAD] * head[s], f[Feelings.YAW] * head[s],
+        double y = middle[bendFrom - 1][1];
+        double z = middle[bendFrom - 1][2];
+        for (int s = first; s <= crown; s++) {
+            V.turn(turn, f[Feelings.NECK] * neck[s] + f[Feelings.HEAD] * head[s], f[Feelings.YAW] * head[s],
                     f[Feelings.ROLL] * head[s]);
-            V.times(body, bend, turn);
             double[] o = middle[s];
-            if (s == 0) {
-                x = shift[0] + turn[1] * o[1] + turn[2] * o[2];
-                y = shift[1] + turn[4] * o[1] + turn[5] * o[2];
-                z = shift[2] + turn[7] * o[1] + turn[8] * o[2];
-            } else {
+            if (s >= bendFrom) {
                 double dy = o[1] - middle[s - 1][1];
                 double dz = o[2] - middle[s - 1][2];
                 x += turn[1] * dy + turn[2] * dz;
                 y += turn[4] * dy + turn[5] * dz;
                 z += turn[7] * dy + turn[8] * dz;
             }
-            double wide = 1 + chest[s] * (.012 * breath + .03 * f[Feelings.CHEST]);
-            double deep = 1 + chest[s] * (.020 * breath + .17 * f[Feelings.CHEST]);
+            double cy = s < bendFrom ? o[1] : y;
+            double cz = s < bendFrom ? o[2] : z;
+            double out = 1 + chest[s] * .03 * chestOut;
+            double ahead = 1 + chest[s] * .17 * chestOut;
+            double backX = 1 / V.mix(1, wide, neck[s]);
+            double backZ = 1 / V.mix(1, deep, neck[s]);
             for (int i = 0; i <= AROUND; i++) {
                 int at = at(s, i);
-                double px = rest[at] * wide;
+                double px = rest[at] * out;
                 double py = rest[at + 1] - o[1];
                 double pz = rest[at + 2] - o[2];
-                if (fall > 0) {
-                    double bow = Feathering.bow(rest[at + 1], fall);
-                    pz -= bow;
-                    py -= bow * .5;
-                }
-                pz *= pz > 0 ? deep : 1;
-                points[at] = (float) (x + turn[0] * px + turn[1] * py + turn[2] * pz);
-                points[at + 1] = (float) (y + turn[3] * px + turn[4] * py + turn[5] * pz);
-                points[at + 2] = (float) (z + turn[6] * px + turn[7] * py + turn[8] * pz);
+                pz *= pz > 0 ? ahead : 1;
+                points[at] = (float) ((x + turn[0] * px + turn[1] * py + turn[2] * pz) * backX);
+                points[at + 1] = (float) (cy + turn[3] * px + turn[4] * py + turn[5] * pz);
+                points[at + 2] = (float) ((cz + turn[6] * px + turn[7] * py + turn[8] * pz) * backZ);
                 double nx = restNormal[at];
                 double ny = restNormal[at + 1];
                 double nz = restNormal[at + 2];
@@ -183,27 +230,52 @@ final class Skin {
                 normals[at + 1] = (float) (turn[3] * nx + turn[4] * ny + turn[5] * nz);
                 normals[at + 2] = (float) (turn[6] * nx + turn[7] * ny + turn[8] * nz);
             }
-            if (s >= UNDER && s < UNDER + LEVEL && Math.abs(o[1] - shape.collar) <= .5 * (shape.head[1] - shape.low) / LEVEL + 1e-9) {
+            if (s == collarSlice()) {
                 // the medallion hangs lower than the chain and is pushed out with the chest
-                double push = 1 + .55 * (.17 * f[Feelings.CHEST] + .02 * breath);
-                for (int k = 2; k < 9; k += 3) {
-                    turn[k] *= push;
-                }
-                x -= turn[2] * o[2] * (1 - 1 / push);
-                keep(o, x, y, z, collarTurn, collarAt);
+                keep(o, x, cy, cz, collarTurn, collarAt, 1 + .09 * chestOut);
             }
         }
-        keep(middle[SLICES - 1], x, y, z, headTurn, headAt);
-        mesh.getPoints().set(0, points, 0, points.length);
-        mesh.getNormals().set(0, normals, 0, normals.length);
+        keep(middle[crown], x, y, z, headTurn, headAt, 1);
+        int from = at(first, 0);
+        int count = at(crown + 1, 0) - from;
+        trunk.getPoints().set(from, points, from, count);
+        trunk.getNormals().set(from, normals, from, count);
+        shownChest = chestOut;
+        layPeak(shape.rider == Rider.CARDINAL ? Math.max(0, -f[Feelings.CREST]) : 0);
     }
 
-    /** Remembers the turn and shift that carry a resting point with this slice. */
-    private void keep(double[] o, double x, double y, double z, double[] turnOut, double[] shift) {
-        System.arraycopy(turn, 0, turnOut, 0, 9);
-        shift[0] = x - turn[1] * o[1] - turn[2] * o[2];
-        shift[1] = y - turn[4] * o[1] - turn[5] * o[2];
-        shift[2] = z - turn[7] * o[1] - turn[8] * o[2];
+    /** The slice that carries the collar; never below the neck, so that it is part of every pose. */
+    private int collarSlice() {
+        int s = (int) Math.round((shape.collar - shape.low) / (shape.head[1] - shape.low) * LEVEL - .5) + UNDER;
+        return Math.max(bendFrom, Math.min(crown, s));
+    }
+
+    /** The cardinal's head runs up into its crest; when the crest lies down, this part goes with it. */
+    private void layPeak(double fall) {
+        if (fall == shownFall) {
+            return;
+        }
+        shownFall = fall;
+        // the slice shared with the neck stays: the peak is far above it
+        int from = at(crown + 1, 0);
+        for (int at = from; at < rest.length; at += 3) {
+            double bow = Feathering.bow(rest[at + 1], fall);
+            points[at + 1] = (float) (rest[at + 1] - .75 * bow);
+            points[at + 2] = (float) (rest[at + 2] - bow);
+        }
+        skull.getPoints().set(from - at(crown, 0), points, from, rest.length - from);
+    }
+
+    /** Remembers the turn and shift that carry a resting point with a slice of the leaning body. */
+    private void keep(double[] o, double x, double y, double z, double[] turnOut, double[] shift, double push) {
+        V.times(bodyTurn, turn, whole);
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                turnOut[3 * r + c] = whole[3 * r + c] * (c == 2 ? push : 1);
+            }
+            shift[r] = bodyTurn[3 * r] * x + bodyTurn[3 * r + 1] * y + bodyTurn[3 * r + 2] * z + bodyAt[r]
+                    - whole[3 * r + 1] * o[1] - whole[3 * r + 2] * o[2];
+        }
     }
 
     float[] points() {

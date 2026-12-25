@@ -25,7 +25,7 @@ import javafx.stage.Stage;
 
 /**
  * Pictures of the riders for a look by eye, as raw BGRA files. Arguments: a folder, then what to draw: moods, turned,
- * views, close, blend, faces, time.
+ * views, close, blend, faces, flat, time.
  */
 public final class RidersStudio extends Application {
 
@@ -89,6 +89,14 @@ public final class RidersStudio extends Application {
                         System.out.printf("  portrait %d %s: %.1f ms%n", s, m, (System.nanoTime() - n) / 1e6);
                         save(i, out, "faces" + s + "_" + r.ordinal() + "_" + m.ordinal());
                     }
+                }
+            }
+            case "flat" -> {
+                var paint = Class.forName("View.skybound.art.rider.FlatRider")
+                        .getDeclaredMethod("paint", Rider.class, Color.class, Mood.class, int.class);
+                paint.setAccessible(true);
+                for (Mood m : Mood.values()) {
+                    save((Image) paint.invoke(null, r, own, m, 200), out, id + m.ordinal());
                 }
             }
             case "time" -> {

@@ -9,9 +9,7 @@ import javafx.scene.Group;
 import javafx.scene.LightBase;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.MeshView;
 import javafx.scene.shape.TriangleMesh;
 import javafx.scene.transform.Affine;
@@ -30,47 +28,59 @@ public final class RiderFigure {
     private final Skin skin;
     private final Face face;
     private final Feathering feathers;
-    private final Plumes[] wings = {new Plumes(), new Plumes()};
-    private final Plumes tail = new Plumes();
-    private final Plumes crest = new Plumes();
+    private final Plumes[] wings;
+    private final Plumes tail;
+    private final Plumes crest;
     private final Affine body = new Affine();
     private final Affine head = new Affine();
     private final Affine collar = new Affine();
+    private final Rotate sway = new Rotate(0, Rotate.X_AXIS);
     private final double[] now = new double[Feelings.COUNT];
     /** What the feathers show, to leave them alone while they rest. */
     private final double[] shown = new double[Feelings.COUNT];
-    private final double[] bodyTurn = new double[9];
-    private final double[] bodyAt = new double[3];
+    /** The middle of the resting head. */
+    private final double[] middle;
 
-    /** @param own the player's colour in the palette in use */
+    /**
+     * The first figure of a rider in a colour paints and shapes everything, which takes a moment; {@link #prepare} can
+     * do that earlier and elsewhere. Later figures are quick.
+     *
+     * @param own the player's colour in the palette in use
+     */
     public RiderFigure(Rider rider, Color own) {
-        BirdShape shape = new BirdShape(rider);
-        Plumage colors = new Plumage(rider, own);
-        skin = new Skin(shape);
-        feathers = new Feathering(shape);
-        face = new Face(shape, colors);
-        PhongMaterial down = plumage(colors.bodyPicture(shape, skin), colors.shimmer, .16);
-        PhongMaterial vane = plumage(colors.featherPicture(), colors.light, .24);
-        Feelings.blend(Mood.CALM, Mood.CALM, 1, 0, now);
-        Arrays.fill(shown, Double.NaN);
-        feather();
-        Group onBody = new Group(wings[0].view(vane), wings[1].view(vane), tail.view(vane));
+        Blueprint plan = Blueprint.of(rider, own);
+        middle = plan.shape.head;
+        sway.setPivotY(middle[1]);
+        sway.setPivotZ(middle[2]);
+        skin = new Skin(plan.skin);
+        feathers = plan.feathers;
+        face = new Face(plan);
+        wings = new Plumes[]{new Plumes(plan.wings[0]), new Plumes(plan.wings[1])};
+        tail = new Plumes(plan.tail);
+        crest = new Plumes(plan.crest);
+        MeshView[] skins = skin.views(plan.down);
+        Group onBody = new Group(skins[0], wings[0].view(plan.vane), wings[1].view(plan.vane), tail.view(plan.vane));
         onBody.getTransforms().add(body);
-        Group onHead = new Group(face.node(), crest.view(vane));
+        Group plumes = new Group(crest.view(plan.vane));
+        plumes.getTransforms().add(sway);
+        Group onHead = new Group(skins[1], face.node(), plumes);
         onHead.getTransforms().add(head);
-        Group onNeck = Trimmings.collar(shape);
+        Group onNeck = new Group(Trimmings.collar(plan));
         onNeck.getTransforms().add(collar);
-        Group inner = new Group(skin.view(down), onBody, onHead, onNeck, Trimmings.legs(shape, colors));
+        Group inner = new Group(onBody, onHead, onNeck, Trimmings.legs(plan));
         inner.getTransforms().add(new Rotate(180, Rotate.X_AXIS));
         node.getChildren().add(inner);
+        // the shared meshes were made in this pose
+        Feelings.blend(Mood.CALM, Mood.CALM, 1, 0, shown);
         pose(Mood.CALM, Mood.CALM, 1, 0);
     }
 
-    private static PhongMaterial plumage(Image picture, int gleam, double light) {
-        PhongMaterial m = new PhongMaterial(Color.WHITE, picture, null, null, null);
-        m.setSpecularColor(Color.BLACK.interpolate(Plumage.color(gleam), light * 1.6));
-        m.setSpecularPower(16);
-        return m;
+    /**
+     * Shapes and paints a rider in a colour, so that its figures are quick to build afterwards. The only method here
+     * that may, and should, run on another thread. Calling it again costs nothing.
+     */
+    public static void prepare(Rider rider, Color own) {
+        Blueprint.of(rider, own);
     }
 
     public Group node() {
@@ -96,9 +106,14 @@ public final class RiderFigure {
      */
     public void pose(Mood from, Mood to, double k, double time) {
         Feelings.blend(from, to, k, time, now);
-        skin.pose(now, Feelings.breath(time));
-        skin.body(now, bodyTurn, bodyAt);
-        Face.affine(body, bodyTurn, bodyAt[0], bodyAt[1], bodyAt[2], 1);
+        double breath = Feelings.breath(time);
+        double wide = 1 + .009 * breath;
+        double deep = 1 + .016 * breath;
+        skin.pose(now, wide, deep);
+        double[] t = skin.bodyTurn;
+        body.setToTransform(t[0] * wide, t[1], t[2] * deep, skin.bodyAt[0], t[3] * wide, t[4], t[5] * deep,
+                skin.bodyAt[1], t[6] * wide, t[7], t[8] * deep, skin.bodyAt[2]);
+        sway.setAngle(Feelings.sway(time));
         Face.affine(head, skin.headTurn, skin.headAt[0], skin.headAt[1], skin.headAt[2], 1);
         Face.affine(collar, skin.collarTurn, skin.collarAt[0], skin.collarAt[1], skin.collarAt[2], 1);
         face.pose(now);
@@ -129,6 +144,15 @@ public final class RiderFigure {
 
     private boolean moved(int what) {
         return now[what] != shown[what];
+    }
+
+    /** Where the middle of the head is in this pose, in the node's own coordinates. */
+    public Point3D head() {
+        double[] t = skin.headTurn;
+        double y = middle[1];
+        double z = middle[2];
+        return new Point3D(t[1] * y + t[2] * z + skin.headAt[0], -(t[4] * y + t[5] * z + skin.headAt[1]),
+                -(t[7] * y + t[8] * z + skin.headAt[2]));
     }
 
     // ---- for tests -----------------------------------------------------------------------------------------------

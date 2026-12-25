@@ -81,7 +81,6 @@ final class Feelings {
         out[HEAD] += calm * 2.2 * Math.sin(now * .83);
         out[ROLL] += calm * 2.6 * Math.sin(now * .41);
         out[LEAN] += .7 * Math.sin(now * .97);
-        out[CREST] += .05 * Math.sin(now * 1.7);
         double shut = blink(now);
         out[LID] = V.mix(out[LID], -12, shut);
         out[UNDER_LID] = V.mix(out[UNDER_LID], -14, shut);
@@ -100,6 +99,11 @@ final class Feelings {
         double t = time - round * 4.1 - 1.9 - 1.3 * (round * 7 % 5) / 5;
         double shut = V.soft(0, .07, t) * V.soft(.22, .10, t);
         return round % 3 == 1 ? Math.max(shut, V.soft(.30, .37, t) * V.soft(.52, .40, t)) : shut;
+    }
+
+    /** The crest moves a little by itself, in degrees. */
+    static double sway(double time) {
+        return Double.isFinite(time) ? 1.6 * Math.sin(time * 1.7) : 0;
     }
 
     /** Breathing, -1 to 1. */

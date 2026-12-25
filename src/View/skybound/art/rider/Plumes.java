@@ -1,6 +1,7 @@
 package View.skybound.art.rider;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.MeshView;
@@ -30,13 +31,28 @@ final class Plumes {
         }
     }
 
-    private final List<Cut> cuts = new ArrayList<>();
-    private final List<Integer> kinds = new ArrayList<>();
+    private final List<Cut> cuts;
+    private final List<Integer> kinds;
+    private MeshKit kit;
     private float[] points = new float[0];
     private float[] normals = new float[0];
     private int at;
     private int next;
     private TriangleMesh mesh;
+
+    Plumes() {
+        cuts = new ArrayList<>();
+        kinds = new ArrayList<>();
+    }
+
+    /** The same feathers once more, to be moved on their own. */
+    Plumes(Plumes like) {
+        cuts = like.cuts;
+        kinds = like.kinds;
+        points = like.points.clone();
+        normals = like.normals.clone();
+        kit = like.kit();
+    }
 
     private static double width(Cut c, double s) {
         return switch (c) {
@@ -55,13 +71,14 @@ final class Plumes {
     private static Form form(Cut cut) {
         double[] rows = switch (cut) {
             case SMALL, LEAF -> new double[]{0, .24, .48, .68, .83, .94, 1};
-            case RACKET -> new double[]{0, .35, .68, .73, .84, .94, 1};
-            default -> new double[]{0, .16, .34, .52, .68, .81, .91, .97, 1};
+            case RACKET -> new double[]{0, .40, .68, .70, .755, .84, .925, .98, 1};
+            case TRAIN -> new double[]{0, .45, .72, .86, .945, .985, 1};
+            default -> new double[]{0, .20, .45, .66, .82, .94, 1};
         };
         MeshKit kit = new MeshKit();
         for (int face = 1; face >= -1; face -= 2) {
             int from = kit.used;
-            int across = face > 0 ? 4 : 2;
+            int across = 2;
             int first = kit.count;
             for (double s : rows) {
                 for (int i = 0; i <= across; i++) {
@@ -98,10 +115,10 @@ final class Plumes {
             }
         }
         Form f = new Form();
-        f.at = java.util.Arrays.copyOf(kit.points, 3 * kit.count);
-        f.normal = java.util.Arrays.copyOf(kit.normals, 3 * kit.count);
-        f.uv = java.util.Arrays.copyOf(kit.uv, 2 * kit.count);
-        f.corners = java.util.Arrays.copyOf(kit.corners, kit.used);
+        f.at = Arrays.copyOf(kit.points, 3 * kit.count);
+        f.normal = Arrays.copyOf(kit.normals, 3 * kit.count);
+        f.uv = Arrays.copyOf(kit.uv, 2 * kit.count);
+        f.corners = Arrays.copyOf(kit.corners, kit.used);
         return f;
     }
 
@@ -123,11 +140,11 @@ final class Plumes {
         double[] x = V.unit(V.cross(y, up));
         double[] z = V.cross(x, y);
         Form f = FORMS[cut.ordinal()];
-        if (mesh == null) {
+        if (kit == null) {
             cuts.add(cut);
             kinds.add(kind);
-            points = java.util.Arrays.copyOf(points, at + f.at.length);
-            normals = java.util.Arrays.copyOf(normals, at + f.at.length);
+            points = Arrays.copyOf(points, at + f.at.length);
+            normals = Arrays.copyOf(normals, at + f.at.length);
         } else if (cuts.get(next) != cut) {
             throw new IllegalStateException("feathers in another order");
         }
@@ -148,33 +165,38 @@ final class Plumes {
         }
     }
 
-    /** Ends the first round and returns the mesh. */
     MeshView view(PhongMaterial material) {
-        MeshKit kit = new MeshKit();
-        int p = 0;
-        for (int i = 0; i < cuts.size(); i++) {
-            Form f = FORMS[cuts.get(i).ordinal()];
-            int first = kit.count;
-            for (int j = 0; j < f.at.length / 3; j++, p += 3) {
-                int v = kit.point(points[p], points[p + 1], points[p + 2],
-                        (kinds.get(i) + .5 + .46 * f.uv[2 * j]) / Plumage.KINDS, .004 + .992 * f.uv[2 * j + 1]);
-                kit.normal(v, normals[p], normals[p + 1], normals[p + 2]);
-            }
-            for (int j = 0; j < f.corners.length; j += 3) {
-                kit.face(first + f.corners[j], first + f.corners[j + 1], first + f.corners[j + 2]);
-            }
-        }
-        MeshView v = kit.view(material);
+        MeshView v = kit().view(material);
         mesh = (TriangleMesh) v.getMesh();
         return v;
     }
 
+    /** The mesh of the first round. */
+    private MeshKit kit() {
+        if (kit == null) {
+            kit = new MeshKit();
+            int p = 0;
+            for (int i = 0; i < cuts.size(); i++) {
+                Form f = FORMS[cuts.get(i).ordinal()];
+                int first = kit.count;
+                for (int j = 0; j < f.at.length / 3; j++, p += 3) {
+                    int v = kit.point(points[p], points[p + 1], points[p + 2],
+                            (kinds.get(i) + .5 + .46 * f.uv[2 * j]) / Plumage.KINDS, .004 + .992 * f.uv[2 * j + 1]);
+                    kit.normal(v, normals[p], normals[p + 1], normals[p + 2]);
+                }
+                for (int c : f.corners) {
+                    kit.corner(first + c);
+                }
+            }
+            kit.ready();
+        }
+        return kit;
+    }
+
     /** Ends a later round. */
     void end() {
-        if (mesh != null) {
-            mesh.getPoints().set(0, points, 0, points.length);
-            mesh.getNormals().set(0, normals, 0, normals.length);
-        }
+        mesh.getPoints().set(0, points, 0, points.length);
+        mesh.getNormals().set(0, normals, 0, normals.length);
     }
 
     float[] points() {

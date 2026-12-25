@@ -1,6 +1,7 @@
 package View.skybound.art.rider;
 
 import java.util.Arrays;
+import javafx.scene.paint.Material;
 import javafx.scene.shape.MeshView;
 import javafx.scene.shape.TriangleMesh;
 import javafx.scene.shape.VertexFormat;
@@ -14,6 +15,7 @@ final class MeshKit {
     int[] corners = new int[3 * 512];
     int count;
     int used;
+    private int[] faces;
 
     int point(double x, double y, double z, double u, double v) {
         if (3 * count + 3 > points.length) {
@@ -36,12 +38,16 @@ final class MeshKit {
     }
 
     void face(int a, int b, int c) {
-        if (used + 3 > corners.length) {
+        corner(a);
+        corner(b);
+        corner(c);
+    }
+
+    void corner(int a) {
+        if (used == corners.length) {
             corners = Arrays.copyOf(corners, corners.length * 2);
         }
         corners[used++] = a;
-        corners[used++] = b;
-        corners[used++] = c;
     }
 
     void quad(int a, int b, int c, int d) {
@@ -146,23 +152,36 @@ final class MeshKit {
         return this;
     }
 
-    TriangleMesh mesh() {
+    /** Finishes the triangles; after this only {@link #mesh} may be called, as often as needed. */
+    MeshKit ready() {
         orient();
         useEveryPoint();
+        faces = new int[3 * used];
+        for (int i = 0; i < used; i++) {
+            Arrays.fill(faces, 3 * i, 3 * i + 3, corners[i]);
+        }
+        return this;
+    }
+
+    /** A new mesh of its own. */
+    TriangleMesh mesh() {
+        if (faces == null) {
+            ready();
+        }
         TriangleMesh m = new TriangleMesh(VertexFormat.POINT_NORMAL_TEXCOORD);
         m.getPoints().setAll(points, 0, 3 * count);
         m.getNormals().setAll(normals, 0, 3 * count);
         m.getTexCoords().setAll(uv, 0, 2 * count);
-        int[] faces = new int[3 * used];
-        for (int i = 0; i < used; i++) {
-            Arrays.fill(faces, 3 * i, 3 * i + 3, corners[i]);
-        }
         m.getFaces().setAll(faces);
         return m;
     }
 
-    MeshView view(javafx.scene.paint.Material material) {
-        MeshView v = new MeshView(mesh());
+    MeshView view(Material material) {
+        return view(mesh(), material);
+    }
+
+    static MeshView view(TriangleMesh mesh, Material material) {
+        MeshView v = new MeshView(mesh);
         v.setMaterial(material);
         return v;
     }

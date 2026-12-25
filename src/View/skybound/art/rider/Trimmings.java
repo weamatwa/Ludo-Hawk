@@ -1,7 +1,8 @@
 package View.skybound.art.rider;
 
 import javafx.scene.Group;
-import javafx.scene.paint.PhongMaterial;
+import javafx.scene.shape.MeshView;
+import javafx.scene.shape.TriangleMesh;
 
 /** The gold collar with its plain medallion, and the legs. */
 final class Trimmings {
@@ -9,10 +10,14 @@ final class Trimmings {
     private Trimmings() {
     }
 
-    static Group collar(BirdShape b) {
-        PhongMaterial gold = Face.solid(Plumage.GOLD, .85, 26);
+    static MeshView collar(Blueprint plan) {
+        return MeshKit.view(plan.once("collar", () -> ring(plan.shape)),
+                plan.once("gold", () -> Face.solid(Plumage.GOLD, .85, 26)));
+    }
+
+    private static TriangleMesh ring(BirdShape b) {
         MeshKit kit = new MeshKit();
-        int n = 36;
+        int n = 32;
         double y = b.collar;
         double thick = b.rider == Rider.PEACOCK ? .016 : .019;
         double[][] ring = new double[n + 1][];
@@ -24,12 +29,12 @@ final class Trimmings {
             ring[i] = V.add(p, b.normal(p), thick * .35);
             radius[i] = thick;
         }
-        kit.tube(ring, radius, 8, 1);
+        kit.tube(ring, radius, 7, 1);
         double size = b.rider == Rider.PEACOCK ? .062 : .078;
         double[] top = b.skin(0, y - .045 - size * 1.1);
         double[] out = b.normal(top);
         disc(kit, V.add(top, out, .012), out, size);
-        return new Group(kit.view(gold));
+        return kit.mesh();
     }
 
     /** A coin with a raised rim. */
@@ -37,7 +42,7 @@ final class Trimmings {
         double[] side = V.unit(V.cross(V.of(0, 1, 0), out));
         double[] up = V.cross(out, side);
         double[][] profile = {{1.0, -.02}, {1.04, .006}, {1.0, .020}, {.90, .024}, {.80, .020}, {.76, .010}, {.40, .016}, {0, .019}};
-        int n = 26;
+        int n = 22;
         int from = kit.used;
         int first = kit.count;
         for (double[] p : profile) {
@@ -60,7 +65,16 @@ final class Trimmings {
         kit.soften(from);
     }
 
-    static Group legs(BirdShape b, Plumage colors) {
+    static Group legs(Blueprint plan) {
+        BirdShape b = plan.shape;
+        TriangleMesh[] parts = plan.once("legs", () -> legMeshes(b));
+        int down = plan.colors.body(b, .1, b.low + .1, .12);
+        return new Group(MeshKit.view(parts[0], plan.once("leg", () -> Face.solid(plan.colors.legs(), .25, 18))),
+                MeshKit.view(parts[1], plan.once("claw", () -> Face.solid(0x2B2429, .4, 40))),
+                MeshKit.view(parts[2], plan.once("trousers", () -> Face.solid(down, .05, 8))));
+    }
+
+    private static TriangleMesh[] legMeshes(BirdShape b) {
         MeshKit skin = new MeshKit();
         MeshKit claws = new MeshKit();
         MeshKit down = new MeshKit();
@@ -84,17 +98,15 @@ final class Trimmings {
                     j[k] = V.add(o, d, l * k / 5);
                     j[k][1] = h[k];
                 }
-                skin.tube(j, w, 8, 1.05);
+                skin.tube(j, w, 7, 1.05);
                 double[] tip = V.add(o, d, l * .97);
                 claws.tube(new double[][]{V.add(tip, V.of(0, .021, 0), 1), V.add(V.add(tip, d, .026), V.of(0, .024, 0), 1),
-                    V.add(V.add(tip, d, .055), V.of(0, .006, 0), 1)}, new double[]{.0125, .0095, .001}, 7, 1);
+                    V.add(V.add(tip, d, .055), V.of(0, .006, 0), 1)}, new double[]{.0125, .0095, .001}, 5, 1);
             }
             // short feather trousers, so that a leg grows out of the body
             down.tube(new double[][]{{x * .92, b.low + .20, z - .04}, {x * .98, b.low + .06, z - .04}, {x, b.low - .06, z - .04},
                 {x, b.low - .14, z - .035}, {x, b.low - .165, z - .035}}, new double[]{.12, .125, .088, .046, .020}, 14, 1);
         }
-        int c = colors.body(b, .1, b.low + .1, .12);
-        return new Group(skin.view(Face.solid(colors.legs(), .25, 18)), claws.view(Face.solid(0x2B2429, .4, 40)),
-                down.view(Face.solid(c, .05, 8)));
+        return new TriangleMesh[]{skin.mesh(), claws.mesh(), down.mesh()};
     }
 }

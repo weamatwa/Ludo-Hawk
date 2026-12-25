@@ -165,9 +165,9 @@ final class Feathering {
     private void train(Plumes to, double fan) {
         double open = V.clamp(fan);
         double[] base = V.of(0, V.mix(.56, .60, open), V.mix(-.36, -.24, open));
-        int[] count = {17, 14, 11};
+        int[] count = {15, 14, 11};
         double[] length = {1.46, 1.12, .76};
-        double[] wide = {.150, .138, .125};
+        double[] wide = {.165, .138, .125};
         for (int layer = 0; layer < 3; layer++) {
             for (int i = 0; i < count[layer]; i++) {
                 double q = 2.0 * i / (count[layer] - 1) - 1;
@@ -251,7 +251,7 @@ final class Feathering {
     }
 
     private void peak(Plumes to, double open, double down) {
-        double[] apex = V.of(0, 1.98 + .07 * open - 1.05 * down, -.26 + .20 * open - .80 * down);
+        double[] top = V.of(0, 1.97 + .10 * open - 1.05 * down, -.34 + .30 * open - .85 * down);
         for (int i = 0; i < 17; i++) {
             int row = i < 8 ? 0 : i < 14 ? 1 : 2;
             int n = row == 0 ? 8 : row == 1 ? 6 : 3;
@@ -260,17 +260,21 @@ final class Feathering {
             double[] root = b.surface(b.head, V.aim(yaw, row == 0 ? 46 : row == 1 ? 62 : 74));
             double[] up = b.normal(root);
             double fall = bow(root[1], down);
-            root = V.of(root[0], root[1] - fall * .5, root[2] - fall);
+            root = V.of(root[0], root[1] - fall * .75, root[2] - fall);
+            up = V.unit(V.add(up, V.of(0, .9, 0), 1.6 * down));
+            // no two tips meet: the peak ends in a few loose points
+            double[] apex = V.add(top, V.of(.05 * Math.sin(i * 2.4), -.05 * (i % 3), .06 * Math.cos(i * 2.4)), 1);
             double[] way = V.sub(apex, root);
             double far = Math.sqrt(V.dot(way, way));
-            double[] d = V.unit(V.add(V.unit(way), up, .10 + .24 * open));
-            to.put(Cut.POINTED, Plumage.CREST, V.add(root, d, -.04), d, up, far * (row == 0 ? .74 : row == 1 ? .90 : 1.02) + .04,
-                    row == 0 ? .088 : .070, .018, -.06 - .10 * open);
+            double[] d = V.unit(V.add(V.unit(way), up, .12 + .26 * open + .10 * down));
+            double[] from = V.add(V.add(root, d, -.10), up, -.030 + .05 * down);
+            to.put(Cut.POINTED, Plumage.CREST, from, d, up, far * (row == 0 ? .66 : row == 1 ? .88 : 1.0) + .10,
+                    row == 0 ? .092 : .072, .020, -.10 - .10 * open);
         }
     }
 
     /** How far the cardinal's own peak falls back when its crest lies down. */
     static double bow(double y, double down) {
-        return Math.max(0, y - 1.50) * 1.15 * down;
+        return Math.max(0, y - 1.48) * 2.0 * down;
     }
 }

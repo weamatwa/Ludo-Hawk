@@ -2,10 +2,12 @@ package View.skybound.art.rider;
 
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.image.Image;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.MeshView;
+import javafx.scene.shape.TriangleMesh;
 import javafx.scene.transform.Affine;
 
 /** Eyes with lids, and a beak that opens. Everything sits on the resting head; the head's own node moves it. */
@@ -15,6 +17,7 @@ final class Face {
         final int side;
         final Affine place = new Affine();
         final Affine look = new Affine();
+        final Affine iris = new Affine();
         final Affine pupil = new Affine();
         final Affine upper = new Affine();
         final Affine lower = new Affine();
@@ -28,29 +31,32 @@ final class Face {
     private final Eye[] eyes = {new Eye(-1), new Eye(1)};
     private final Affine upperBeak = new Affine();
     private final Affine lowerBeak = new Affine();
+    private final Blueprint plan;
     private final BirdShape shape;
     private final double[] m = new double[9];
     private final double[] n = new double[9];
     private final double[] o = new double[9];
 
-    Face(BirdShape shape, Plumage colors) {
-        this.shape = shape;
-        PhongMaterial ball = new PhongMaterial(Color.WHITE, colors.eyePicture(), null, null, null);
-        ball.setSpecularColor(Color.gray(.35));
-        ball.setSpecularPower(60);
-        PhongMaterial black = solid(0x0B0A10, .5, 80);
-        PhongMaterial glint = glow(Color.WHITE);
-        PhongMaterial lid = solid(colors.lid(), .12, 14);
-        PhongMaterial lash = solid(0x1A161E, .15, 20);
+    Face(Blueprint plan) {
+        this.plan = plan;
+        shape = plan.shape;
+        Plumage colors = plan.colors;
+        PhongMaterial ball = plan.once("white", () -> wet(colors.eyePicture(false)));
+        PhongMaterial iris = plan.once("iris", () -> wet(colors.eyePicture(true)));
+        PhongMaterial black = plan.once("black", () -> solid(0x0B0A10, .5, 80));
+        PhongMaterial glint = plan.once("glint", () -> glow(Color.WHITE));
+        PhongMaterial lid = plan.once("lid", () -> solid(colors.lid(), .12, 14));
+        PhongMaterial lash = plan.once("lash", () -> solid(0x1A161E, .15, 20));
         for (Eye e : eyes) {
-            Group look = new Group(cap(.999, 1, 112, ball), with(cap(.315, 1.012, 0, black), e.pupil));
+            Group look = new Group(cap(.999, 1, 112, ball), with(cap(.59, 1.012, 0, iris), e.iris),
+                    with(cap(.315, 1.022, 0, black), e.pupil));
             look.getTransforms().add(e.look);
             Group light = new Group(spot(-.27, .30, .155, glint), spot(.20, -.24, .075, glint));
             Group eye = new Group(look, light, with(lid(lid, lash, 1), e.upper), with(lid(lid, lash, -1), e.lower));
             eye.getTransforms().add(e.place);
             node.getChildren().add(eye);
         }
-        node.getChildren().addAll(with(upper(colors), upperBeak), with(lower(colors), lowerBeak));
+        node.getChildren().addAll(with(upper(), upperBeak), with(lower(), lowerBeak));
     }
 
     Group node() {
@@ -61,6 +67,13 @@ final class Face {
         Group g = new Group(part);
         g.getTransforms().add(move);
         return g;
+    }
+
+    private static PhongMaterial wet(Image picture) {
+        PhongMaterial p = new PhongMaterial(Color.WHITE, picture, null, null, null);
+        p.setSpecularColor(Color.gray(.35));
+        p.setSpecularPower(60);
+        return p;
     }
 
     static PhongMaterial solid(int rgb, double shine, double power) {
@@ -88,10 +101,14 @@ final class Face {
      * @param degrees the same as an angle, for more than half a ball; 0 to use {@code wide}
      */
     private MeshView cap(double wide, double radius, double degrees, PhongMaterial m) {
+        return MeshKit.view(plan.once("cap " + wide, () -> capMesh(wide, radius, degrees)), m);
+    }
+
+    private TriangleMesh capMesh(double wide, double radius, double degrees) {
         MeshKit kit = new MeshKit();
         double open = degrees > 0 ? degrees : Math.toDegrees(Math.asin(wide));
-        int rings = degrees > 0 ? 9 : 3;
-        int around = degrees > 0 ? 22 : 16;
+        int rings = degrees > 0 ? 7 : wide > .5 ? 4 : 2;
+        int around = degrees > 0 ? 20 : 16;
         for (int r = 0; r <= rings; r++) {
             double a = Math.toRadians(open * r / rings);
             for (int i = 0; i <= around; i++) {
@@ -111,7 +128,7 @@ final class Face {
                 }
             }
         }
-        return kit.sized(shape.eyeRadius).view(m);
+        return kit.sized(shape.eyeRadius).mesh();
     }
 
     private MeshView spot(double x, double y, double wide, PhongMaterial m) {
@@ -129,9 +146,14 @@ final class Face {
      * @param way 1 for the upper lid, -1 for the lower
      */
     private Group lid(PhongMaterial skin, PhongMaterial lash, int way) {
+        return new Group(MeshKit.view(plan.once("lid " + way, () -> lidMesh(way)), skin),
+                MeshKit.view(plan.once("rim " + way, () -> rimMesh(way)), lash));
+    }
+
+    private TriangleMesh lidMesh(int way) {
         MeshKit kit = new MeshKit();
-        int across = 14;
-        int deep = 7;
+        int across = 12;
+        int deep = 5;
         for (int r = 0; r <= deep; r++) {
             double a = Math.toRadians(way * 120.0 * r / deep);
             for (int i = 0; i <= across; i++) {
@@ -146,7 +168,12 @@ final class Face {
                 }
             }
         }
-        double[][] rim = new double[13][];
+        return kit.sized(shape.eyeRadius).mesh();
+    }
+
+    /** The dark line of lashes along a lid. */
+    private TriangleMesh rimMesh(int way) {
+        double[][] rim = new double[11][];
         double[] thick = new double[rim.length];
         for (int i = 0; i < rim.length; i++) {
             double b = Math.toRadians(-84 + 168.0 * i / (rim.length - 1));
@@ -154,12 +181,12 @@ final class Face {
             thick[i] = (way > 0 ? .062 : .034) * (.35 + .65 * Math.cos(b));
         }
         MeshKit edge = new MeshKit();
-        edge.tube(rim, thick, 6, 1);
-        return new Group(kit.sized(shape.eyeRadius).view(skin), edge.sized(shape.eyeRadius).view(lash));
+        edge.tube(rim, thick, 5, 1);
+        return edge.sized(shape.eyeRadius).mesh();
     }
 
     /** One half of the beak along +z, its root a little inside the head. {@code way} 1 is the upper one. */
-    private MeshView half(int way, double length, double high, double wide, double bend, double hook, PhongMaterial m) {
+    private TriangleMesh half(int way, double length, double high, double wide, double bend, double hook) {
         MeshKit kit = new MeshKit();
         int rows = 11;
         int across = 10;
@@ -189,42 +216,49 @@ final class Face {
             }
             kit.soften(from);
         }
-        return kit.view(m);
+        return kit.mesh();
     }
 
-    private Group upper(Plumage colors) {
-        PhongMaterial m = new PhongMaterial(Color.WHITE, colors.beakPicture(true), null, null, null);
-        m.setSpecularColor(Color.gray(.42));
-        m.setSpecularPower(34);
+    private Group upper() {
         double hook = shape.rider == Rider.CARDINAL ? .035 : shape.rider == Rider.PEACOCK ? .025 : 0;
-        Group g = new Group(half(1, shape.beakLength + .06, shape.beakHigh, shape.beakWide, shape.beakBend, hook, m));
-        PhongMaterial dark = solid(0x17141A, .1, 10);
+        return new Group(MeshKit.view(plan.once("upper", () -> half(1, shape.beakLength + .06, shape.beakHigh,
+                shape.beakWide, shape.beakBend, hook)), plan.once("horn", () -> horn(true))),
+                MeshKit.view(plan.once("nostrils", this::nostrils), plan.once("dark", () -> solid(0x17141A, .1, 10))));
+    }
+
+    private PhongMaterial horn(boolean upper) {
+        PhongMaterial m = new PhongMaterial(Color.WHITE, plan.colors.beakPicture(upper), null, null, null);
+        m.setSpecularColor(Color.gray(upper ? .42 : .35));
+        m.setSpecularPower(32);
+        return m;
+    }
+
+    private TriangleMesh nostrils() {
+        MeshKit kit = new MeshKit();
         for (int side = -1; side <= 1; side += 2) {
-            // the nostril
-            MeshKit kit = new MeshKit();
             double z = .06 + shape.beakLength * .16;
             double x = side * shape.beakWide * .66;
             double y = shape.beakHigh * .52;
             kit.tube(new double[][]{{x, y, z - .014}, {x, y + .001, z}, {x * .97, y, z + .018}},
                     new double[]{.002, .008, .002}, 6, 1);
-            g.getChildren().add(kit.view(dark));
         }
-        return g;
+        return kit.mesh();
     }
 
-    private Group lower(Plumage colors) {
-        PhongMaterial m = new PhongMaterial(Color.WHITE, colors.beakPicture(false), null, null, null);
-        m.setSpecularColor(Color.gray(.35));
-        m.setSpecularPower(30);
-        Group g = new Group(half(-1, (shape.beakLength + .06) * .95, shape.beakHigh * .52, shape.beakWide * .90,
-                shape.beakBend * .92, 0, m));
+    private Group lower() {
+        return new Group(MeshKit.view(plan.once("lower", () -> half(-1, (shape.beakLength + .06) * .95,
+                shape.beakHigh * .52, shape.beakWide * .90, shape.beakBend * .92, 0)),
+                plan.once("lower horn", () -> horn(false))),
+                MeshKit.view(plan.once("tongue", this::tongue), plan.once("red", () -> solid(0xE0707A, .25, 20))));
+    }
+
+    private TriangleMesh tongue() {
         MeshKit kit = new MeshKit();
         double l = Math.min(.30, shape.beakLength * .62);
         double drop = shape.beakBend * Math.pow(l / shape.beakLength, 2);
         kit.tube(new double[][]{{0, .004, .02}, {0, .012, l * .5}, {0, .010 - drop, l * .85}, {0, .006 - drop, l}},
                 new double[]{.010, .012, .010, .002}, 8, 2.0);
-        g.getChildren().add(kit.view(solid(0xE0707A, .25, 20)));
-        return g;
+        return kit.mesh();
     }
 
     // ---- feeling -------------------------------------------------------------------------------------------------
@@ -237,10 +271,8 @@ final class Face {
             affine(e.place, m, e.side * shape.eye[0], shape.eye[1], shape.eye[2], size);
             V.turn(m, f[Feelings.GAZE] * -.6, 0, 0);
             affine(e.look, m, 0, 0, 0, 1);
-            double p = f[Feelings.PUPIL];
-            e.pupil.setMxx(p);
-            e.pupil.setMyy(p);
-            e.pupil.setTz((1 - Math.min(1, p)) * .035 * shape.eyeRadius);
+            narrow(e.iris, .45 + .55 * f[Feelings.PUPIL]);
+            narrow(e.pupil, f[Feelings.PUPIL]);
             double tilt = e.side * f[Feelings.FROWN];
             lid(e.upper, f[Feelings.LID], tilt);
             lid(e.lower, f[Feelings.UNDER_LID], tilt * .25);
@@ -251,6 +283,14 @@ final class Face {
         affine(upperBeak, m, 0, b[1], b[2] - .06, 1);
         V.turn(m, 4 + 21 * open, 0, 0);
         affine(lowerBeak, m, 0, b[1] - .002, b[2] - .06, 1);
+    }
+
+    /** Makes a cap on the eyeball smaller and keeps it lying on the ball. */
+    private void narrow(Affine a, double p) {
+        a.setMxx(p);
+        a.setMyy(p);
+        a.setMzz(p * p);
+        a.setTz((1 - p * p) * 1.012 * shape.eyeRadius);
     }
 
     private void lid(Affine a, double edge, double roll) {
