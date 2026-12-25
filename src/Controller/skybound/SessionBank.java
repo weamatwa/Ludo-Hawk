@@ -22,6 +22,12 @@ import java.util.function.Supplier;
  */
 record SessionBank(AdminAuth auth, QuestionStore store, Supplier<AdminName> admin) {
 
+    /**
+     * The username in supabase.properties.example. It is kept free while the real one isn't known: a player who took it
+     * then couldn't sign in any more once the file is in its place.
+     */
+    static final String USUAL_ADMIN = "test";
+
     /** The administrator's username, or null and why it isn't known. */
     record AdminName(String name, String problem) { }
 

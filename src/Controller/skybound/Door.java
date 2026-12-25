@@ -127,9 +127,10 @@ final class Door {
         return new SignIn(p, Session.Kind.NONE, null, p == Problem.WAIT ? accounts.secondsLeft(name) : 0, true, null);
     }
 
-    /** Whether this is the admin's username (capitals don't matter), so nobody can sign up with it. */
+    /** Whether this is the admin's username, or the usual one while it isn't known, so nobody can sign up with it. */
     boolean isReserved(String name) {
-        return isAdminName(adminName.get(), name);
+        SessionBank.AdminName known = adminName.get();
+        return isAdminName(known.name() != null ? known : new SessionBank.AdminName(SessionBank.USUAL_ADMIN, null), name);
     }
 
     private static boolean isAdminName(SessionBank.AdminName admin, String name) {
