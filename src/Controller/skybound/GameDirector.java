@@ -811,6 +811,9 @@ public final class GameDirector implements Stage {
             }
             screen.setTurn(player, bot ? "Choosing a move…" : m.moves().size() == 1
                     ? "Choose the piece" : "Choose a piece");
+            if (m.moves().stream().anyMatch(Move::leavesCastle) && game.getLastRoll() != null) {
+                screen.showCastleMove(game.getLastRoll(), m.moves().stream().allMatch(Move::leavesCastle));
+            }
             if (!bot) {
                 board.offerMoves(offers);
             }

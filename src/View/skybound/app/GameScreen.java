@@ -909,6 +909,19 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
                 : " steps");
     }
 
+    /**
+     * The same line after a 6 that can bring a piece out of the castle. The steps don't count for that piece, so they
+     * are left out when no other piece can move.
+     */
+    public static String castleText(DiceRoll roll, boolean onlyFromCastle) {
+        return onlyFromCastle ? "A 6 brings a piece out" : breakdownText(roll) + ", or a piece out";
+    }
+
+    /** Puts {@link #castleText} under the dice. */
+    public void showCastleMove(DiceRoll roll, boolean onlyFromCastle) {
+        breakdown.setText(castleText(roll, onlyFromCastle));
+    }
+
     /** Ends the dice roll at once (skip). */
     public void skipDice() {
         if (rollStart >= 0) {
