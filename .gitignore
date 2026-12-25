@@ -53,3 +53,6 @@ questions*.tmp
 # Supabase settings of each copy (publishable key and admin email); see supabase.properties.example
 supabase.properties
 .env
+
+# JavaFX SDK for the Skybound screens (downloaded from openjfx.io, not committed)
+lib/javafx-sdk/
