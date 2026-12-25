@@ -157,6 +157,17 @@ class OnlineAdminTest {
     }
 
     @Test
+    @DisplayName("when the database isn't set up nobody can take the usual admin name; it is free when the admin has another")
+    void usualNameKeptFree() {
+        assertFalse(door.isReserved(SessionBank.USUAL_ADMIN));
+        door = door(new SessionBank.AdminName(null, "Not set up."));
+        assertTrue(door.isReserved(" Test "));
+        assertEquals(Problem.NAME_RESERVED, door.signUp("TEST", "secret1".toCharArray()).problem());
+        assertTrue(door.signUp("Noa", "secret1".toCharArray()).ok());
+        assertEquals(Problem.WRONG, in("test", "secret1").problem(), "and nobody is the admin by that name");
+    }
+
+    @Test
     @DisplayName("when the database isn't set up nobody is the admin, and a wrong name says what is the matter")
     void notSetUp() {
         door = door(new SessionBank.AdminName(null, "Not set up."));
