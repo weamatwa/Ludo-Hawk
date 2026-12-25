@@ -38,6 +38,10 @@ final class PerfRun {
         if (Boolean.getBoolean("perf.looks")) { // everyone wears a whole set
             phases = new String[][]{{"game 1366x768", "14"}, {"game 1920x1080", "14"}};
         }
+        if (Boolean.getBoolean("perf.scenes")) { // needs -Dshots.draw=true, or no scene plays
+            phases = new String[][]{{"scene draw 1366", "7"}, {"scene strike 1366", "6"}, {"scene podium 1366", "11"},
+                {"scene draw 1920", "7"}, {"scene strike 1920", "6"}, {"scene podium 1920", "11"}};
+        }
         app.loop().add(new CamMeter(app));
         step(app, rec, phases, 0);
     }
@@ -55,14 +59,15 @@ final class PerfRun {
         @Override
         public void tick(double now, double dt) {
             long t = System.nanoTime();
-            if (app.gameScreen() != null && app.gameScreen().board().isCovered()) {
+            if (app.gameScreen() != null && (app.gameScreen().board().isCovered() || app.gameScreen().hasScene())) {
                 frames.add((t - before) / 1e6);
-            } else if (!frames.isEmpty()) {
+            } else if (frames.size() > 1) {
+                frames.remove(0); // the way to the first one is not a frame of the scene
                 double[] ms = frames.stream().mapToDouble(d -> d).toArray();
                 java.util.Arrays.sort(ms);
                 double sum = java.util.Arrays.stream(ms).sum();
                 System.out.printf("PERF %-18s %5.1f fps  avg %5.2f ms  p95 %5.2f ms  worst %6.2f ms%n",
-                        "hawk cam " + (int) app.window().getWidth(), 1000 * ms.length / sum, sum / ms.length,
+                        (Boolean.getBoolean("perf.scenes") ? "only the scene " : "hawk cam ") + (int) app.window().getWidth(), 1000 * ms.length / sum, sum / ms.length,
                         ms[(int) (0.95 * (ms.length - 1))], ms[ms.length - 1]);
                 frames.clear();
             }
@@ -103,6 +108,22 @@ final class PerfRun {
                 }
                 app.gameScreen().setTheme(System.getProperty("perf.theme", "stars"));
                 app.gameScreen().setLooks(looks);
+            }
+        } else if (name.startsWith("scene")) {
+            app.window().setWidth(name.endsWith("1366") ? 1366 : 1920);
+            app.window().setHeight(name.endsWith("1366") ? 768 : 1080);
+            java.util.function.Function<String, DemoScenarios.Scenario> demo = wanted -> DemoDirector.scenarios()
+                    .stream().filter(s -> s.name().equals(wanted)).findFirst().orElseThrow();
+            if (name.contains("draw")) {
+                app.startGame(new Recording(DemoScenarios.table(7, Difficulty.MEDIUM)),
+                        java.util.List.of("PERSON", "PERSON", "PERSON", "PERSON"), 0);
+            } else if (name.contains("strike")) {
+                DemoDirector.launch(app, demo.apply("The Hawk Dive"));
+            } else {
+                DemoScenarios.Scenario win = demo.apply("Victory");
+                app.startScripted(win.full(), win.full().size(), win.full().size(), DemoDirector.people(win), false);
+                Victory.play(app, app.director().flow(), win.full().replay().getResult(), DemoDirector.people(win),
+                        java.util.Map.of());
             }
         } else if (name.startsWith("cam")) {
             app.window().setWidth(name.endsWith("1366") ? 1366 : 1920);
