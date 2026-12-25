@@ -4,9 +4,9 @@ rem Needs JDK 19 or newer on PATH. JUnit comes from lib\ and is only used here, 
 setlocal
 cd /d "%~dp0"
 set JUNIT=lib\junit-platform-console-standalone-1.10.2.jar
-rem The Skybound screens need JavaFX (lib\javafx-sdk). Without it they are left out and everything else is still
-rem built and tested.
-set FXLIB=lib\javafx-sdk\lib
+rem The Skybound screens need JavaFX (lib\javafx). Without it they are left out and
+rem everything else is still built and tested.
+set FXLIB=lib\javafx
 set FX=
 if exist "%FXLIB%\javafx.controls.jar" set FX=;%FXLIB%\javafx.base.jar;%FXLIB%\javafx.graphics.jar;%FXLIB%\javafx.controls.jar
 

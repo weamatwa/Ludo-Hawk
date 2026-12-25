@@ -10,17 +10,16 @@ import org.junit.jupiter.api.Test;
 class SkyboundMainTest {
 
     @Test
-    @DisplayName("with Java 21 and JavaFX the 3D screens open")
+    @DisplayName("with JavaFX for this system the 3D screens open")
     void opens() {
-        assertNull(SkyboundMain.whyNotSkybound(21, true));
-        assertNull(SkyboundMain.whyNotSkybound(23, true));
+        assertNull(SkyboundMain.whyNotSkybound(true, true));
     }
 
     @Test
-    @DisplayName("on Java 19, or without JavaFX, the player is told why and gets the classic screens")
+    @DisplayName("without JavaFX, or on another system, the player is told why and gets the classic screens")
     void fallsBack() {
-        assertTrue(SkyboundMain.whyNotSkybound(19, true).contains("Java 21"));
-        assertTrue(SkyboundMain.whyNotSkybound(20, false).contains("Java 21"));
-        assertTrue(SkyboundMain.whyNotSkybound(23, false).contains("javafx-sdk"));
+        assertTrue(SkyboundMain.whyNotSkybound(false, true).contains("JavaFX"));
+        assertTrue(SkyboundMain.whyNotSkybound(true, false).contains("Windows"));
+        assertTrue(SkyboundMain.whyNotSkybound(true, false).contains("classic screens"));
     }
 }

@@ -5,13 +5,10 @@ import javax.swing.JOptionPane;
 
 /**
  * Starts the game. {@code --classic} opens the original Swing screens; anything else (or {@code --skybound}) opens
- * the Skybound screens. The rules are the same model either way. Where the Skybound screens can't run, because JavaFX
- * isn't beside the jar or this Java is too old for it, the game says so and opens the original screens.
+ * the Skybound screens. The rules are the same model either way. JavaFX for Windows is inside the jar; where it isn't
+ * there or is for another system, the game says so and opens the original screens.
  */
 public final class SkyboundMain {
-
-    /** The first Java that runs the JavaFX in lib/javafx-sdk. */
-    static final int JAVA_FOR_SKYBOUND = 21;
 
     private SkyboundMain() {
     }
@@ -21,7 +18,7 @@ public final class SkyboundMain {
             Controller.Main.main(args);
             return;
         }
-        String missing = whyNotSkybound(Runtime.version().feature(), hasJavaFx());
+        String missing = whyNotSkybound(hasJavaFx(), hasWindowsPart());
         if (missing == null) {
             Skybound.launch(args);
             return;
@@ -34,16 +31,18 @@ public final class SkyboundMain {
     }
 
     /** What keeps the Skybound screens from opening, in words for the player, or null when they can. */
-    static String whyNotSkybound(int java, boolean javaFx) {
-        if (java < JAVA_FOR_SKYBOUND) {
-            return "The 3D screens need Java " + JAVA_FOR_SKYBOUND + " or newer, and this is Java " + java
-                    + ".\nThe classic screens open instead, with the same rules.";
+    static String whyNotSkybound(boolean javaFx, boolean forThisSystem) {
+        if (javaFx && forThisSystem) {
+            return null;
         }
-        if (!javaFx) {
-            return "The 3D screens need the folder lib\\javafx-sdk next to the game. Extract the whole zip."
-                    + "\nThe classic screens open instead, with the same rules.";
-        }
-        return null;
+        return (javaFx ? "The 3D screens in this file are for Windows." : "The 3D screens need JavaFX, and it isn't here.")
+                + "\nThe classic screens open instead, with the same rules.";
+    }
+
+    /** Whether JavaFX can draw here: the jar has its Windows part, and a JavaFX from elsewhere brings its own. */
+    private static boolean hasWindowsPart() {
+        return System.getProperty("os.name", "").startsWith("Windows")
+                || SkyboundMain.class.getResource("/glass.dll") == null;
     }
 
     private static boolean hasJavaFx() {

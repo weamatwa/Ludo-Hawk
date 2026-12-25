@@ -109,7 +109,7 @@ the name is a controller (`src/Controller`) or a screen (`src/View`). Test class
 | CON-02 | MVC: game rules and data apart from the view and the controller, so a change of level or rule doesn't touch the whole system | `src/Model`, `src/View`, `src/Controller` | `MvcBoundaryTest`, all `test/junit/Model` tests |
 | CON-03 | The system uses design patterns, and the choice is explained in the documents | Factory Method `BoardCreator`; Strategy `DiceStrategy`; Observer `GameListener` | `BoardCreatorTest`, `DiceRulesTest`, `GameObserverTest`, `GameEventsScreenTest` |
 | CON-04 | Code kept on GitHub; every member takes part every week | - | Process, not a code test |
-| CON-05 | Every code submission has a working runnable file, checked on more than one computer | `make_release.bat`, `Play HAWK.bat` | By hand: T2.14 plan |
+| CON-05 | Every code submission has a working runnable file, checked on more than one computer | `package_release.bat`, `Play HAWK.bat` | By hand: T2.14 plan |
 | CON-06 | Game history in a CSV file by the course template; fields may be added, existing ones not changed or removed | `HistoryRecord.toFields` | `HistoryFileTest`, `CsvFileStoreTest` |
 
 ## Data
