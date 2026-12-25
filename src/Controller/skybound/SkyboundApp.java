@@ -1798,12 +1798,12 @@ public final class SkyboundApp extends Application {
         if (javafx.scene.control.TextInputControl.class.isInstance(scene.getFocusOwner())) {
             return;
         }
-        switch (k) {
-            case ESCAPE -> {
+        switch (GameKey.of(k)) {
+            case PAUSE -> {
                 showPause();
                 e.consume();
             }
-            case SPACE, ENTER -> {
+            case CONFIRM -> {
                 if (gameScreen.board().isAnimating()) {
                     director.skip();
                 } else {
@@ -1811,50 +1811,49 @@ public final class SkyboundApp extends Application {
                 }
                 e.consume();
             }
-            case TAB, RIGHT, DOWN -> {
+            case NEXT_PIECE -> {
                 gameScreen.board().focusNext(e.isShiftDown() ? -1 : 1);
                 e.consume();
             }
-            case LEFT, UP -> {
+            case PREVIOUS_PIECE -> {
                 gameScreen.board().focusNext(-1);
                 e.consume();
             }
-            case V -> {
+            case VISION -> {
                 director.toggleVision();
                 e.consume();
             }
-            case T -> {
+            case CHAT -> {
                 if (online.write()) {
                     e.consume();
                 }
             }
-            case H -> {
+            case HELP -> {
                 gameScreen.help();
                 e.consume();
             }
-            case B -> {
+            case FLAT_BOARD -> {
                 changeView();
                 e.consume();
             }
-            case C -> {
+            case FIRST_VIEW -> {
                 gameScreen.board().resetView();
                 e.consume();
             }
-            case F -> {
+            case SPEED -> {
                 faster();
                 e.consume();
             }
-            case S -> {
+            case SKIP -> {
                 director.skip();
                 e.consume();
             }
-            case DIGIT1, DIGIT2, DIGIT3, DIGIT4, NUMPAD1, NUMPAD2, NUMPAD3, NUMPAD4 -> {
-                int i = k.getName().charAt(k.getName().length() - 1) - '1';
-                if (gameScreen.answerKey(i)) {
+            case ANSWER -> {
+                if (gameScreen.answerKey(GameKey.answer(k))) {
                     e.consume();
                 }
             }
-            default -> {
+            case NONE -> {
             }
         }
     }
