@@ -237,6 +237,9 @@ public interface ArtKit {
      * surface where the pieces stand (the screen projects them every frame).
      */
     interface Island3D {
+        /** The id of the see-through spray at the foot of the waterfall. */
+        String SPRAY = "spray";
+
         /** The model. */
         javafx.scene.Group node();
 

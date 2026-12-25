@@ -163,6 +163,10 @@ public final class AscentView extends Pane implements FrameLoop.Part {
             Translate move = new Translate(at.getX(), at.getY(), at.getZ());
             Rotate sway = new Rotate(0, Rotate.Y_AXIS);
             Group holder = new Group(model.node());
+            javafx.scene.Node spray = holder.lookup("#" + ArtKit.Island3D.SPRAY);
+            if (spray != null) {
+                spray.setDepthTest(javafx.scene.DepthTest.DISABLE); // or it cuts a hole into a cloud drawn after it
+            }
             holder.getTransforms().addAll(move, sway);
             islands.put(c, new Placed(model, move, sway, at.getX(), at.getY(), c.ordinal() * 1.7));
             parts.add(new Part(at.getZ(), holder));
