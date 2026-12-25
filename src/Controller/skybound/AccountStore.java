@@ -38,7 +38,7 @@ final class AccountStore {
         missed = false;
         Accounts a = null;
         try {
-            a = read(file);
+            a = HeldFile.patiently(() -> read(file));
         } catch (IOException | RuntimeException e) {
             missed = true;
         }
@@ -70,7 +70,7 @@ final class AccountStore {
     /** Brings in what another window of the game has saved since. */
     synchronized void refresh(Accounts accounts) {
         try {
-            Accounts now = read(file);
+            Accounts now = HeldFile.patiently(() -> read(file));
             if (now != null) {
                 accounts.take(now);
             }
@@ -130,7 +130,7 @@ final class AccountStore {
         if (!Files.exists(file) || Files.size(file) == 0) {
             return;
         }
-        Accounts old = read(file);
+        Accounts old = HeldFile.patiently(() -> read(file));
         if (missed || old == null || old.damaged() > 0) {
             putAside(file);
         }

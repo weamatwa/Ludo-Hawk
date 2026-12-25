@@ -20,7 +20,7 @@ outside the PC's code page (for example a Hebrew folder name on an English Windo
 3. From a terminal in the project folder: `java -jar LudoHawk.jar`
 
 **Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 21 or newer). It says so if Java is
-missing or too old.
+missing or too old. All the bonuses, and where to see them, are in `docs/bonus/HAWK_bonus.md`.
 
 **Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
 them for every new medium or hard game and can't start one without them (it offers Retry); an easy game has no

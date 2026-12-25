@@ -29,7 +29,7 @@ final class KeptFile {
         missed = false;
         List<String> lines = List.of();
         try {
-            lines = lines(file);
+            lines = HeldFile.patiently(() -> lines(file));
         } catch (IOException e) {
             missed = true;
         }
@@ -57,7 +57,7 @@ final class KeptFile {
         }
         List<String> old = null;
         try {
-            old = lines(file);
+            old = HeldFile.patiently(() -> lines(file));
         } catch (IOException e) {
             missed = true;
         }

@@ -35,7 +35,7 @@ final class WalletStore {
         missed = false;
         Wallet w = null;
         try {
-            w = patiently(() -> read(file));
+            w = HeldFile.patiently(() -> read(file));
         } catch (IOException | RuntimeException e) {
             missed = true;
         }
@@ -84,35 +84,12 @@ final class WalletStore {
         return behind;
     }
 
-    private interface Work<T> {
-        T run() throws IOException;
-    }
-
-    /** Another program, like a cloud drive or a virus scanner, may hold a file for a moment: tries for 1/4 second. */
-    private static <T> T patiently(Work<T> work) throws IOException {
-        for (int i = 0; ; i++) {
-            try {
-                return work.run();
-            } catch (IOException e) {
-                if (i == 5) {
-                    throw e;
-                }
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException stop) {
-                    Thread.currentThread().interrupt();
-                    throw e;
-                }
-            }
-        }
-    }
-
     /** Makes the present file the backup if it is in order, or else puts a copy of it aside. */
     private void keepOld() throws IOException {
         if (!Files.exists(file) || Files.size(file) == 0) {
             return;
         }
-        Wallet old = patiently(() -> read(file));
+        Wallet old = HeldFile.patiently(() -> read(file));
         if (missed || old == null || old.damaged() > 0) {
             putAside(file);
         }
@@ -156,6 +133,6 @@ final class WalletStore {
         Path next = to.resolveSibling(to.getFileName() + ".new");
         Files.write(next, bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE, StandardOpenOption.SYNC);
-        patiently(() -> Files.move(next, to, StandardCopyOption.REPLACE_EXISTING));
+        HeldFile.patiently(() -> Files.move(next, to, StandardCopyOption.REPLACE_EXISTING));
     }
 }

@@ -9,7 +9,10 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Properties;
+import java.util.function.Function;
 
 /** Keeps the display settings between runs, in a small properties file next to the history. */
 final class SettingsStore {
@@ -28,27 +31,54 @@ final class SettingsStore {
         Properties p = new Properties();
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             p.load(r);
-            return new ViewSettings(
-                    ArtKit.Mode.valueOf(p.getProperty("mode", d.mode().name())),
-                    ArtKit.Quality.valueOf(p.getProperty("quality", d.quality().name())),
-                    Boolean.parseBoolean(p.getProperty("reducedMotion", "false")),
-                    Boolean.parseBoolean(p.getProperty("colorBlind", "false")),
-                    Boolean.parseBoolean(p.getProperty("highContrast", "false")),
-                    Double.parseDouble(p.getProperty("speed", "1")),
-                    Double.parseDouble(p.getProperty("uiScale", "1")),
-                    Boolean.parseBoolean(p.getProperty("sound", "true")),
-                    Boolean.parseBoolean(p.getProperty("opening", "true")),
-                    Boolean.parseBoolean(p.getProperty("solid", "true")),
-                    Boolean.parseBoolean(p.getProperty("fullScreen", "true")),
-                    new ViewSettings.More(p.getProperty("language", "en"),
-                            Integer.parseInt(p.getProperty("turnSeconds", "0")),
-                            Boolean.parseBoolean(p.getProperty("readAloud", "false")),
-                            Boolean.parseBoolean(p.getProperty("tips", "true")),
-                            Boolean.parseBoolean(p.getProperty("music", "false")),
-                            Boolean.parseBoolean(p.getProperty("hearChat", "true"))));
         } catch (IOException | RuntimeException e) {
-            return d; // a damaged settings file falls back to the defaults
+            return d; // a file that can't be read falls back to the defaults
         }
+        return new ViewSettings(
+                read(p, "mode", ArtKit.Mode::valueOf, d.mode()),
+                read(p, "quality", ArtKit.Quality::valueOf, d.quality()),
+                flag(p, "reducedMotion", false),
+                flag(p, "colorBlind", false),
+                flag(p, "highContrast", false),
+                between(1, 3, read(p, "speed", Double::valueOf, 1.0), 1),
+                between(0.9, 1.4, read(p, "uiScale", Double::valueOf, 1.0), 1),
+                flag(p, "sound", true),
+                flag(p, "opening", true),
+                flag(p, "solid", true),
+                flag(p, "fullScreen", true),
+                new ViewSettings.More(oneOf(List.of("en", "he", "ar"), read(p, "language", String::strip, "en")),
+                        oneOf(List.of(0, 30, 60), read(p, "turnSeconds", Integer::valueOf, 0)),
+                        flag(p, "readAloud", false),
+                        flag(p, "tips", true),
+                        flag(p, "music", false),
+                        flag(p, "hearChat", true)));
+    }
+
+    /** One setting; a missing or damaged value costs only that setting. */
+    private static <T> T read(Properties p, String name, Function<String, T> parse, T otherwise) {
+        String v = p.getProperty(name);
+        if (v == null) {
+            return otherwise;
+        }
+        try {
+            return parse.apply(v.strip());
+        } catch (IllegalArgumentException e) {
+            return otherwise;
+        }
+    }
+
+    private static boolean flag(Properties p, String name, boolean otherwise) {
+        return read(p, name, v -> v.equalsIgnoreCase("true") || !v.equalsIgnoreCase("false") && otherwise, otherwise);
+    }
+
+    /** A speed of 0 or a tiny interface would leave a game nobody can play. */
+    private static double between(double least, double most, double v, double otherwise) {
+        return v >= least && v <= most ? v : otherwise;
+    }
+
+    /** The first choice is the usual one. */
+    private static <T> T oneOf(List<T> choices, T v) {
+        return choices.contains(v) ? v : choices.get(0);
     }
 
     void save(ViewSettings s) {
@@ -70,8 +100,13 @@ final class SettingsStore {
         p.setProperty("tips", Boolean.toString(s.more().tips()));
         p.setProperty("music", Boolean.toString(s.more().music()));
         p.setProperty("hearChat", Boolean.toString(s.more().hearChat()));
-        try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            p.store(w, "HAWK Skybound display settings");
+        // a new file first and then swapped in, so a crash can't leave half a file
+        Path next = file.resolveSibling(file.getFileName() + ".new");
+        try {
+            try (Writer w = Files.newBufferedWriter(next, StandardCharsets.UTF_8)) {
+                p.store(w, "HAWK Skybound display settings");
+            }
+            HeldFile.patiently(() -> Files.move(next, file, StandardCopyOption.REPLACE_EXISTING));
         } catch (IOException ignored) {
             // settings are a convenience; the game runs without them
         }
