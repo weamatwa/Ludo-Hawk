@@ -8,7 +8,7 @@ Software Engineering and Software Quality Assurance, University of Haifa.
 The submission has two versions of our Ludo game, on the same model and the same rules:
 
 - **The classic game** (`run.bat`, Java 19 or newer) is the game the assignment asks for, with Swing screens.
-- **HAWK Skybound** (`run_skybound.bat`, Java 21 or newer) is the bonus: a second set of screens in JavaFX, with a 3D
+- **HAWK Skybound** (`run_skybound.bat`, Java 19 or newer) is the bonus: a second set of screens in JavaFX, with a 3D
   board, computer players, game analysis, online play, accounts and a store.
 
 In Skybound, the mode **Classic** is the course's game. The other modes change only when a game is won, not what happens
@@ -101,7 +101,7 @@ folders are under `src/`.
 
 ## 8. Known limits
 
-- Skybound needs Java 21 or newer. The JavaFX files in the folder are for Windows.
+- The 3D screens are for Windows. On Mac and Linux the classic screens open.
 - Medium and hard games need the internet, because the questions are online. Easy games don't.
 - Playing between different networks needs our game server. It runs on a free plan with a daily limit. When it can't be
   reached, there are only rooms on the same Wi-Fi.

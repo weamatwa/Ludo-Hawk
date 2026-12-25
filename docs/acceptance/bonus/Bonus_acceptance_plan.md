@@ -21,9 +21,9 @@ Build under test: commit `________` · file `LudoHawk-Skybound.jar` · built on 
 
 ## What is needed
 
-- Computer 1 and computer 2, with Windows 10 or 11 and Java 21 or newer (`java -version`).
-- A clean folder with the game: `LudoHawk-Skybound.jar`, `run_skybound.bat`, `supabase.properties` and
-  `lib\javafx-sdk`. No `history.csv` and no `skybound_*` files.
+- Computer 1 and computer 2, with Windows 10 or 11 and Java 19 or newer (`java -version`).
+- A clean folder with the game: `LudoHawk-Skybound.jar`, `Play HAWK.bat`, `run_skybound.bat` and
+  `supabase.properties`. JavaFX is inside the jar. No `history.csv` and no `skybound_*` files.
 - An internet connection that can be switched off.
 
 ## A. Start
@@ -110,11 +110,11 @@ Build under test: commit `________` · file `LudoHawk-Skybound.jar` · built on 
 
 | ID | Case | Needs | Steps | Expected result | Result | Tester | Date |
 |---|---|---|---|---|---|---|---|
-| BA-46 | Java 21 is needed | A computer or folder with Java 21, and one with Java 19 or 20 | 1. With Java 21 run `run_skybound.bat` and play five turns. 2. With the older Java run the same file, then `java -jar LudoHawk-Skybound.jar` in a terminal. 3. With the older Java start `LudoHawk.jar`. | 1. It works. 2. Skybound can't start; write down what the user sees. The README must say that Java 21 is needed. 3. The classic game works with Java 19. | | | |
-| BA-47 | Build from a clean copy | JDK 21 or newer | 1. Get a fresh copy of the project into a new folder. 2. Put the JavaFX SDK into `lib\javafx-sdk`. 3. Run `build.bat`, `build_skybound.bat` and `test.bat`. | Both jars are made. The tests end with "All tests passed." | | | |
+| BA-46 | Java 19 is enough | A computer with Java 19 or 20, and one with an older Java | 1. With Java 19 or 20 run `run_skybound.bat` and play five turns. 2. With the older Java run the same file, then `Play HAWK.bat`. | 1. It works. 2. Both windows say which Java is needed and which one is here. | | | |
+| BA-47 | Build from a clean copy | JDK 19 or newer | 1. Get a fresh copy of the project into a new folder. 2. Run `build.bat`, `build_skybound.bat` and `test.bat`. | Both jars are made. The tests end with "All tests passed." | | | |
 | BA-48 | Clean folder | | 1. Copy only the delivered files into a new folder with a space in its name. 2. Start, play an Easy game to the end, close. | It starts. New files are only in this folder. No name, coins or history of the team is in the delivered files. | | | |
 | BA-49 | Second computer | A computer where the project was never built | 1. Do BA-48 there. 2. Then BA-07 and BA-15 (after merge). | The same as on the first computer. | | | |
-| BA-50 | JavaFX is missing | | 1. In a copy rename `lib\javafx-sdk`. 2. Run `run_skybound.bat`. 3. Start `LudoHawk.jar`. | 2. The window says that JavaFX was not found. 3. The classic game works without it. | | | |
+| BA-50 | One jar is enough | | 1. Copy only `LudoHawk-Skybound.jar` into an empty folder. 2. Double-click it and play an Easy game. | The 3D screens open and the game works. | | | |
 
 ## Problems found
 
