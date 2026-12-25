@@ -15,9 +15,9 @@ import javafx.scene.transform.Translate;
 final class StrikeBird extends Group {
 
     /** The figures' own units: this much of the world is as high as the band, so head and shoulders fill it. */
-    static final double VIEW = 1.12;
-    /** The height of the figure that is in the middle of the band. */
-    static final double EYE_LEVEL = -1.50;
+    static final double VIEW = 1.22;
+    /** The face stands this far above the middle of the band, clear of the words. */
+    private static final double RAISED = 0.12;
     /** Pixels of the flat pictures; they are only made without 3D. */
     private static final int PICTURE = 384;
 
@@ -27,16 +27,28 @@ final class StrikeBird extends Group {
     private final Translate place = new Translate();
     private final Rotate lean = new Rotate(0, Rotate.Z_AXIS);
     private final Rotate turn = new Rotate(0, Rotate.Y_AXIS);
-    private final Scale size = new Scale(1, 1, 1, 0, EYE_LEVEL, 0);
+    private final Rotate back = new Rotate(0, Rotate.X_AXIS);
+    private final Scale size = new Scale();
+    /** How high the calm bird's face is above its feet. */
+    private final double face;
 
     /** @param moods what it feels, one after the other */
     StrikeBird(Rider rider, Color own, boolean solid, Mood... moods) {
         this.moods = moods;
+        face = switch (rider) {
+            case PEACOCK -> 1.60;
+            case HOOPOE, KINGFISHER -> 1.38;
+            case CARDINAL -> 1.34;
+        };
+        for (Rotate r : new Rotate[]{lean, turn, back}) {
+            r.setPivotY(-face);
+        }
+        size.setPivotY(-face);
         if (solid) {
             figure = new RiderFigure(rider, own);
             pictures = new ImageView[0];
             getChildren().add(figure.node());
-            getTransforms().addAll(place, lean, size, turn);
+            getTransforms().addAll(place, lean, size, turn, back);
         } else {
             figure = null;
             pictures = new ImageView[moods.length];
@@ -73,12 +85,30 @@ final class StrikeBird extends Group {
         size.setZ(larger);
     }
 
+    /** How far the face sinks in this mood. */
+    private static double bow(Mood m) {
+        return switch (m) {
+            case STRIKE -> 0.08;
+            case SAD -> 0.12;
+            case SHOCK -> -0.04;
+            default -> 0;
+        };
+    }
+
+    /** Degrees it is leaned back in this mood. */
+    private static double up(Mood m) {
+        return m == Mood.STRIKE ? 16 : m == Mood.SAD ? 24 : 0;
+    }
+
     /** @param feeling 0 is the first mood, 1 the second, and so on; between them it changes from one to the next */
     void feel(double feeling, double time) {
         int from = (int) Math.max(0, Math.min(moods.length - 2, Math.floor(feeling)));
         double k = Ease.clamp(feeling - from);
         if (figure != null) {
             figure.pose(moods[from], moods[from + 1], k, time);
+            // a striking and a sad bird bow their heads: it is lifted and leaned back so that its face stays in view
+            place.setY(face - RAISED - Ease.lerp(bow(moods[from]), bow(moods[from + 1]), k));
+            back.setAngle(-Ease.lerp(up(moods[from]), up(moods[from + 1]), k));
             return;
         }
         for (int i = 0; i < pictures.length; i++) {

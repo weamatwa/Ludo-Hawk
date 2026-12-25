@@ -79,7 +79,9 @@ final class StrikeFeathers extends Group {
         for (int i = 0; i < count; i++) {
             boolean back = i % 4 == 3;
             double angle = (back ? 180 : 0) + (r.nextDouble() - 0.5) * (back ? 100 : 130);
-            double speed = (back ? 1.6 : 2.4) + r.nextDouble() * (back ? 1.6 : 4.2);
+            // straight ahead is the other rider's face: those feathers stay short of it
+            double away = 0.3 + 0.7 * Math.abs(Math.sin(Math.toRadians(angle)));
+            double speed = (back ? 1.6 : 2.4) + r.nextDouble() * (back ? 1.6 : 4.2 * away);
             out.add(new Flight((i + r.nextDouble()) / count - 0.5, angle, speed, 0.13 + (i % 5 == 0 ? 0.30 : 0.14) * r.nextDouble(),
                     angle + (r.nextDouble() - 0.5) * 60, (r.nextDouble() - 0.5) * 420, r.nextDouble() * Math.PI));
         }

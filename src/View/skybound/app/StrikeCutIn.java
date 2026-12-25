@@ -11,6 +11,7 @@ import javafx.geometry.Point3D;
 import javafx.scene.AmbientLight;
 import javafx.scene.DirectionalLight;
 import javafx.scene.Group;
+import javafx.scene.Node;
 import javafx.scene.PerspectiveCamera;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
@@ -78,6 +79,8 @@ public final class StrikeCutIn extends CutScene {
     private final StrikeWords answer;
 
     private final SubScene scene;
+    /** What shows the riders: the 3D picture, or their flat pictures. */
+    private final Node birds;
     private final StrikeBird attacker;
     private final StrikeBird victim;
 
@@ -105,8 +108,9 @@ public final class StrikeCutIn extends CutScene {
         attacker = new StrikeBird(Rider.of(by.color()), own, solid, Mood.CALM, Mood.STRIKE);
         victim = brief ? null : new StrikeBird(Rider.of(taken.color()), theirs, solid, Mood.CALM, Mood.SHOCK,
                 Mood.SAD);
-        Group birds = victim == null ? new Group(attacker) : new Group(victim, attacker);
-        scene = solid ? stage(birds, settings.get()) : null;
+        Group both = victim == null ? new Group(attacker) : new Group(victim, attacker);
+        scene = solid ? stage(both, settings.get()) : null;
+        birds = solid ? scene : both;
 
         speech = new StrikeWords(art, by, line);
         answer = new StrikeWords(art, taken, null);
@@ -116,7 +120,7 @@ public final class StrikeCutIn extends CutScene {
         other.getChildren().add(field);
         other.getChildren().addAll(rays);
         other.getChildren().addAll(otherMark, halo, edge);
-        Group inside = new Group(ground, mark, glow, wind, other, solid ? scene : birds, shade, flash);
+        Group inside = new Group(ground, mark, glow, wind, other, birds, shade, flash);
         inside.setClip(opening);
         band.getChildren().addAll(inside, rims[0], rims[1], spark, feathers, speech, answer);
         band.getTransforms().addAll(middle, new Rotate(StrikeLayout.TILT));
@@ -156,8 +160,8 @@ public final class StrikeCutIn extends CutScene {
         otherMark.setOpacity(plain ? 0.15 : 0.30);
         edge.setFill(IVORY.interpolate(GOLD, 0.45));
         shade.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE, new Stop(0, fade(NAVY, 0.30)),
-                new Stop(0.16, fade(NAVY, 0)), new Stop(0.42, fade(NAVY, 0)),
-                new Stop(0.68, fade(NAVY, plain ? 0.80 : 0.60)), new Stop(1, fade(NAVY, 0.88))));
+                new Stop(0.16, fade(NAVY, 0)), new Stop(0.40, fade(NAVY, 0)),
+                new Stop(0.66, fade(NAVY, plain ? 0.82 : 0.70)), new Stop(1, fade(NAVY, 0.88))));
         flash.setFill(across(new Stop(0, fade(GOLD, 0)), new Stop(0.36, fade(GOLD, 0.45)), new Stop(0.5, IVORY),
                 new Stop(0.64, fade(GOLD, 0.45)), new Stop(1, fade(GOLD, 0))));
         for (Rectangle r : rims) {
@@ -176,11 +180,11 @@ public final class StrikeCutIn extends CutScene {
 
     /** The figures in one 3D picture, with a warm light from where the colours meet and a cool one from behind. */
     private static SubScene stage(Group birds, ViewSettings s) {
-        DirectionalLight key = new DirectionalLight(Color.web("#D9C7A6"));
-        key.setDirection(new Point3D(-0.25, 0.65, 1));
+        DirectionalLight key = new DirectionalLight(Color.web("#EFE0C2"));
+        key.setDirection(new Point3D(-0.25, 0.45, 1));
         DirectionalLight rim = new DirectionalLight(Color.web("#7F93B5"));
         rim.setDirection(new Point3D(0.5, 0.55, -0.7));
-        Group world = new Group(birds, new AmbientLight(Color.web("#5E6474")), key, rim);
+        Group world = new Group(birds, new AmbientLight(Color.web("#74747E")), key, rim);
         SubScene out = new SubScene(world, 1, 1, true,
                 s.quality() == ArtKit.Quality.HIGH ? SceneAntialiasing.BALANCED : SceneAntialiasing.DISABLED);
         out.setFill(Color.TRANSPARENT);
@@ -190,7 +194,6 @@ public final class StrikeCutIn extends CutScene {
         double far = StrikeBird.VIEW / 2 / Math.tan(Math.toRadians(ANGLE / 2));
         camera.setNearClip(far * 0.3);
         camera.setFarClip(far * 3);
-        camera.setTranslateY(StrikeBird.EYE_LEVEL);
         camera.setTranslateZ(-far);
         out.setCamera(camera);
         return out;
@@ -274,6 +277,8 @@ public final class StrikeCutIn extends CutScene {
         veil.setOpacity((plain ? 0.5 : 0.30) * open);
 
         double high = tall * open;
+        // the faces are the last thing to be seen when it closes
+        birds.setTranslateY((1 - open) * tall * 0.10);
         opening.setY(-high / 2);
         opening.setHeight(high);
         double length = at.length();
