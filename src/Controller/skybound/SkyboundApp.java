@@ -1501,7 +1501,7 @@ public final class SkyboundApp extends Application {
                         + e.getMessage(), "OK", "Close", () -> { }, () -> { }));
             }
         }, "history save");
-        if (!measuring && isKept(table)) {
+        if (!measuring && reception.recordsGames()) {
             save.start();
         }
         Victory.play(this, flow, result, playedBy, gains, won, paid);
@@ -1579,12 +1579,6 @@ public final class SkyboundApp extends Application {
 
     private Loadout loadout(String name) {
         return keeps(name) ? wallet().loadout(name) : reception.isAdmin(name) ? reception.look() : Loadout.NONE;
-    }
-
-    /** The administrator's games aren't recorded, and a guest's only when somebody signed in plays along. */
-    private boolean isKept(TableSetup table) {
-        return !reception.isAdmin()
-                && (!reception.isGuest() || table.seats().stream().anyMatch(s -> keeps(s.name())));
     }
 
     /** Whether this name has something here that whoever signs up with it takes over. */

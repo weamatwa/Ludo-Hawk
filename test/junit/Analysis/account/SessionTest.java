@@ -19,7 +19,7 @@ class SessionTest {
     private final Session s = new Session();
 
     @Test
-    @DisplayName("nothing is kept for nobody or for a guest")
+    @DisplayName("no name counts for nobody or for a guest")
     void guest() {
         assertEquals(Kind.NONE, s.kind());
         assertFalse(s.keeps("Noa"));
@@ -30,6 +30,21 @@ class SessionTest {
         assertFalse(s.keeps(null));
         assertFalse(s.keeps("Noa"));
         assertFalse(s.isAdmin(""));
+    }
+
+    @Test
+    @DisplayName("finished games of a player and of a guest go to the history, the admin's don't")
+    void history() {
+        s.guest();
+        assertTrue(s.recordsGames());
+        s.player("Noa");
+        assertTrue(s.recordsGames());
+        s.admin("Dana");
+        s.unlock("Noa");
+        assertFalse(s.recordsGames());
+        s.signOut();
+        s.guest();
+        assertTrue(s.recordsGames());
     }
 
     @Test

@@ -89,6 +89,11 @@ final class Reception {
         return session.isAdmin(name);
     }
 
+    /** Whether finished games go to the history now. */
+    boolean recordsGames() {
+        return session.recordsGames();
+    }
+
     boolean keeps(String name) {
         return measuring && isNobody() || session.keeps(name);
     }

@@ -24,8 +24,8 @@ class AccountWordsTest {
         Words.use(language);
         for (String en : List.of(
                  "Who is playing?", "Sign In", "Sign Up", "Sign Out", "Signed in", "Play as Guest",
-                 "A guest can play everything except Ranked, and nothing is kept.",
-                 "You can play everything except Ranked, and nothing is kept.", "Guest", "Admin", "Account",
+                 "A guest can play everything except Ranked. Only finished Classic games are kept, in the history.",
+                 "You can play everything except Ranked. Only finished Classic games are kept, in the history.", "Guest", "Admin", "Account",
                  "Your account", "Password", "Old password", "New password", "The same again",
                  "At least 6 characters. A forgotten password can't be recovered.", "Change Password",
                  "Your password was changed.", "Checking…", "Write a name", "Write a password",

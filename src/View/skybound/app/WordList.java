@@ -475,8 +475,8 @@ Sign Up|הרשמה|إنشاء حساب
 Sign Out|התנתקות|تسجيل الخروج
 Signed in|חשבון מחובר|تم تسجيل الدخول
 Play as Guest|משחק כאורח|العب كضيف
-A guest can play everything except Ranked, and nothing is kept.|אורח יכול לשחק בהכול חוץ ממדורג, ושום דבר לא נשמר.|يمكن للضيف لعب كل شيء ما عدا المصنّفة، ولا يُحفظ شيء.
-You can play everything except Ranked, and nothing is kept.|אפשר לשחק בהכול חוץ ממדורג, ושום דבר לא נשמר.|يمكنك لعب كل شيء ما عدا المصنّفة، ولا يُحفظ شيء.
+A guest can play everything except Ranked. Only finished Classic games are kept, in the history.|אורח יכול לשחק בהכול חוץ ממדורג. רק משחקים קלאסיים שהסתיימו נשמרים, בהיסטוריה.|يمكن للضيف لعب كل شيء ما عدا المصنّفة. تُحفظ فقط المباريات الكلاسيكية المكتملة، في السجل.
+You can play everything except Ranked. Only finished Classic games are kept, in the history.|אפשר לשחק בהכול חוץ ממדורג. רק משחקים קלאסיים שהסתיימו נשמרים, בהיסטוריה.|يمكنك لعب كل شيء ما عدا المصنّفة. تُحفظ فقط المباريات الكلاسيكية المكتملة، في السجل.
 Guest|אורח|ضيف
 Admin|מנהל|مدير
 Account|חשבון|الحساب
@@ -529,7 +529,7 @@ This Ranked game waits for its players. Sign in to continue it.|משחק המד�
 The host chose Ranked, and that needs an account. Sign in to play it.|במשחק הזה נבחר מדורג, ובשבילו צריך חשבון. יש להתחבר כדי לשחק.|اختار المضيف المصنّفة، وهي تتطلب حسابًا. سجّل الدخول لتلعبها.
 The match ends for everyone, and nobody gets coins for it.|המשחק ייגמר לכולם, ואף אחד לא יקבל עליו מטבעות.|تنتهي اللعبة للجميع، ولن يحصل أحد على عملات منها.
 Accounts|חשבונות|الحسابات
-Sign up with a name and a password, and your rank, trophies and coins are kept, on this computer only. A forgotten password can't be recovered. A guest can play everything except Ranked, and nothing is kept. The administrator manages the questions, and those games are not recorded.|נרשמים עם שם וסיסמה, והדרגה, הגביעים והמטבעות נשמרים, במחשב הזה בלבד. אי אפשר לשחזר סיסמה שנשכחה. אורח יכול לשחק בהכול חוץ ממדורג, ושום דבר לא נשמר. המנהל אחראי על השאלות, והמשחקים שלו לא נרשמים.|أنشئ حسابًا باسم وكلمة مرور، فتُحفظ رتبتك وكؤوسك وعملاتك، على هذا الحاسوب فقط. لا يمكن استعادة كلمة مرور منسية. يمكن للضيف لعب كل شيء ما عدا المصنّفة، ولا يُحفظ شيء. المدير يدير الأسئلة، ولا تُسجَّل ألعابه.
+Sign up with a name and a password, and your rank, trophies and coins are kept, on this computer only. A forgotten password can't be recovered. A guest can play everything except Ranked. Only finished Classic games are kept, in the history. The administrator manages the questions, and those games are not recorded.|נרשמים עם שם וסיסמה, והדרגה, הגביעים והמטבעות נשמרים, במחשב הזה בלבד. אי אפשר לשחזר סיסמה שנשכחה. אורח יכול לשחק בהכול חוץ ממדורג. רק משחקים קלאסיים שהסתיימו נשמרים, בהיסטוריה. המנהל אחראי על השאלות, והמשחקים שלו לא נרשמים.|أنشئ حسابًا باسم وكلمة مرور، فتُحفظ رتبتك وكؤوسك وعملاتك، على هذا الحاسوب فقط. لا يمكن استعادة كلمة مرور منسية. يمكن للضيف لعب كل شيء ما عدا المصنّفة. تُحفظ فقط المباريات الكلاسيكية المكتملة، في السجل. المدير يدير الأسئلة، ولا تُسجَّل ألعابه.
 """;
 
     private static final String GAME = """
