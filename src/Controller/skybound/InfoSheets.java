@@ -27,6 +27,8 @@ final class InfoSheets {
             {"Questions", "Right moves you forward, wrong moves you back: 1, 2 or 3 squares by level. Missed "
                 + "questions wait in Practice."},
             {"Surprises", "Six kinds, good and bad."},
+            {"The hawk", "He sits in the middle and watches. He leans forward when a piece can be captured, dives when "
+                + "it is, and celebrates with the winner. A crown marks who is ahead."},
             {"Hawk Vision", "Three times a game: your landing squares, capture chances and risks."},
             {"The four players", "Green is the diamond, orange the triangle, blue the circle, red the square: on the "
                 + "islands, on the flat pieces, and as the head of the 3D pieces."},

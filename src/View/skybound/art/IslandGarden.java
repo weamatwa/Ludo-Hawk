@@ -25,7 +25,7 @@ import static View.skybound.art.IslandSculptor.UNIT;
 import static java.lang.Math.*;
 
 /**
- * What lives on an island. Every piece that comes home adds to it: first trees, then lanterns, then the player's
+ * What lives on an island of the podium. In the game the islands stay as they are. Every piece that comes home adds to it: first trees, then lanterns, then the player's
  * banner, and with the fourth the whole island shines in gold. One look at the board tells who is how far.
  */
 final class IslandGarden {

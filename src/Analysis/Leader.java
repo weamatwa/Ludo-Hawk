@@ -12,7 +12,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Who is ahead, for the hawk that sits on the leader's island. The lead changes hands only when someone is clearly
+ * Who is ahead, for the crown in the list of players. The lead changes hands only when someone is clearly
  * ahead, so it does not jump back and forth between two players who are level. Reads the game, never changes it.
  */
 public final class Leader {
@@ -43,7 +43,7 @@ public final class Leader {
 
     public PlayerColor update(Game game) {
         if (!game.getStandings().isEmpty()) {
-            // whoever came home first keeps the hawk, also when others finish after them
+            // whoever came home first keeps the crown, also when others finish after them
             color = game.getStandings().get(0).getColor();
             return color;
         }

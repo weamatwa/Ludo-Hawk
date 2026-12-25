@@ -99,4 +99,70 @@ class HawkActorTest {
         assertTrue(h.isPerched());
         assertTrue(h.position().distance(perch) < 1e-6);
     }
+
+    private static HawkActor sitting() {
+        HawkActor h = new HawkActor();
+        h.placeAt(new Point2D(300, 300));
+        return h;
+    }
+
+    private static void run(HawkActor h, double seconds, boolean reduced) {
+        for (int i = 0; i < Math.round(seconds * 60); i++) {
+            h.tick(1 / 60.0, CELL, new Point2D(500, 320), reduced);
+        }
+    }
+
+    @Test
+    @DisplayName("every reaction happens in the middle, is over within a second, and leaves the hawk as it was")
+    void reactionsAreShort() {
+        for (HawkActor.Reaction r : HawkActor.Reaction.values()) {
+            HawkActor h = sitting();
+            run(h, 5, false);
+            HawkState before = h.state(CELL);
+            h.react(r);
+            run(h, 0.3, false);
+            assertTrue(h.isPerched() && h.reaction() == r, r + " did not start");
+            HawkState during = h.state(CELL);
+            assertTrue(Math.abs(during.pitch() - before.pitch()) + Math.abs(during.fold() - before.fold())
+                    + Math.abs(during.headTurn() - before.headTurn()) > 0.05, r + " shows nothing");
+            run(h, 0.75, false);
+            assertTrue(h.reaction() == null, r + " is too long");
+            run(h, 5, false);
+            assertTrue(h.position().distance(300, 300) < 1e-6);
+            assertTrue(Math.abs(h.state(CELL).pitch() - before.pitch()) < 0.5
+                    && Math.abs(h.state(CELL).fold() - before.fold()) < 0.02, r + " leaves a trace");
+        }
+    }
+
+    @Test
+    @DisplayName("a more important reaction takes over, a less important one waits for nothing and is left out")
+    void importance() {
+        HawkActor h = sitting();
+        h.react(HawkActor.Reaction.FLAP);
+        h.react(HawkActor.Reaction.NOD);
+        assertTrue(h.reaction() == HawkActor.Reaction.FLAP);
+        h.react(HawkActor.Reaction.PROUD);
+        assertTrue(h.reaction() == HawkActor.Reaction.PROUD);
+    }
+
+    @Test
+    @DisplayName("it leans toward a piece in danger until that is over; not with reduced motion, and never in the air")
+    void alert() {
+        HawkActor h = sitting();
+        run(h, 2, false);
+        double upright = h.state(CELL).pitch();
+        h.setAlert(true);
+        run(h, 2, false);
+        assertTrue(h.state(CELL).pitch() < upright - 12 && h.state(CELL).fold() < 0.8);
+        h.setAlert(false);
+        run(h, 4, false);
+        assertTrue(Math.abs(h.state(CELL).pitch() - upright) < 0.5);
+        h.setAlert(true);
+        h.react(HawkActor.Reaction.FLAP);
+        run(h, 1, true);
+        assertTrue(h.reaction() == null && Math.abs(h.state(CELL).pitch() - upright) < 1);
+        h.fly(List.of(new HawkActor.Waypoint(new Point2D(600, 300), 0, true)));
+        h.react(HawkActor.Reaction.PROUD);
+        assertTrue(h.reaction() == null);
+    }
 }

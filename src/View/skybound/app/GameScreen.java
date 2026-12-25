@@ -144,6 +144,18 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
             dress();
         }
 
+        private void crown(boolean on) {
+            if (on == (name.getGraphic() != null)) {
+                return;
+            }
+            javafx.scene.shape.SVGPath c = new javafx.scene.shape.SVGPath();
+            c.setContent("M0 3 L4 7 L8 0 L12 7 L16 3 L14 12 L2 12 Z");
+            c.setFill(art.palette().gold());
+            name.setGraphic(on ? c : null);
+            name.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+            name.setGraphicTextGap(8);
+        }
+
         /** The frame and the title of what the player wears. */
         void dress() {
             View.skybound.art.Look look = art.look(player.getColor());
@@ -184,6 +196,7 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
 
         void refresh(boolean current) {
             getStyleClass().setAll(current ? "glass" : "none");
+            crown(player.getColor() == leader);
             // progressive disclosure: the piece counts of the current player, and of any row under the pointer
             boolean detail = current || isHover();
             counts.setVisible(detail);
@@ -826,6 +839,14 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
 
     private Player turnPlayer;
     private java.util.Set<PlayerColor> skipping = java.util.Set.of();
+
+    private PlayerColor leader;
+
+    /** The player who is ahead wears a small crown; null for nobody. */
+    public void setLeader(PlayerColor color) {
+        leader = color;
+        refreshPlayers(turnPlayer);
+    }
 
     /** The players who will miss their next turn (a surprise), shown on their rows until it is used up. */
     public void setSkipping(java.util.Set<PlayerColor> colors) {

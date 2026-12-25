@@ -1,6 +1,5 @@
 package Controller.skybound;
 
-import Analysis.Leader;
 import Analysis.flock.Bot;
 import Analysis.flock.Personality;
 import Controller.flow.Beat;
@@ -40,7 +39,6 @@ final class MenuGame implements Stage {
         return t;
     });
     private TurnFlow flow;
-    private Leader leader = new Leader();
 
     MenuGame(ArtKit art, SoundBank sound, Supplier<ViewSettings> settings) {
         board = new BoardCanvas(art, sound, () -> settings.get().withSpeed(0.8));
@@ -71,9 +69,7 @@ final class MenuGame implements Stage {
             birds.put(seat.color(), Bot.of(who[i++ % 3], seed + i));
         }
         var game = begun.replay();
-        leader = Leader.of(begun);
         board.setGame(game.getBoard(), game.getPlayers());
-        board.setLeader(leader.color());
         flow = new TurnFlow(game, new Recording(begun.table(), begun.decisions()), this);
         flow.begin();
     }
@@ -132,7 +128,6 @@ final class MenuGame implements Stage {
             board.flyHome(h.piece(), next);
         } else if (beat instanceof Beat.TurnChanged t) {
             board.setCurrent(t.player().getColor());
-            board.setLeader(leader.update(flow.game()));
             next.run();
         } else {
             next.run();

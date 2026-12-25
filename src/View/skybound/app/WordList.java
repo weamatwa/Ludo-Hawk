@@ -674,6 +674,8 @@ Make way for the red wing.|פנו דרך לכנף האדומה.|أفسحوا ا�
 The sky burns red today.|השמיים בוערים באדום היום.|السماء تشتعل حمرة اليوم.
 Who starts?|מי מתחיל?|من يبدأ؟
 {} starts|{1} מתחיל|{1} يبدأ
+The hawk leans forward when a piece can be captured. Look where he looks.|הנץ רוכן קדימה כשאפשר לאכול כלי. הביטו לאן שהוא מביט.|ينحني الباز إلى الأمام عندما يمكن أسر قطعة. انظر إلى حيث ينظر.
+He sits in the middle and watches. He leans forward when a piece can be captured, dives when it is, and celebrates with the winner. A crown marks who is ahead.|הוא יושב במרכז וצופה. הוא רוכן קדימה כשאפשר לאכול כלי, צולל כשאוכלים אותו וחוגג עם המנצח. כתר מסמן מי מוביל.|يجلس في الوسط ويراقب. ينحني إلى الأمام عندما يمكن أسر قطعة، وينقضّ عند أسرها، ويحتفل مع الفائز. التاج يبيّن المتقدّم.
 Move with one press|הזזה בלחיצה אחת|التحريك بنقرة واحدة
 Press Space to move|לחצו על רווח כדי להזיז|اضغط المسافة للتحريك
 Click a lit piece to move it. Point at it first to see where it lands.|לחצו על כלי מואר כדי להזיז אותו. הצביעו עליו קודם כדי לראות לאן יגיע.|انقر قطعة مضيئة لتحريكها. أشِر إليها أولًا لترى أين تصل.

@@ -31,6 +31,7 @@ import Model.Player;
 import Model.PlayerColor;
 import View.skybound.app.BoardCanvas;
 import View.skybound.app.GameScreen;
+import View.skybound.app.HawkActor;
 import View.skybound.app.InsightBox;
 import View.skybound.app.SkyDraw;
 import View.skybound.app.SkyboundShell;
@@ -90,7 +91,7 @@ public final class GameDirector implements Stage {
     });
 
     private TurnFlow flow;
-    /** Whose island the hawk sits on. */
+    /** Who wears the crown in the list of players. */
     private Leader leader = new Leader();
     private Revenge revenge = new Revenge();
     private Map<PlayerColor, League.Perks> perks = Map.of();
@@ -207,6 +208,7 @@ public final class GameDirector implements Stage {
             fit.add(settings.get().more().onePress() ? Tips.Tip.PRESS : Tips.Tip.MOVE);
             if (m.moves().stream().anyMatch(this::captures)) {
                 fit.add(Tips.Tip.CAPTURE);
+                fit.add(Tips.Tip.HAWK);
             }
         } else if (prompt instanceof Prompt.Answer) {
             fit.add(Tips.Tip.QUESTION);
@@ -221,12 +223,19 @@ public final class GameDirector implements Stage {
 
     /** Whether the move lands on a lone opponent's piece. */
     private boolean captures(Move move) {
+        return prey(move) != null;
+    }
+
+    /** The lone opponent's piece the move lands on, or null. */
+    private Piece prey(Move move) {
         Board b = flow.game().getBoard();
         Model.Square to = b.squareAt(move.piece().getColor(), move.to());
         if (move.leavesCastle() || to == null || to.getType().isSafe()) {
-            return false;
+            return null;
         }
-        return flow.game().piecesOn(to).stream().filter(p -> p.getColor() != move.piece().getColor()).count() == 1;
+        List<Piece> there = flow.game().piecesOn(to).stream()
+                .filter(p -> p.getColor() != move.piece().getColor()).toList();
+        return there.size() == 1 ? there.get(0) : null;
     }
 
     /** {@code handler} is told how a person answered, never about a bird or a replay. */
@@ -470,7 +479,7 @@ public final class GameDirector implements Stage {
         shown = game.isOver() ? null : game.getActingPlayer();
         leader = Leader.of(recording);
         revenge = Revenge.of(recording);
-        screen.board().setLeader(leader.color());
+        screen.setLeader(leader.color());
         setDay(wayOfFirst(game));
         flow = new TurnFlow(game, recording, this);
         if (link != null) {
@@ -613,9 +622,15 @@ public final class GameDirector implements Stage {
         };
         BoardCanvas board = screen.board();
         Board b = flow.game().getBoard();
+        board.setPrey(null);
         if (beat instanceof Beat.Roll r) {
             screen.setHint("Rolling…");
-            screen.rollDice(r.roll(), guarded);
+            screen.rollDice(r.roll(), () -> {
+                if (flow == at && r.roll().isSix()) {
+                    board.react(HawkActor.Reaction.FLAP);
+                }
+                guarded.run();
+            });
         } else if (beat instanceof Beat.Walk w) {
             board.clearOffers();
             board.walk(w.piece(), w.path(), w.fromCastle(), () -> {
@@ -643,6 +658,7 @@ public final class GameDirector implements Stage {
             }
         } else if (beat instanceof Beat.Answer a) {
             onAsked.accept(null);
+            board.react(a.result().correct() ? HawkActor.Reaction.NOD : HawkActor.Reaction.SHAKE);
             screen.react(a.player().getColor(), a.result().correct() ? Mood.PROUD : Mood.SAD);
             // a person gets the explanation and closes it; a bird's answer passes quickly
             Insight insight = answeredByPerson ? Insight.of(a.result().question()) : null;
@@ -680,6 +696,9 @@ public final class GameDirector implements Stage {
             screen.react(h.player().getColor(), Mood.PROUD);
             board.flyHome(h.piece(), () -> {
                 sound.play(SoundBank.Cue.CHIME);
+                sound.play(SoundBank.Cue.CALL, 0.6);
+                board.react(HawkActor.Reaction.PROUD);
+                board.pulse(b.getFinish(), settingsGold(), () -> { });
                 screen.refreshPlayers(shown);
                 screen.notice("Piece home  ·  " + h.homeCount() + " of "
                         + flow.recording().table().mode().piecesToWin(), 0.9, guarded);
@@ -693,7 +712,7 @@ public final class GameDirector implements Stage {
             visionOff();
             shown = t.player();
             board.setCurrent(t.player().getColor());
-            board.setLeader(leader.update(flow.game()));
+            screen.setLeader(leader.update(flow.game()));
             setDay(wayOfFirst(flow.game()));
             screen.clearDice();
             screen.setTurn(t.player(), "");
@@ -794,6 +813,10 @@ public final class GameDirector implements Stage {
             if (!bot) {
                 board.offerMoves(offers);
             }
+            // the hawk sees what can be taken; of several, the piece that has come furthest
+            Piece prey = m.moves().stream().map(this::prey).filter(java.util.Objects::nonNull)
+                    .max(java.util.Comparator.comparingInt(Piece::getSteps)).orElse(null);
+            board.setPrey(prey);
         } else if (prompt instanceof Prompt.Answer a) {
             screen.setRollEnabled(false);
             board.clearOffers();
