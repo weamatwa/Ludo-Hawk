@@ -28,7 +28,6 @@ import static View.skybound.art.SkyboundArt.GOLD;
 import static View.skybound.art.SkyboundArt.INK;
 import static View.skybound.art.SkyboundArt.METAL;
 import static View.skybound.art.SkyboundArt.WHITE;
-import static View.skybound.art.SkyboundArt.crest;
 import static View.skybound.art.SkyboundArt.disk;
 import static View.skybound.art.SkyboundArt.fade;
 import static View.skybound.art.SkyboundArt.gradient;
@@ -107,8 +106,9 @@ final class BoardPainter {
         if (!art.low) {
             ticks(g, 72, 60);
         }
-        g.scale(.88, .88);
-        crest(g, GOLD);
+        // plain in the middle: the hawk himself sits here
+        ring(g, 27, fade(GOLD, .55), 1.4);
+        ring(g, 23, fade(GOLD, .3), .8);
         g.restore();
     }
 

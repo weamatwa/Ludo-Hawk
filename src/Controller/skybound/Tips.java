@@ -16,6 +16,7 @@ final class Tips {
         PRESS("Click a lit piece to move it. Point at it first to see where it lands."),
         CAPTURE("You can capture: landing on a lone opponent sends it back to its castle."),
         SIX("A 6 gives you another roll. A third 6 in a row ends the turn."),
+        HAWK("The hawk leans forward when a piece can be captured. Look where he looks."),
         QUESTION("A right answer moves your piece forward, a wrong one moves it back."),
         SEND_BACK("Click the opponent's piece that should go back."),
         VISION("Hawk Vision (V) shows chances and dangers on the board, three times a game.");

@@ -134,7 +134,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     private static final Color GOLD_TONE = Color.web("#F2B632");
     private static final Color RED_TONE = Color.web("#D1344B");
     private static final Color GREEN_TONE = Color.web("#2E9E6B");
-    /** How much of the hawk shows: none at rest on the medallion, where the golden hawk stands for it. */
+    /** How much of the hawk shows: it fades in with a new game. */
     private double hawkShown;
     private Consumer<Piece> onChosen = p -> { };
     private Consumer<Piece> onHover = p -> { };
@@ -148,8 +148,6 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     private Daylight day = Daylight.MORNING;
     /** The hawk in 3D, or null on a computer that cannot draw it; then it is painted. */
     private final HawkStage3D hawk3d = Platform.isSupported(ConditionalFeature.SCENE3D) ? new HawkStage3D() : null;
-    /** Whose island the hawk sits on; null while nobody is ahead. */
-    private PlayerColor leader;
     /** The living hawk. */
     private final HawkActor hawkActor = new HawkActor();
     /** The board the hawk was placed for (it is placed again for a new game or a new size). */
@@ -165,6 +163,8 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     private double emphasis;
     private Point2D emphasisAt;
     private PlayerColor celebrating;
+    /** The piece the hawk stares at, because it can be captured now. */
+    private Piece prey;
     /** The board as a 3D place, or null while it is flat. */
     private BoardWorld world;
     private boolean solidWanted;
@@ -333,7 +333,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         trails.clear();
         burst.clear();
         diving = null;
-        leader = null;
+        setPrey(null);
         hawkPlacedFor = null;
         celebrating = null;
         vision = null;
@@ -433,7 +433,8 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
                     .count());
         }
         art.paintBoard(g, layout, seated, home);
-        rebuildIslands(seated, home);
+        // the islands stay as they are all game: what comes home is told by the pieces and the players' rows
+        rebuildIslands(seated, Map.of());
         if (world != null) {
             world.board(layout, settings.get().mode() == ArtKit.Mode.NIGHT);
             String now = settings.get().colorBlind() + "" + settings.get().mode();
@@ -510,15 +511,15 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         return c.add(i % 2 == 0 ? -d : d, i < 2 ? -d : d);
     }
 
-    /** Home pieces gather in their colour's corner of the finish. */
+    /** Home pieces gather on the rim of the finish, on the side of their island, clear of the hawk in the middle. */
     private Point2D homePoint(Piece piece) {
         Point2D f = layout.finishCenter();
         Point2D s = layout.sanctuaryCenter(piece.getColor());
         Point2D dir = s.subtract(f).normalize();
         double c = layout.cell();
         Point2D side = new Point2D(-dir.getY(), dir.getX());
-        double spread = (piece.getNumber() - 2.5) * 0.17 * c;
-        return f.add(dir.multiply(0.62 * c)).add(side.multiply(spread));
+        double spread = (piece.getNumber() - 2.5) * 0.27 * c;
+        return f.add(dir.multiply(0.98 * c)).add(side.multiply(spread));
     }
 
     private double radiusOf(Sprite s) {
@@ -759,19 +760,29 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         this.current = color;
     }
 
-    /** Who is ahead (null for nobody): the hawk flies over and sits on their island. */
-    public void setLeader(PlayerColor color) {
-        if (color == leader) {
-            return;
-        }
-
-        leader = color;
-        if (color != null && celebrating == null && hawkPlacedFor != null) {
-            play(SoundBank.Cue.CALL, 0.7);
-        }
+    /** The hawk answers what just happened, where it sits. */
+    public void react(HawkActor.Reaction r) {
         if (celebrating == null) {
-            flyToPerch();
+            hawkActor.react(r);
         }
+    }
+
+    /** The piece that can be captured now, or null: the hawk stares at it. */
+    public void setPrey(Piece piece) {
+        prey = piece;
+        hawkActor.setAlert(piece != null);
+    }
+
+    /** What the hawk looks at: a piece in danger, else the piece that moves, else whose turn it is. */
+    private Point2D hawkLooksAt() {
+        Sprite s = prey == null ? null : sprites.get(prey);
+        if (s == null) {
+            s = sprites.values().stream().filter(o -> o.moving).findFirst().orElse(null);
+        }
+        if (s != null) {
+            return new Point2D(s.x, s.y);
+        }
+        return current == null ? null : layout.sanctuaryCenter(current);
     }
 
     private void flyToPerch() {
@@ -789,9 +800,9 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         }
     }
 
-    /** Where the hawk sits: on the winner's or the leader's island, or on the centre medallion. */
+    /** Where the hawk sits: in the middle of the board, and at the end on the winner's island. */
     private Point2D perchPoint() {
-        PlayerColor host = celebrating != null ? celebrating : leader;
+        PlayerColor host = celebrating;
         if (host == null) {
             return layout.finishCenter();
         }
@@ -1798,13 +1809,18 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         }
     }
 
-    /** The hawk sits where it belongs and watches the cursor, or the player whose turn it is. */
+    /** The hawk sits where it belongs and watches the game. */
     private void tickHawk(double dt) {
         if (layout == null) {
             return;
         }
-        // it faces the middle of the board
-        hawkActor.faceLeft(perchPoint().getX() > layout.finishCenter().getX() + layout.cell());
+        Point2D look = hawkLooksAt();
+        Point2D me = hawkActor.position();
+        if (celebrating != null) {
+            hawkActor.faceLeft(perchPoint().getX() > layout.finishCenter().getX()); // toward the board
+        } else if (look != null && Math.abs(look.getX() - me.getX()) > layout.cell()) {
+            hawkActor.faceLeft(look.getX() < me.getX());
+        }
         if (hawkPlacedFor == null || hawkPlacedFor.cell() != layout.cell() || hawkPlacedFor.x() != layout.x()) {
             hawkPlacedFor = layout;
             if (!hawkActor.isHidden()) {
@@ -1812,17 +1828,9 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
             }
         }
         double c = layout.cell();
-        Point2D look = null;
-        Point2D me = hawkActor.position();
-        if (cursor != null && cursor.distance(me) < c * 5) {
-            look = cursor;
-        } else if (current != null && current != leader) {
-            look = layout.sanctuaryCenter(current);
-        }
         hawkActor.follow(perchPoint(), dt);
         hawkActor.tick(dt, c, look, settings.get().reducedMotion());
-        boolean onMedallion = hawkActor.isPerched() && celebrating == null && leader == null;
-        hawkShown = Ease.approach(hawkShown, onMedallion ? 0 : 1, dt, 0.12);
+        hawkShown = Ease.approach(hawkShown, 1, dt, 0.12);
     }
 
     /** The route and landing square of the hovered or selected piece. */

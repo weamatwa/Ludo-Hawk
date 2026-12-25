@@ -129,6 +129,7 @@ The rules above are used as they are; these only show, choose or explain.
 |---|---|---|
 | One rule set for both front ends | `src/Controller/flow/TurnFlow.java` | `TurnFlowTest`, `SkyboundStructureTest`, `MvcBoundaryTest` |
 | One press moves a pawn | `src/View/skybound/app/PawnPress.java` | `PawnPressTest` |
+| The hawk watches from the middle and reacts | `src/View/skybound/app/HawkActor.java` | `HawkActorTest` |
 | Hawk Vision, exact capture chances | `src/Analysis/HawkVision.java` | `HawkVisionTest` |
 | Four computer players | `src/Analysis/flock/FlockBot.java` | `FlockTest` |
 | Fork in the Wind, "What if?" | `src/Analysis/fork/Fork.java` | `ForkTest`, `OddsTest` |

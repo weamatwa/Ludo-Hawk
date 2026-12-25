@@ -211,6 +211,65 @@ final class FeatureShots {
                 app.gameScreen().podium() == null && app.gameScreen().board().isVisible()));
     }
 
+    /** The hawk in the middle: at rest, on the watch, each reaction, and a piece that comes home. */
+    private void hawk() {
+        Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        int prey = -1;
+        int home = -1;
+        Model.Game game = rec.table().newGame(Controller.record.Recording.FIXED_CLOCK);
+        for (int i = 0; i < rec.size(); i++) {
+            var d = rec.decisions().get(i);
+            if (d instanceof Controller.record.Decision.MovePiece) {
+                int seen = i;
+                var by = game.getCurrentPlayer().getColor();
+                if (prey < 0 && i > 60 && game.getLegalMoves().stream().anyMatch(m -> {
+                    var to = m.leavesCastle() ? null : game.getBoard().squareAt(by, m.to());
+                    return to != null && !to.getType().isSafe() && game.piecesOn(to).stream()
+                            .filter(p -> p.getColor() != by).count() == 1;
+                })) {
+                    prey = seen;
+                }
+                if (home < 0 && game.getLegalMoves().stream().anyMatch(game::reachesFinish)) {
+                    home = seen;
+                }
+            }
+            d.applyTo(game);
+        }
+        int atPrey = prey;
+        int atHome = home;
+        System.out.println("prey at " + atPrey + ", home at " + atHome);
+        step(3.0, () -> { });
+        step(2.5, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.DAY).withSolid(true));
+            app.startGame(rec.prefix(atPrey - 1), people, 0);
+        });
+        shot("hawk_calm");
+        step(2.0, () -> app.startGame(rec.prefix(atPrey), people, 0));
+        shot("hawk_watch");
+        step(1.0, () -> app.startGame(rec.prefix(atPrey - 1), people, 0));
+        for (View.skybound.app.HawkActor.Reaction r : View.skybound.app.HawkActor.Reaction.values()) {
+            step(0.35, () -> app.gameScreen().board().react(r));
+            shot("hawk_" + r.name().toLowerCase());
+            step(1.2, () -> { });
+        }
+        step(1.0, () -> app.startGame(rec.prefix(atHome), people, 0));
+        shot("home_before");
+        step(2.6, () -> {
+            var now = app.director().flow().game();
+            now.getLegalMoves().stream().filter(now::reachesFinish).findFirst()
+                    .ifPresent(m -> app.director().flow().movePiece(m.piece()));
+        });
+        shot("home_arrives");
+        step(3.0, () -> { });
+        shot("home_after");
+        step(0.1, () -> islands("a game with a piece home"));
+        step(2.0, () -> app.startGame(rec.prefix(rec.size() - 4), people, 0));
+        shot("home_many");
+        step(2.0, () -> app.setSettings(app.settings().withSolid(false).withMode(ArtKit.Mode.NIGHT)));
+        shot("hawk_flat_night");
+    }
+
     /** Real clicks on pawns in a running game, on the 3D and the flat board, with one press and with two. */
     private void pressing() {
         Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
@@ -376,6 +435,11 @@ final class FeatureShots {
         }
         if (Boolean.getBoolean("shots.podium")) {
             podium();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.hawk")) {
+            hawk();
             next(0);
             return;
         }
