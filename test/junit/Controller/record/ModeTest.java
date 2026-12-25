@@ -128,6 +128,42 @@ class ModeTest {
     }
 
     @Test
+    @DisplayName("a whole Knockout: the last one of each round is out, the others keep their seats, two play the final")
+    void knockoutRounds() {
+        for (int seed = 1; seed <= 10; seed++) {
+            TableSetup table = table(seed, Difficulty.MEDIUM, Mode.KNOCKOUT);
+            List<String> who = List.of("FRIEND", "OWL", "HAWK", "FALCON");
+            for (int players = 4; players > 2; players--) {
+                assertTrue(KnockoutRound.isNext(table));
+                GameResult result = new Played(table, seed).result;
+                Player last = result.standings().get(players - 1);
+                KnockoutRound round = KnockoutRound.after(table, result, who);
+
+                assertEquals(last.getColor(), round.out().getColor());
+                List<TableSetup.Seat> stay = new ArrayList<>(table.seats());
+                int seat = stay.stream().map(TableSetup.Seat::color).toList().indexOf(last.getColor());
+                assertEquals(who.get(seat), round.outPlayedBy());
+                TableSetup.Seat gone = stay.remove(seat);
+                List<String> others = new ArrayList<>(who);
+                others.remove(seat);
+                assertEquals(stay, round.seats());
+                assertEquals(others, round.playedBy());
+                assertEquals(gone, round.fallen().get(round.fallen().size() - 1), "the last one out is at the end");
+
+                TableSetup next = round.table(table, seed + 100L * players);
+                assertEquals(Mode.KNOCKOUT, next.mode());
+                assertEquals(table.difficulty(), next.difficulty());
+                assertEquals(table.questions(), next.questions());
+                table = next;
+                who = round.playedBy();
+            }
+            assertEquals(2, table.fallen().size());
+            assertFalse(KnockoutRound.isNext(table), "the winner of the final has won the game");
+        }
+        assertFalse(KnockoutRound.isNext(table(1, Difficulty.EASY, Mode.QUICK)));
+    }
+
+    @Test
     @DisplayName("Teams ends when both partners are home, and they take the first two places")
     void teams() {
         for (int seed = 1; seed <= 20; seed++) {

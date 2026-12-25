@@ -20,6 +20,7 @@ import Analysis.flock.Bot;
 import Analysis.flock.Personality;
 import Analysis.fork.Fork;
 import Controller.flow.TurnFlow;
+import Controller.record.KnockoutRound;
 import Controller.record.Mode;
 import Controller.record.Recording;
 import Controller.record.ResumeClock;
@@ -490,12 +491,12 @@ public final class SkyboundApp extends Application {
         chronicle = next;
     }
 
-    HuntReportView huntReport() {
     /** Whether finished games go to the history and the Hall of the Hawks: not the administrator's. */
     boolean recordsGames() {
         return reception.recordsGames();
     }
 
+    HuntReportView huntReport() {
         return huntReport;
     }
 
@@ -1481,7 +1482,7 @@ public final class SkyboundApp extends Application {
             }
         }
         TableSetup table = flow.recording().table();
-        if (table.mode() == Mode.KNOCKOUT && table.seats().size() > 2) {
+        if (KnockoutRound.isNext(table)) {
             nextRound(flow, result);
             return;
         }
@@ -1674,22 +1675,13 @@ public final class SkyboundApp extends Application {
         }
         Map<PlayerColor, String> gone = new EnumMap<>(PlayerColor.class);
         gone.putAll(extras.fallen());
-        List<Player> order = result.standings();
-        Player out = order.get(order.size() - 1);
-        List<TableSetup.Seat> seats = new ArrayList<>();
-        List<TableSetup.Seat> fallen = new ArrayList<>(table.fallen());
-        List<String> who = new ArrayList<>();
-        for (int i = 0; i < table.seats().size(); i++) {
-            if (table.seats().get(i).color() == out.getColor()) {
-                fallen.add(table.seats().get(i));
-                gone.put(out.getColor(), playedBy.get(i));
-            } else {
-                seats.add(table.seats().get(i));
-                who.add(!online.isOn() && playedBy.get(i).equals("FRIEND") ? "OWL" : playedBy.get(i));
-            }
-        }
-        TableSetup next = new TableSetup(new SecureRandom().nextLong(), table.difficulty(), seats, table.questions(),
-                Mode.KNOCKOUT, fallen);
+        KnockoutRound round = KnockoutRound.after(table, result, playedBy);
+        Player out = round.out();
+        gone.put(out.getColor(), round.outPlayedBy());
+        List<TableSetup.Seat> seats = round.seats();
+        List<String> who = online.isOn() ? round.playedBy()
+                : round.playedBy().stream().map(w -> w.equals("FRIEND") ? "OWL" : w).toList();
+        TableSetup next = round.table(table, new SecureRandom().nextLong());
         SaveFile.Extras more = new SaveFile.Extras(extras.match(), Map.of(),
                 Earnings.plus(extras.tallies(), Earnings.tallies(flow.recording(), director.helped())), gone,
                 online.isOn() ? null : counted);
