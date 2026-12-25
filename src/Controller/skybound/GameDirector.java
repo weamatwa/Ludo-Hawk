@@ -37,6 +37,8 @@ import View.skybound.app.SkyboundShell;
 import View.skybound.app.SoundBank;
 import View.skybound.app.Ui;
 import View.skybound.app.ViewSettings;
+import View.skybound.app.StrikeCutIn;
+import View.skybound.app.StrikeLines;
 import View.skybound.app.VisionView;
 import View.skybound.art.rider.Mood;
 import javafx.animation.PauseTransition;
@@ -66,6 +68,8 @@ public final class GameDirector implements Stage {
 
     /** Vision uses each player gets per game. */
     public static final int VISION_USES = 3;
+    /** So many captures of a game get the whole cut-in. */
+    private static final int FULL_CUT_INS = 3;
 
     /** What happens when the game ends or is left. */
     public interface Exit {
@@ -101,6 +105,9 @@ public final class GameDirector implements Stage {
     private double botPace = 1;
     private boolean paused;
     private boolean draws;
+    private boolean strikes;
+    /** How many pieces each player has captured since the game was opened. */
+    private final Map<PlayerColor, Integer> captures = new EnumMap<>(PlayerColor.class);
     private boolean answeredByPerson;
     private BiConsumer<Player, AnswerResult> onAnswer = (p, a) -> { };
     /** The people who stepped away: who plays for them, and the decision it started at. */
@@ -473,6 +480,7 @@ public final class GameDirector implements Stage {
                 }
             });
         }
+        captures.clear();
         clockTick.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clockTick.play();
         showClock();
@@ -486,6 +494,29 @@ public final class GameDirector implements Stage {
     /** Whether a new game opens with the short scene that shows who starts. A replay or a saved game never does. */
     void setDraws(boolean on) {
         draws = on;
+    }
+
+    /** Whether the two birds show themselves at a capture. */
+    void setStrikes(boolean on) {
+        strikes = on;
+    }
+
+    /** The first captures of a game get the whole cut-in and the later ones a short one; then the hawk dives. */
+    private void cutIn(PlayerColor by, PlayerColor taken, Runnable then) {
+        int own = captures.merge(by, 1, Integer::sum);
+        if (!strikes || !settings.get().showsScenes()) {
+            then.run();
+            return;
+        }
+        TurnFlow at = flow;
+        boolean brief = captures.values().stream().mapToInt(Integer::intValue).sum() > FULL_CUT_INS;
+        String line = StrikeLines.of(by, own, at.recording().table().seed());
+        screen.playScene(done -> new StrikeCutIn(screen.art(), settings, sound, new StrikeCutIn.Side(by, nameOf(by)),
+                new StrikeCutIn.Side(taken, nameOf(taken)), line, brief, done), () -> {
+                    if (flow == at && !at.isStopped()) {
+                        then.run();
+                    }
+                });
     }
 
     /** The game has chosen who starts; the scene only shows it. The first turn begins when it ends or is skipped. */
@@ -607,7 +638,7 @@ public final class GameDirector implements Stage {
                         + " strikes back at " + nameOf(taken), after);
                 case BIG -> board.hawkCam(c.captured(), c.by(), c.at(), "So close to home", nameOf(c.by().getColor())
                         + " takes " + nameOf(taken) + "'s piece", after);
-                default -> board.hawkDive(c.captured(), c.by(), c.at(), after);
+                default -> cutIn(c.by().getColor(), taken, () -> board.hawkDive(c.captured(), c.by(), c.at(), after));
             }
         } else if (beat instanceof Beat.Answer a) {
             onAsked.accept(null);

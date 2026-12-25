@@ -1143,7 +1143,8 @@ public final class SkyboundApp extends Application {
         }
         gameScreen.setLooks(looks(t.seats(), who, link != null ? more.looks() : Map.of()));
         gameScreen.setTheme(theme());
-        director.setDraws(elapsedMillis == 0 && (!measuring || Boolean.getBoolean("shots.draw")));
+        director.setDraws(elapsedMillis == 0 && playsScenes());
+        director.setStrikes(playsScenes());
         director.start(game, live, bots, allBots ? 1.6 : 1.0, ranks, perks, left, link);
         director.setHelped(helped);
     }
@@ -1219,7 +1220,13 @@ public final class SkyboundApp extends Application {
         gameScreen.setLooks(looks(t.seats(), who, t.seed() == dealt ? extras.looks() : Map.of()));
         gameScreen.setTheme(theme());
         director.setDraws(false);
+        director.setStrikes(playsScenes());
         director.start(game, new Recording(t, prefix.decisions()), bots, replay ? 1.3 : 1.0);
+    }
+
+    /** Runs for screenshots and measurements have no short scenes, unless they ask: their steps are timed. */
+    private boolean playsScenes() {
+        return !measuring || Boolean.getBoolean("shots.draw");
     }
 
     boolean isScripted() {
