@@ -20,6 +20,7 @@ import javafx.scene.SubScene;
 import javafx.scene.image.ImageView;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
+import javafx.scene.shape.Cylinder;
 import javafx.scene.shape.MeshView;
 import javafx.scene.shape.TriangleMesh;
 import javafx.scene.transform.Rotate;
@@ -52,19 +53,27 @@ final class BoardWorld {
     private static final double MIDDLE = CANVAS / 2;
 
     /** One frame of a piece. */
-    record Solid(Piece piece, double x, double y, double height, double radius, double squash, boolean seen) { }
+    record Solid(Piece piece, double x, double y, double height, double radius, double squash, boolean seen,
+                 double light) { }
 
     private static final class Figure {
+        private static final PhongMaterial LIGHT = new PhongMaterial(Color.web("#F5BE3D"));
+
         final Group node;
         final Translate at = new Translate();
         final Scale size = new Scale();
         final Look.Style style;
         final String symbol;
+        /** A gold disc under a piece that can leave its castle; the ring on the ground is hidden by the island. */
+        final Cylinder light = new Cylinder(1.55, 0.06);
 
         Figure(Node model, Look.Style style, String symbol) {
             this.style = style;
             this.symbol = symbol;
-            node = new Group(model);
+            light.setMaterial(LIGHT);
+            light.setTranslateY(-0.32); // over the island, which tilts a little
+            light.setVisible(false);
+            node = new Group(light, model);
             node.getTransforms().addAll(at, size);
         }
     }
@@ -402,6 +411,9 @@ final class BoardWorld {
             return made;
         });
         f.node.setVisible(s.seen());
+        f.light.setVisible(s.light() > 0);
+        f.light.setScaleX(0.94 + 0.12 * s.light());
+        f.light.setScaleZ(0.94 + 0.12 * s.light());
         f.at.setX(s.x() - MIDDLE);
         f.at.setY(-s.height());
         f.at.setZ(MIDDLE - s.y());

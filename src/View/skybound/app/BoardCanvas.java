@@ -1600,12 +1600,20 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     /** The foot of a 3D figure against the radius of a flat piece. */
     private static final double FIGURE = 1.0;
 
+    /** The slow pulse of the light around a piece that can be chosen, 0 to 1. */
+    private double beat() {
+        return settings.get().reducedMotion() ? 0.5 : 0.5 + 0.5 * Math.sin(now * 3.4);
+    }
+
     private void show(Sprite s, double cell) {
         double up = s.lift + cell * (0.42 * s.selected + 0.1 * s.hover);
+        double light = 0;
         if (!s.moving && s.spot != null && s.spot.kind() == Spot.CASTLE) {
+            light = isChoosable(s.piece) ? 0.05 + 0.95 * beat() : 0;
             up += BoardWorld.floating(s.piece.getColor(), now, settings.get().reducedMotion());
         }
-        world.piece(new BoardWorld.Solid(s.piece, s.x, s.y, up, radiusOf(s) * FIGURE, s.squash, s.alpha > 0.5));
+        world.piece(new BoardWorld.Solid(s.piece, s.x, s.y, up, radiusOf(s) * FIGURE, s.squash, s.alpha > 0.5,
+                light));
     }
 
     /** What lies on the ground under a 3D figure: its shadow, and the light around a piece that can be chosen. */
@@ -1621,7 +1629,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
                 new javafx.scene.paint.Stop(1, Color.web("#0B1526", 0))));
         g.fillOval(x - soft, y - soft, 2 * soft, 2 * soft);
         if (isChoosable(s.piece) && !s.moving) {
-            double beat = settings.get().reducedMotion() ? 0.5 : 0.5 + 0.5 * Math.sin(now * 3.4);
+            double beat = beat();
             boolean target = pickable.contains(s.piece);
             Color c = target ? Color.web("#D1344B") : pal.gold();
             double ring = r * (1.32 + 0.1 * beat);
