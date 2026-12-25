@@ -5,10 +5,12 @@ Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 
 ## For graders
 
-**Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows, Mac or Linux.
+**Requirements:** Java 19 or newer for the classic game, Java 21 or newer for Skybound (a JRE is enough to play;
+building and testing need a JDK). The classic game runs on Windows, Mac or Linux; the JavaFX files for Skybound are the
+Windows ones.
 
 **Before you start:** extract the zip to a folder whose path has English letters only, for example
-`C:\iteration3_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
+`C:\SQAproject_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
 outside the PC's code page (for example a Hebrew folder name on an English Windows).
 
 **Start the game** (any one of these):
@@ -17,22 +19,27 @@ outside the PC's code page (for example a Hebrew folder name on an English Windo
    folder the launcher can't open by full path, and it says so if Java is missing.
 3. From a terminal in the project folder: `java -jar LudoHawk.jar`
 
+**Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 21 or newer). It says so if Java is
+missing or too old.
+
 **Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
 them for every new medium or hard game and can't start one without them (it offers Retry); an easy game has no
-question squares and starts offline too. `supabase.properties` next to `LudoHawk.jar` tells the game where the
-database is; it holds only the project's publishable key, which is meant to be shipped in an app.
+question squares and starts offline too. This is the same in Skybound. `supabase.properties` next to the jars tells both
+versions where the database is; it holds only the project's publishable key, which is meant to be shipped in an app.
 
-**Admin login** (Manage Questions on the main menu): username `test`; the password is the one of the team's Supabase
-admin account, given with the submission. The password is checked by Supabase Auth. There is one administrator and no
-registration. After 5 wrong logins in a row, logging in is blocked for 60 seconds.
+**Admin login** (Manage Questions on the main menu; in Skybound, Questions): username `test`; the password is the one of
+the team's Supabase admin account, given with the submission. The password is checked by Supabase Auth. There is one
+administrator and no registration. After 5 wrong logins in a row, logging in is blocked for 60 seconds.
 
 **Files the game creates**, always next to `LudoHawk.jar` (not in the folder Java was started from):
 - `history.csv` - when the first game is finished; one row per finished game
+- Skybound also keeps its own `skybound_*` files, see below
 
 If saving a finished game fails (for example while `history.csv` is open in Excel), the results screen says why and
 offers Retry.
 
-**Build and test** (JDK 19+ on PATH; JUnit is included in `lib/`):
+**Build and test** (JDK 19+ on PATH, or JDK 21+ for Skybound and for the tests when JavaFX is in `lib/`; JUnit is included
+in `lib/`):
 ```
 build.bat       ./build.sh       (builds LudoHawk.jar)
 test.bat        ./test.sh        (runs all tests; ends with "All tests passed.")
@@ -45,8 +52,12 @@ chances), the Hawk Dive capture moment, computer players (Sparrow, Falcon, Owl, 
 Hunt Report after each game, Fork in the Wind ("What if?" in a replay: how every other choice changes the chance to win), the Sky Chronicle
 (a finished game as a 3D sculpture of ribbons), day/night themes and accessibility settings. The classic screens above are unchanged.
 
-**Needs:** the JavaFX SDK (version 23, from openjfx.io) unpacked so that `lib/javafx-sdk/lib/javafx.controls.jar` exists.
-It is not in git.
+**Needs:** Java 21 or newer (JavaFX 23 doesn't load on an older one), and the JavaFX SDK (version 23, from openjfx.io)
+unpacked so that `lib/javafx-sdk/lib/javafx.controls.jar` exists. It is not in git, but it is in the submitted folder.
+
+**Internet:** Skybound uses the same online question bank and the same admin login as the classic game, so starting a
+medium or hard game needs a connection and `supabase.properties` next to the jar. An easy game starts offline too.
+Playing against people in other networks also goes through the internet.
 
 - Build: `build_skybound.bat` (makes `LudoHawk-Skybound.jar`).
 - Run: `run_skybound.bat`, or `java -jar LudoHawk-Skybound.jar` with `lib/javafx-sdk` beside the jar. Add `--classic`
@@ -61,24 +72,27 @@ It is not in git.
   `skybound_leagues.txt`, `skybound_progress.txt`, `skybound_settings.properties`. `history.csv` keeps its format and gets a row only when a game ends.
 - The game opens with a 15-second live 3D flight up to the menu. Any key or click skips it; Settings > Opening flight
   turns it off, and Reduced motion leaves it out.
-- Sky Chronicle (Hunt Report > Sky Chronicle): drag to look around, wheel to zoom, Left/Right for the moments, 0 for the
-  whole view, Esc to close. "Watch" opens the replay at the chosen moment. It needs 3D graphics; without them the
+- Sky Chronicle (Hunt Report > Watch the race in the sky): drag to look around, wheel to zoom, Left/Right
+  for the moments, 0 for the whole view, Esc to close. "Watch" opens the replay at the chosen moment. It needs 3D graphics; without them the
   Hunt Report's chart shows the same numbers.
 - Modes: Classic (the course's rules), 2v2, Knockout, Quick and Ranked. Only Classic games go into `history.csv`.
 - Online: a room with a code, on the same Wi-Fi or through the game server in `server/` (see its README), and Find a Match.
-- Accounts and coins are kept on this computer only, in `skybound_accounts.txt` and `skybound_coins*`; passwords are
-  stored as salted hashes. None of the `skybound_*` files belong in git.
+- Players' accounts and coins are kept on this computer only, in `skybound_accounts.txt` and `skybound_coins*`; their
+  passwords are stored as salted hashes. The administrator isn't one of them: that login is checked
+  online. None of the `skybound_*` files belong in git.
 - The Proof (Ctrl+Shift+D > The Proof): replays one finished game 100 times and compares every event and position, and
   rolls the dice a million times against the expected shares.
 - Developer modes: `--perf` prints frame times, `--shots <folder>` saves screenshots of every screen, `--opening-shots <folder>`
   saves frames of the opening and checks that a key skips it, `--chronicle-shots <folder>` does the same for the Sky Chronicle,
   and `--proof-shots <folder>` for The Proof.
 
-`test.bat` includes the Skybound tests when the JavaFX SDK is present and skips the JavaFX code when it isn't.
+`test.bat` includes the Skybound tests when the JavaFX SDK is present (JDK 21+ then) and skips the JavaFX code when it
+isn't.
 
 ## Running it
 
-You need JDK 19 or newer to build. To only play, see "For graders" above.
+You need JDK 19 or newer to build the classic game; for Skybound see the section above. To only play, see "For graders"
+above.
 
 Windows:
 ```
