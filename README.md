@@ -89,6 +89,10 @@ Playing against people in other networks also goes through the internet.
 `test.bat` includes the Skybound tests when the JavaFX SDK is present (JDK 21+ then) and skips the JavaFX code when it
 isn't.
 
+**The folder to submit:** `package_release.bat` builds both jars and puts everything together in `release/SQAproject_HAWK`,
+with JavaFX and without players' files. It warns when `supabase.properties` is missing. Run it from a terminal, so the
+warning stays on the screen.
+
 ## Running it
 
 You need JDK 19 or newer to build the classic game; for Skybound see the section above. To only play, see "For graders"
