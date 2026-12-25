@@ -122,8 +122,8 @@ final class SkyPainter {
     private WritableImage bank(Key key, int layer) {
         int w = max(2, min(960, key.width / 2)), h = max(2, min(540, key.height / 2));
         WritableImage img = new WritableImage(w, h);
-        Color light = key.night ? hex("798FB3") : hex("FFFEFB");
-        Color base = key.night ? hex("132340") : hex("829FBE");
+        Color light = key.night ? hex("6E87B2") : hex("FFF9EE");
+        Color base = key.night ? hex("0F1E3C") : hex("6690BD");
         double[] previous = new double[w];
         for (int y = 0; y < h; y++) {
             double v = (double) y / h;
@@ -136,11 +136,11 @@ final class SkyPainter {
                     f += (cloud(a - period, b) - f) * ((u - .8) * 5);
                 }
                 double density = clamp((f - threshold) * 6);
-                double sun = .79 + (f - previous[x]) * 5.4 - max(0, v - .58) * .9;
+                double sun = .76 + (f - previous[x]) * 6.4 - max(0, v - .5) * .9;
                 previous[x] = f;
                 if (density > 0) {
                     img.getPixelWriter().setColor(x, y,
-                            fade(base.interpolate(light, clamp(sun)), density * (key.night ? .54 : .84)));
+                            fade(base.interpolate(light, clamp(sun)), density * (key.night ? .54 : .8)));
                 }
             }
         }
@@ -306,28 +306,31 @@ final class SkyPainter {
     private Image background(int w, int h, boolean night, boolean low) {
         Canvas canvas = new Canvas(w, h);
         GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(gradient(0, 0, 0, 1, hex(night ? "060E24" : "6394BE"), hex(night ? "415777" : "FFF3DA"),
-                hex(night ? "101C36" : "7798B8")));
+        g.setFill(gradient(0, 0, 0, 1, hex(night ? "050B1F" : "5790C8"), hex(night ? "1C3157" : "93BDE0"),
+                hex(night ? "466288" : "FFE9C6"), hex(night ? "1D3055" : "9DBEDC"), hex(night ? "0A142B" : "5684B4")));
         g.fillRect(0, 0, w, h);
         if (night) {
             g.drawImage(stars(min(1920, w), min(1080, h)), 0, 0, w, h);
             if (!low) {
                 g.save();
                 g.scale(w / 1920.0, h / 1080.0);
-                constellation(g, 56, 136, 162, 176, 249, 89, 341, 126, 402, 63);
+                constellation(g, 256, 136, 362, 176, 449, 89, 541, 126, 602, 63);
                 constellation(g, 1440, 332, 1520, 275, 1600, 312, 1710, 284, 1830, 354);
                 g.restore();
             }
         }
-        double x = w * .86, y = h * .068; // above the turn card, so it never shows through the glass
-        light(g, x, y, h * .42, fade(night ? hex("92ACDC") : CREAM, (night ? .4 : .93)));
+        // on the side the board's light comes from, above the names, so it never shows through the turn card's glass
+        double x = w * .055, y = h * .07;
+        light(g, x, y, h * .8, fade(night ? hex("6F8FCB") : hex("FFE7B8"), night ? .2 : .7));
+        light(g, x, y, h * (night ? .16 : .36), fade(night ? hex("92ACDC") : CREAM, (night ? .4 : .93)));
         disk(g, x, y, h * .038, fade(CREAM, .9));
         return canvas.snapshot(null, null);
     }
 
     /**
      * The sky later in the game: a sunset, or all gold. At night it is the first light of the morning instead. The sun
-     * stands low on the left, where no card covers it. The upper part stays as bright as by day, for the names on it.
+     * stands low on the left by day, where no card covers it. The upper part stays as bright as by day,
+     * for the names on it.
      */
     Image evening(int w, int h, boolean night, boolean gold, Scenery theme) {
         Kept kept = theme == null ? usual : themed;
@@ -351,8 +354,8 @@ final class SkyPainter {
         Canvas canvas = new Canvas(w, h);
         GraphicsContext g = canvas.getGraphicsContext2D();
         String[] c = night
-                ? gold ? new String[]{"1B2A5C", "E9A35E", "4A3F63"} : new String[]{"0A1430", "8A5877", "1C2646"}
-                : gold ? new String[]{"8FA9CB", "FFDC8C", "E2B676"} : new String[]{"7488C0", "FFB98A", "A98AA6"};
+                ? gold ? new String[]{"16224C", "7E5140", "59405A"} : new String[]{"0A1430", "5E3F60", "3A2C50"}
+                : gold ? new String[]{"86A8D8", "FFD27C", "CB9462"} : new String[]{"768FD0", "FFAF80", "9A7FAE"};
         g.setFill(gradient(0, 0, 0, 1, hex(c[0]), hex(c[1]), hex(c[2])));
         g.fillRect(0, 0, w, h);
         if (night && !gold) {
@@ -360,8 +363,12 @@ final class SkyPainter {
             g.drawImage(stars(min(1920, w), min(1080, h)), 0, 0, w, h);
             g.setGlobalAlpha(1);
         }
-        double x = w * .115;
-        double y = h * .60;
+        if (night) { // the moon of the night before, paler
+            disk(g, w * .055, h * .07, h * .038, fade(CREAM, gold ? .5 : .75));
+        }
+        // by day behind the players' dark names; at night their light ones need the dark, so it rises below the board
+        double x = w * (night ? .5 : .115);
+        double y = h * (night ? 1.01 : .60);
         Color warm = hex(gold ? "FFE9A8" : "FFC98F");
         light(g, x, y, h * (gold ? .95 : .6), fade(warm, night ? .5 : .85));
         light(g, x, y, h * .2, fade(CREAM, night ? .45 : .8));

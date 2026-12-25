@@ -648,6 +648,37 @@ Every move is risky.|כל המהלכים מסוכנים.|كل النقلات خ�
 Green is safe, red is risky.|ירוק בטוח, אדום מסוכן.|الأخضر آمن والأحمر خطر.
 Knows this one.|יודע את זה.|يعرف هذا.
 A guess.|ניחוש.|تخمين.
+Please admire my entrance.|נא להתפעל מהכניסה שלי.|تأمّلوا دخولي من فضلكم.
+Elegance always finds a way.|האלגנטיות תמיד מוצאת דרך.|الأناقة تجد طريقها دائمًا.
+My feathers stay perfect.|הנוצות שלי נשארות מושלמות.|ريشي يبقى مثاليًا.
+This square suits me well.|המשבצת הזו הולמת אותי.|هذا المربع يليق بي.
+I do this with style.|אני עושה את זה בסטייל.|أفعل هذا بأناقة.
+Beauty is never in a hurry.|היופי אף פעם לא ממהר.|الجمال لا يستعجل أبدًا.
+Knock knock, it is only me.|טוק טוק, זה רק אני.|طق طق، هذا أنا فقط.
+I believe this seat is mine.|נדמה לי שהמקום הזה שלי.|أظن أن هذا المكان لي.
+Surprise is my best trick.|ההפתעה היא הטריק הכי טוב שלי.|المفاجأة أفضل حيلي.
+You blinked and I landed.|מצמצת, ואני נחתתי.|رمشتَ فهبطتُ.
+I took a small shortcut.|לקחתי קיצור דרך קטן.|سلكتُ طريقًا مختصرًا.
+My crest told me to do it.|הציצית שלי אמרה לי לעשות את זה.|عُرفي طلب مني ذلك.
+One dive is enough.|צלילה אחת מספיקה.|غطسة واحدة تكفي.
+I wait, and then I dive.|אני מחכה, ואז צולל.|أنتظر ثم أنقضّ.
+I measured that twice.|מדדתי את זה פעמיים.|قستُ ذلك مرتين.
+Patience makes a clean dive.|סבלנות מביאה צלילה נקייה.|الصبر يصنع غطسة متقنة.
+I never miss the moment.|אני אף פעם לא מפספס את הרגע.|لا أفوّت اللحظة أبدًا.
+That went exactly as planned.|הכול הלך בדיוק לפי התוכנית.|سار كل شيء كما خططت.
+Red never backs down.|האדום אף פעם לא נסוג.|الأحمر لا يتراجع أبدًا.
+I answer every challenge.|אני נענה לכל אתגר.|ألبّي كل تحدٍّ.
+I fly straight through fire.|אני עף ישר דרך האש.|أطير مباشرة عبر النار.
+My heart beats like a drum.|הלב שלי הולם כמו תוף.|قلبي يدق كالطبل.
+Make way for the red wing.|פנו דרך לכנף האדומה.|أفسحوا الطريق للجناح الأحمر.
+The sky burns red today.|השמיים בוערים באדום היום.|السماء تشتعل حمرة اليوم.
+Who starts?|מי מתחיל?|من يبدأ؟
+{} starts|{1} מתחיל|{1} يبدأ
+Short scenes|סצנות קצרות|مشاهد قصيرة
+Peacock|טווס|طاووس
+Hoopoe|דוכיפת|هدهد
+Kingfisher|שלדג|الرفراف
+Cardinal|קרדינל|الكاردينال
 Slows the leader.|מאט את המוביל.|يُبطئ المتصدّر.
 Advances #.|מתקדם {1}.|يتقدّم {1}.
 TIP|טיפ|نصيحة

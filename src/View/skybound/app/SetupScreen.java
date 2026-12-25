@@ -53,6 +53,7 @@ public final class SetupScreen extends Pane {
     private final List<TextField> names = new ArrayList<>();
     private final List<Seat> who = new ArrayList<>(List.of(Seat.PERSON, Seat.PERSON, Seat.EMPTY, Seat.EMPTY));
     private final List<HBox> rows = new ArrayList<>();
+    private final List<RiderFace> faces = new ArrayList<>();
     private final List<Label> kinds = new ArrayList<>();
     private final List<Label> styles = new ArrayList<>();
     /** Beside each person's name: signed in, or a guest with the way to sign in. */
@@ -129,8 +130,10 @@ public final class SetupScreen extends Pane {
                     Ui.icon(Ui.Icon.RIGHT, "Next kind of player", () -> turn(seat, 1)));
             whoRow.setAlignment(Pos.CENTER);
             whoRow.setNodeOrientation(javafx.geometry.NodeOrientation.LEFT_TO_RIGHT); // the arrows point outwards
-            HBox row = new HBox(14, Ui.emblem(art, COLORS[i], 28), name, state(name), Ui.spacer(), whoRow);
-            row.setMinHeight(46 * settings.get().uiScale());
+            RiderFace face = new RiderFace(art, COLORS[i], 46 * settings.get().uiScale());
+            faces.add(face);
+            HBox row = new HBox(14, face, name, state(name), Ui.spacer(), whoRow);
+            row.setMinHeight(50 * settings.get().uiScale());
             rows.add(row);
             row.setAlignment(Pos.CENTER_LEFT);
             seats.getChildren().add(row);
@@ -363,6 +366,7 @@ public final class SetupScreen extends Pane {
             shown(signedIn.get(i), in);
             shown(guests.get(i), person && !in);
             boolean empty = who.get(i) == Seat.EMPTY;
+            faces.get(i).restyle();
             boolean lobbys = isRanked() && who.get(i) != Seat.PERSON;
             kinds.get(i).setText(lobbys ? "Computer" : seatText(who.get(i)));
             names.get(i).setVisible(!lobbys);

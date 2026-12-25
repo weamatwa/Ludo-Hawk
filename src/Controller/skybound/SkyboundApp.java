@@ -329,6 +329,7 @@ public final class SkyboundApp extends Application {
         }
         // the hawk's feather layers are built once, at its first drawing; do it before the window appears
         warmHawk();
+        prepareRiders();
         boolean first = asks;
         Runnable welcome = () -> {
             if (first) {
@@ -522,6 +523,19 @@ public final class SkyboundApp extends Application {
         }
     }
 
+    /** Shapes the birds in the colours of now, away from the screen's thread, so no scene has to wait for them. */
+    private void prepareRiders() {
+        Map<PlayerColor, javafx.scene.paint.Color> colors = new EnumMap<>(PlayerColor.class);
+        for (PlayerColor c : PlayerColor.values()) {
+            colors.put(c, art.palette().player(c));
+        }
+        Thread t = new Thread(() -> colors.forEach((c, own) ->
+                View.skybound.art.rider.RiderFigure.prepare(View.skybound.art.rider.Rider.of(c), own)), "riders");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     void setSettings(ViewSettings s) {
         ViewSettings.More was = settings.more();
         settings = s;
@@ -546,6 +560,7 @@ public final class SkyboundApp extends Application {
             store.save(s);
         }
         applyArtSettings();
+        prepareRiders();
         sound.setEnabled(s.sound());
         shell.applyStyles(scene);
         gameScreen.board().repaintBase();
@@ -1143,6 +1158,8 @@ public final class SkyboundApp extends Application {
         }
         gameScreen.setLooks(looks(t.seats(), who, link != null ? more.looks() : Map.of()));
         gameScreen.setTheme(theme());
+        director.setDraws(elapsedMillis == 0 && playsScenes());
+        director.setStrikes(playsScenes());
         director.start(game, live, bots, allBots ? 1.6 : 1.0, ranks, perks, left, link);
         director.setHelped(helped);
     }
@@ -1217,7 +1234,14 @@ public final class SkyboundApp extends Application {
         // a replay of the last game shows what everyone wore in it, also those at other computers
         gameScreen.setLooks(looks(t.seats(), who, t.seed() == dealt ? extras.looks() : Map.of()));
         gameScreen.setTheme(theme());
+        director.setDraws(false);
+        director.setStrikes(playsScenes());
         director.start(game, new Recording(t, prefix.decisions()), bots, replay ? 1.3 : 1.0);
+    }
+
+    /** Runs for screenshots and measurements have no short scenes, unless they ask: their steps are timed. */
+    private boolean playsScenes() {
+        return !measuring || Boolean.getBoolean("shots.draw");
     }
 
     boolean isScripted() {
@@ -1795,7 +1819,7 @@ public final class SkyboundApp extends Application {
                 e.consume();
             }
             case CONFIRM -> {
-                if (gameScreen.board().isAnimating()) {
+                if (gameScreen.board().isAnimating() || gameScreen.hasScene()) {
                     director.skip();
                 } else {
                     director.primaryKey();

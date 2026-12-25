@@ -1647,6 +1647,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         double size = layout.cell() * 6;
         String key = size + "" + layout.x() + layout.y() + seated + home + settings.get() + art.theme();
         if (key.equals(islandKey)) {
+            takeIslands();
             return;
         }
         islandKey = key;
@@ -1682,6 +1683,22 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
             }
             islandLayer.getChildren().add(holder);
         }
+    }
+
+    /**
+     * The art keeps one model of every island, and a model stands in one scene only: the board of the menu and the
+     * board of a game take the same ones from each other. Whoever is shown now takes them back.
+     */
+    void takeIslands() {
+        if (!covered && islands3d() && layout != null) {
+            islandsBack();
+        }
+    }
+
+    /** How many of its 3D islands stand on this board now, for checks. */
+    public long islandsShown() {
+        return islands3d() ? stage3d.lend().values().stream()
+                .filter(n -> n.getScene() != null && n.getScene() == getScene()).count() : 0;
     }
 
     /** Builds the 3D islands; false (and nothing shown in 3D) when the art has none. */

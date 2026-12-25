@@ -8,6 +8,7 @@ import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
 import Model.Question;
+import View.skybound.art.rider.Mood;
 import View.skybound.art.ArtKit;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
@@ -39,6 +40,7 @@ import java.util.function.Supplier;
 public final class GameScreen extends Pane implements FrameLoop.Part {
 
     private final ArtKit art;
+    private long frames;
     private final SoundBank sound;
     private final Supplier<ViewSettings> settings;
     private final BoardCanvas board;
@@ -65,6 +67,9 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     /** The Hawk Cam while it plays, or null. */
     private javafx.scene.Node cinema;
     private VictoryShow victoryShow;
+    /** A short scene with the riders while it plays, or null. */
+    private CutScene scene;
+    private boolean held;
     private final Button visionInfo = Ui.icon(Ui.Icon.INFO, "Show the exact numbers", this::toggleVisionNumbers);
     private String visionSentence = "";
     private String visionExact = "";
@@ -110,6 +115,7 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         final VBox text;
         /** The title the player wears, or null. The layout shows it where there is room. */
         Region title;
+        final RiderFace face;
 
         PlayerRow(Player player, String who) {
             this.player = player;
@@ -124,7 +130,8 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
             counts.getStyleClass().addAll("caps");
             text = new VBox(2, name, sub, marks, counts);
             hoverProperty().addListener((o, was, now) -> refresh(player == turnPlayer));
-            getChildren().addAll(Ui.emblem(art, player.getColor(), 30), text);
+            face = new RiderFace(art, player.getColor(), 44 * settings.get().uiScale());
+            getChildren().addAll(face, text);
             Badge badge = badges.get(player.getColor());
             if (badge != null) {
                 getChildren().addAll(Ui.spacer(), Ui.badge(badge.league(), badge.step(),
@@ -165,8 +172,8 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
 
         /** How high the row is without its title and the counts, which come and go with the pointer. */
         double plainHeight() {
-            return getInsets().getTop() + getInsets().getBottom() + name.prefHeight(-1) + marks.getHeight() + 2
-                    + (sub.isManaged() ? sub.prefHeight(-1) + 2 : 0);
+            return getInsets().getTop() + getInsets().getBottom() + Math.max(face.prefHeight(-1), name.prefHeight(-1)
+                    + marks.getHeight() + 2 + (sub.isManaged() ? sub.prefHeight(-1) + 2 : 0));
         }
 
         String who;
@@ -178,6 +185,7 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
             counts.setVisible(detail);
             counts.setManaged(detail);
             setOpacity(player.isFinished() ? 0.6 : 1);
+            face.rest(player.isFinished() ? Mood.PROUD : Mood.CALM);
             if (player.isFinished()) {
                 sub.setText(Ui.ordinal(player.getPlace()) + " place");
             } else if (skipping.contains(player.getColor())) {
@@ -298,10 +306,25 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         getChildren().add(getChildren().indexOf(overlay), adviceButton);
         board.setCinema(this::showCinema);
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> {
+            if (scene != null && e.getTarget() instanceof javafx.scene.Node n && !isIn(n, topBar) && !isIn(n, overlay)
+                    && (chat == null || !isIn(n, chat))) {
+                skipScene();
+                e.consume();
+                return;
+            }
             if (chat != null && chat.isWriting() && !chat.holds(e.getTarget())) {
                 chat.requestFocus(); // a click on the board gives the keys back to the game
             }
         });
+    }
+
+    private static boolean isIn(javafx.scene.Node n, javafx.scene.Node parent) {
+        for (javafx.scene.Node at = n; at != null; at = at.getParent()) {
+            if (at == parent) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ChatPanel chat;
@@ -327,6 +350,56 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
             film.setMouseTransparent(true);
             getChildren().add(getChildren().indexOf(overlay), film);
         }
+    }
+
+    /**
+     * Plays a short scene over the board. It is taken away when it ends or is skipped, before its {@code done} runs a
+     * second scene could start.
+     */
+    public void playScene(java.util.function.Function<Runnable, CutScene> make, Runnable done) {
+        skipScene();
+        CutScene[] own = new CutScene[1];
+        own[0] = make.apply(() -> {
+            if (scene == own[0]) {
+                scene = null;
+                showCinema(null);
+            }
+            done.run();
+        });
+        scene = own[0];
+        scene.resizeRelocate(0, 0, getWidth(), getHeight());
+        showCinema(scene);
+    }
+
+    /** What draws this screen; the scenes over it use the same. */
+    public ArtKit art() {
+        return art;
+    }
+
+    /** Stops the scene's clock while a sheet lies over the game. */
+    public void setHeld(boolean on) {
+        held = on;
+    }
+
+    /** A player's rider shows a feeling for a moment. */
+    public void react(PlayerColor color, Mood mood) {
+        PlayerRow row = rows.get(color);
+        if (row != null) {
+            row.face.react(mood);
+        }
+    }
+
+    public boolean hasScene() {
+        return scene != null;
+    }
+
+    /** Ends the scene that is playing. @return false when there is none */
+    public boolean skipScene() {
+        if (scene == null) {
+            return false;
+        }
+        scene.skip();
+        return true;
     }
 
     /** Plays a winner's celebration over the board, behind the victory card; null ends it. */
@@ -556,6 +629,9 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         if (victoryShow != null) {
             victoryShow.resizeRelocate(0, 0, w, h);
         }
+        if (scene != null) {
+            scene.resizeRelocate(0, 0, w, h);
+        }
         speech.autosize();
     }
 
@@ -693,6 +769,7 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
 
     /** Applies the current theme to the turn card again (after a settings change). */
     public void restyle() {
+        rows.values().forEach(r -> r.face.restyle());
         applyTheme();
         showSpeed();
         if (turnPlayer != null) {
@@ -1067,6 +1144,15 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     public void tick(double t, double dt) {
         now = t;
         board.tick(t, dt);
+        if (scene != null && !held) {
+            scene.tick(t, dt);
+        }
+        for (PlayerRow row : rows.values()) {
+            row.face.tick(dt);
+        }
+        if (scene == null && ++frames % 12 == 0) {
+            View.skybound.art.rider.RiderPortraits.warm(); // the faces' other moods, one at a time
+        }
         if (victoryShow != null) {
             victoryShow.tick(t, dt);
         }

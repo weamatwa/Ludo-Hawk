@@ -17,6 +17,7 @@ import javafx.scene.Node;
 import javafx.scene.PerspectiveCamera;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
+import javafx.scene.image.ImageView;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.MeshView;
@@ -91,6 +92,10 @@ final class BoardWorld {
     private final Group holder = new Group();
     private ArtKit.Quality quality;
     private String look = "";
+    /** The light and shade behind the board; only its place and picture change, never per frame. */
+    private final ImageView light = new ImageView();
+    private Vignette.Tone tone;
+    private List<Object> lit = List.of();
 
     private double width = 1;
     private double height = 1;
@@ -157,7 +162,7 @@ final class BoardWorld {
             scene.setFill(Color.TRANSPARENT);
             scene.setCamera(camera);
             scene.getTransforms().setAll(enlarge);
-            holder.getChildren().setAll(scene);
+            holder.getChildren().setAll(light, scene);
         }
         enlarge.setX(1 / detail);
         enlarge.setY(1 / detail);
@@ -166,6 +171,7 @@ final class BoardWorld {
         // the middle of the picture is the middle of the board's place on the screen
         scene.setLayoutX(x - w / 2);
         scene.setLayoutY(y - h / 2);
+        shine();
         home(true);
     }
 
@@ -177,11 +183,28 @@ final class BoardWorld {
 
     private static final double MOST_POINTS = 1_500_000;
 
+    /** Paints the light behind the board again. The menu keeps its open sky: there the board goes around. */
+    private void shine() {
+        light.setVisible(!turning);
+        if (turning || tone == null || width <= 1 || height <= 1) {
+            return;
+        }
+        List<Object> now = List.of(width, height, middleX, middleY, room, tone);
+        if (now.equals(lit)) {
+            return;
+        }
+        lit = now;
+        light.setImage(Vignette.of(width, height, middleX, middleY, room, tone));
+        light.setFitWidth(width);
+        light.setFitHeight(height);
+    }
+
     /** On the menu the camera goes slowly around the board. */
     void setTurning(boolean on) {
         if (turning != on) {
             turning = on;
             turned = 0;
+            shine();
             home(true);
         }
     }
@@ -269,16 +292,17 @@ final class BoardWorld {
      */
     static List<LightBase> lights(boolean night, Scenery theme, List<Node> ground, List<Node> actors) {
         Scenery.Light t = theme == null ? null : theme.light();
-        AmbientLight sky = new AmbientLight(t != null ? t.groundSky() : Color.web(night ? "#232B40" : "#5C5E63"));
+        AmbientLight sky = new AmbientLight(t != null ? t.groundSky() : Color.web(night ? "#3A4460" : "#4E5667"));
         DirectionalLight sun = new DirectionalLight(
-                t != null ? t.groundSun() : Color.web(night ? "#3D4A6C" : "#7E7562"));
+                t != null ? t.groundSun() : Color.web(night ? "#6E7894" : "#8E7E60"));
         DirectionalLight back = new DirectionalLight(
-                t != null ? t.groundBack() : Color.web(night ? "#262D42" : "#343B4B"));
-        AmbientLight near = new AmbientLight(Color.web("#676A70"));
-        DirectionalLight nearSun = new DirectionalLight(Color.web("#A0967F"));
+                t != null ? t.groundBack() : Color.web(night ? "#262D42" : "#2C3548"));
+        AmbientLight near = new AmbientLight(Color.web("#575C68"));
+        DirectionalLight nearSun = new DirectionalLight(Color.web("#AE9A74"));
         sun.setDirection(new Point3D(0.55, 1, 0.55));
-        back.setDirection(new Point3D(-0.7, 0.35, -0.6));
-        nearSun.setDirection(sun.getDirection());
+        // almost level: from higher up it would shine back at the eye and turn the tops of the pieces pale
+        back.setDirection(new Point3D(-0.7, 0.04, -0.6));
+        nearSun.setDirection(new Point3D(0.7, 1, 0.4)); // a little more from the side: one face lit, one in the shade
         sky.getScope().addAll(ground);
         sun.getScope().addAll(ground);
         near.getScope().addAll(actors);
@@ -293,6 +317,8 @@ final class BoardWorld {
             return;
         }
         look = key;
+        tone = Vignette.Tone.of(night, art.scenery());
+        shine();
         root.getChildren().removeIf(n -> n instanceof LightBase);
         root.getChildren().addAll(0, lights(night, art.scenery(), List.of(islands, edges), List.of(figures, bird)));
         TriangleMesh m = new TriangleMesh();
@@ -312,7 +338,7 @@ final class BoardWorld {
         m.getFaceSmoothingGroups().addAll(groups);
         MeshView v = new MeshView(m);
         PhongMaterial stone = new PhongMaterial(art.scenery() != null ? art.scenery().light().edge()
-                : Color.web(night ? "#5E6F94" : "#E3D8C0"));
+                : Color.web(night ? "#7184AC" : "#EBDCBE"));
         stone.setSpecularColor(Color.gray(0.12));
         v.setMaterial(stone);
         edges.getChildren().setAll(v);

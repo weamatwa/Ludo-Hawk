@@ -32,11 +32,15 @@ import Model.PlayerColor;
 import View.skybound.app.BoardCanvas;
 import View.skybound.app.GameScreen;
 import View.skybound.app.InsightBox;
+import View.skybound.app.SkyDraw;
 import View.skybound.app.SkyboundShell;
 import View.skybound.app.SoundBank;
 import View.skybound.app.Ui;
 import View.skybound.app.ViewSettings;
+import View.skybound.app.StrikeCutIn;
+import View.skybound.app.StrikeLines;
 import View.skybound.app.VisionView;
+import View.skybound.art.rider.Mood;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.util.Duration;
@@ -64,6 +68,8 @@ public final class GameDirector implements Stage {
 
     /** Vision uses each player gets per game. */
     public static final int VISION_USES = 3;
+    /** So many captures of a game get the whole cut-in. */
+    private static final int FULL_CUT_INS = 3;
 
     /** What happens when the game ends or is left. */
     public interface Exit {
@@ -98,6 +104,10 @@ public final class GameDirector implements Stage {
     private long visionTicket;
     private double botPace = 1;
     private boolean paused;
+    private boolean draws;
+    private boolean strikes;
+    /** How many pieces each player has captured since the game was opened. */
+    private final Map<PlayerColor, Integer> captures = new EnumMap<>(PlayerColor.class);
     private boolean answeredByPerson;
     private BiConsumer<Player, AnswerResult> onAnswer = (p, a) -> { };
     /** The people who stepped away: who plays for them, and the decision it started at. */
@@ -470,10 +480,56 @@ public final class GameDirector implements Stage {
                 }
             });
         }
+        captures.clear();
         clockTick.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clockTick.play();
         showClock();
-        flow.begin();
+        if (draws && settings.get().showsScenes() && recording.size() == 0 && recording.table().fallen().isEmpty()) {
+            drawStarter(game, recording.table().seed());
+        } else {
+            flow.begin();
+        }
+    }
+
+    /** Whether a new game opens with the short scene that shows who starts. A replay or a saved game never does. */
+    void setDraws(boolean on) {
+        draws = on;
+    }
+
+    /** Whether the two birds show themselves at a capture. */
+    void setStrikes(boolean on) {
+        strikes = on;
+    }
+
+    /** The first captures of a game get the whole cut-in and the later ones a short one; then the hawk dives. */
+    private void cutIn(PlayerColor by, PlayerColor taken, Runnable then) {
+        int own = captures.merge(by, 1, Integer::sum);
+        if (!strikes || !settings.get().showsScenes()) {
+            then.run();
+            return;
+        }
+        TurnFlow at = flow;
+        boolean brief = captures.values().stream().mapToInt(Integer::intValue).sum() > FULL_CUT_INS;
+        String line = StrikeLines.of(by, own, at.recording().table().seed());
+        screen.playScene(done -> new StrikeCutIn(screen.art(), settings, sound, new StrikeCutIn.Side(by, nameOf(by)),
+                new StrikeCutIn.Side(taken, nameOf(taken)), line, brief, done), () -> {
+                    if (flow == at && !at.isStopped()) {
+                        then.run();
+                    }
+                });
+    }
+
+    /** The game has chosen who starts; the scene only shows it. The first turn begins when it ends or is skipped. */
+    private void drawStarter(Game game, long seed) {
+        TurnFlow at = flow;
+        List<SkyDraw.Seat> seats = game.getPlayers().stream()
+                .map(p -> new SkyDraw.Seat(p.getColor(), p.getName())).toList();
+        screen.playScene(done -> new SkyDraw(screen.art(), settings, sound, seats, game.getCurrentIndex(), seed, done),
+                () -> {
+                    if (flow == at && !at.isStopped()) {
+                        at.begin();
+                    }
+                });
     }
 
     public TurnFlow flow() {
@@ -501,7 +557,9 @@ public final class GameDirector implements Stage {
         shell.setPace(1);
         shell.setDay(0);
         paused = false;
+        screen.setHeld(false);
         afterPause.clear();
+        screen.skipScene(); // its flow has stopped, so nothing plays on
     }
 
     /** Holds bots and timed steps while a sheet (pause, settings) is open. */
@@ -510,6 +568,7 @@ public final class GameDirector implements Stage {
             return; // the others play on
         }
         paused = on;
+        screen.setHeld(on);
         if (!on) {
             List<Runnable> now = new ArrayList<>(afterPause);
             afterPause.clear();
@@ -568,6 +627,8 @@ public final class GameDirector implements Stage {
             Runnable after = () -> {
                 screen.setHint("");
                 screen.setLastEvent(line);
+                screen.react(c.by().getColor(), Mood.PROUD);
+                screen.react(c.captured().getColor(), Mood.SAD);
                 screen.refreshPlayers(shown);
                 guarded.run();
             };
@@ -577,10 +638,11 @@ public final class GameDirector implements Stage {
                         + " strikes back at " + nameOf(taken), after);
                 case BIG -> board.hawkCam(c.captured(), c.by(), c.at(), "So close to home", nameOf(c.by().getColor())
                         + " takes " + nameOf(taken) + "'s piece", after);
-                default -> board.hawkDive(c.captured(), c.by(), c.at(), after);
+                default -> cutIn(c.by().getColor(), taken, () -> board.hawkDive(c.captured(), c.by(), c.at(), after));
             }
         } else if (beat instanceof Beat.Answer a) {
             onAsked.accept(null);
+            screen.react(a.player().getColor(), a.result().correct() ? Mood.PROUD : Mood.SAD);
             // a person gets the explanation and closes it; a bird's answer passes quickly
             Insight insight = answeredByPerson ? Insight.of(a.result().question()) : null;
             if (answeredByPerson) {
@@ -607,12 +669,14 @@ public final class GameDirector implements Stage {
                         guarded.run();
                     });
         } else if (beat instanceof Beat.BackToCastle c) {
+            screen.react(c.piece().getColor(), Mood.SHOCK);
             board.returnToCastle(c.piece(), () -> {
                 screen.refreshPlayers(shown);
                 guarded.run();
             });
         } else if (beat instanceof Beat.PieceHome h) {
             screen.setLastEvent(h.player().getName() + " brought a piece home");
+            screen.react(h.player().getColor(), Mood.PROUD);
             board.flyHome(h.piece(), () -> {
                 sound.play(SoundBank.Cue.CHIME);
                 screen.refreshPlayers(shown);
@@ -847,7 +911,7 @@ public final class GameDirector implements Stage {
 
     /** Ends the animations now (the S key or a click during an animation). */
     public void skip() {
-        if (screen.readOn()) {
+        if (screen.readOn() || screen.skipScene()) {
             return;
         }
         screen.board().skip();

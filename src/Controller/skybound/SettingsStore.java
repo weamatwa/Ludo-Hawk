@@ -51,7 +51,8 @@ final class SettingsStore {
                         flag(p, "readAloud", false),
                         flag(p, "tips", true),
                         flag(p, "music", false),
-                        flag(p, "hearChat", true)));
+                        flag(p, "hearChat", true),
+                        flag(p, "scenes", true)));
     }
 
     /** One setting; a missing or damaged value costs only that setting. */
@@ -100,6 +101,7 @@ final class SettingsStore {
         p.setProperty("tips", Boolean.toString(s.more().tips()));
         p.setProperty("music", Boolean.toString(s.more().music()));
         p.setProperty("hearChat", Boolean.toString(s.more().hearChat()));
+        p.setProperty("scenes", Boolean.toString(s.more().scenes()));
         // a new file first and then swapped in, so a crash can't leave half a file
         Path next = file.resolveSibling(file.getFileName() + ".new");
         try {
