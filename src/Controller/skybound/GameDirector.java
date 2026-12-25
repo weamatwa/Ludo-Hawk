@@ -32,6 +32,7 @@ import Model.PlayerColor;
 import View.skybound.app.BoardCanvas;
 import View.skybound.app.GameScreen;
 import View.skybound.app.InsightBox;
+import View.skybound.app.SkyDraw;
 import View.skybound.app.SkyboundShell;
 import View.skybound.app.SoundBank;
 import View.skybound.app.Ui;
@@ -99,6 +100,7 @@ public final class GameDirector implements Stage {
     private long visionTicket;
     private double botPace = 1;
     private boolean paused;
+    private boolean draws;
     private boolean answeredByPerson;
     private BiConsumer<Player, AnswerResult> onAnswer = (p, a) -> { };
     /** The people who stepped away: who plays for them, and the decision it started at. */
@@ -474,7 +476,29 @@ public final class GameDirector implements Stage {
         clockTick.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clockTick.play();
         showClock();
-        flow.begin();
+        if (draws && settings.get().showsScenes() && recording.size() == 0 && recording.table().fallen().isEmpty()) {
+            drawStarter(game, recording.table().seed());
+        } else {
+            flow.begin();
+        }
+    }
+
+    /** Whether a new game opens with the short scene that shows who starts. A replay or a saved game never does. */
+    void setDraws(boolean on) {
+        draws = on;
+    }
+
+    /** The game has chosen who starts; the scene only shows it. The first turn begins when it ends or is skipped. */
+    private void drawStarter(Game game, long seed) {
+        TurnFlow at = flow;
+        List<SkyDraw.Seat> seats = game.getPlayers().stream()
+                .map(p -> new SkyDraw.Seat(p.getColor(), p.getName())).toList();
+        screen.playScene(done -> new SkyDraw(screen.art(), settings, sound, seats, game.getCurrentIndex(), seed, done),
+                () -> {
+                    if (flow == at && !at.isStopped()) {
+                        at.begin();
+                    }
+                });
     }
 
     public TurnFlow flow() {

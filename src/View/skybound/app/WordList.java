@@ -648,6 +648,13 @@ Every move is risky.|כל המהלכים מסוכנים.|كل النقلات خ�
 Green is safe, red is risky.|ירוק בטוח, אדום מסוכן.|الأخضر آمن والأحمر خطر.
 Knows this one.|יודע את זה.|يعرف هذا.
 A guess.|ניחוש.|تخمين.
+Who starts?|מי מתחיל?|من يبدأ؟
+{} starts|{1} מתחיל|{1} يبدأ
+Short scenes|סצנות קצרות|مشاهد قصيرة
+Peacock|טווס|طاووس
+Hoopoe|דוכיפת|هدهد
+Kingfisher|שלדג|الرفراف
+Cardinal|קרדינל|الكاردينال
 Slows the leader.|מאט את המוביל.|يُبطئ المتصدّر.
 Advances #.|מתקדם {1}.|يتقدّم {1}.
 TIP|טיפ|نصيحة

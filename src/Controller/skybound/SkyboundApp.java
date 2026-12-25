@@ -1143,6 +1143,7 @@ public final class SkyboundApp extends Application {
         }
         gameScreen.setLooks(looks(t.seats(), who, link != null ? more.looks() : Map.of()));
         gameScreen.setTheme(theme());
+        director.setDraws(elapsedMillis == 0 && (!measuring || Boolean.getBoolean("shots.draw")));
         director.start(game, live, bots, allBots ? 1.6 : 1.0, ranks, perks, left, link);
         director.setHelped(helped);
     }
@@ -1217,6 +1218,7 @@ public final class SkyboundApp extends Application {
         // a replay of the last game shows what everyone wore in it, also those at other computers
         gameScreen.setLooks(looks(t.seats(), who, t.seed() == dealt ? extras.looks() : Map.of()));
         gameScreen.setTheme(theme());
+        director.setDraws(false);
         director.start(game, new Recording(t, prefix.decisions()), bots, replay ? 1.3 : 1.0);
     }
 

@@ -370,6 +370,11 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         showCinema(scene);
     }
 
+    /** What draws this screen; the scenes over it use the same. */
+    public ArtKit art() {
+        return art;
+    }
+
     /** Stops the scene's clock while a sheet lies over the game. */
     public void setHeld(boolean on) {
         held = on;
