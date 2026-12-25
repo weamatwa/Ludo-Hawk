@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import Analysis.league.Careers;
+import Analysis.progress.Logbook;
+import Model.BuiltInQuestions;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -87,5 +89,19 @@ class KeptFileTest {
         assertEquals(290, new CareerStore(file).load().experience("Noa"));
         Files.write(file, DAMAGED);
         assertEquals(250, new CareerStore(file).load().experience("Noa"));
+    }
+
+    @Test
+    @DisplayName("answers by topic come back from the backup when their file is damaged")
+    void progress() throws IOException {
+        Logbook logbook = new Logbook();
+        LogbookStore store = new LogbookStore(file);
+        logbook.answered("Noa", BuiltInQuestions.all().get(0), true);
+        store.save(logbook);
+        logbook.answered("Noa", BuiltInQuestions.all().get(1), false);
+        store.save(logbook);
+        assertEquals(new Logbook.Score(1, 2), new LogbookStore(file).load().total("Noa"));
+        Files.write(file, DAMAGED);
+        assertEquals(new Logbook.Score(1, 1), new LogbookStore(file).load().total("Noa"));
     }
 }
