@@ -52,7 +52,8 @@ final class SettingsStore {
                         flag(p, "tips", true),
                         flag(p, "music", false),
                         flag(p, "hearChat", true),
-                        flag(p, "scenes", true)));
+                        flag(p, "scenes", true),
+                        flag(p, "onePress", true)));
     }
 
     /** One setting; a missing or damaged value costs only that setting. */
@@ -102,6 +103,7 @@ final class SettingsStore {
         p.setProperty("music", Boolean.toString(s.more().music()));
         p.setProperty("hearChat", Boolean.toString(s.more().hearChat()));
         p.setProperty("scenes", Boolean.toString(s.more().scenes()));
+        p.setProperty("onePress", Boolean.toString(s.more().onePress()));
         // a new file first and then swapped in, so a crash can't leave half a file
         Path next = file.resolveSibling(file.getFileName() + ".new");
         try {

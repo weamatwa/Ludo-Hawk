@@ -25,7 +25,8 @@ class SettingsStoreTest {
         SettingsStore store = new SettingsStore(dir.resolve("s.properties"));
         ViewSettings s = ViewSettings.defaults().withMode(ArtKit.Mode.NIGHT).withQuality(ArtKit.Quality.LOW)
                 .withOpening(false).withSound(false).withUiScale(1.2).withSolid(false).withFullScreen(false)
-                .withLanguage("he").withTurnSeconds(30).withReadAloud(true).withTips(false).withMusic(true).withHearChat(false);
+                .withLanguage("he").withTurnSeconds(30).withReadAloud(true).withTips(false).withMusic(true).withHearChat(false).withScenes(false)
+                .withOnePress(false);
         store.save(s);
         assertEquals(s, store.load());
         assertFalse(store.load().opening());

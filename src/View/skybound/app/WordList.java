@@ -674,6 +674,11 @@ Make way for the red wing.|פנו דרך לכנף האדומה.|أفسحوا ا�
 The sky burns red today.|השמיים בוערים באדום היום.|السماء تشتعل حمرة اليوم.
 Who starts?|מי מתחיל?|من يبدأ؟
 {} starts|{1} מתחיל|{1} يبدأ
+Move with one press|הזזה בלחיצה אחת|التحريك بنقرة واحدة
+Press Space to move|לחצו על רווח כדי להזיז|اضغط المسافة للتحريك
+Click a lit piece to move it. Point at it first to see where it lands.|לחצו על כלי מואר כדי להזיז אותו. הצביעו עליו קודם כדי לראות לאן יגיע.|انقر قطعة مضيئة لتحريكها. أشِر إليها أولًا لترى أين تصل.
+Moving|תזוזה|التحريك
+Point at a lit piece to see its way, and click it to move. For two clicks, one to see and one to move, turn off Move with one press in Settings.|הצביעו על כלי מואר כדי לראות את דרכו, ולחצו עליו כדי להזיז. לשתי לחיצות, אחת לראות ואחת להזיז, כבו את ״הזזה בלחיצה אחת״ בהגדרות.|أشِر إلى قطعة مضيئة لترى طريقها، وانقرها لتحريكها. لنقرتين، واحدة للرؤية وأخرى للتحريك، أوقف «التحريك بنقرة واحدة» في الإعدادات.
 Short scenes|סצנות קצרות|مشاهد قصيرة
 Peacock|טווס|طاووس
 Hoopoe|דוכיפת|هدهد

@@ -13,6 +13,7 @@ final class Tips {
     enum Tip {
         ROLL("Press Space or the Roll button. A 6 brings a piece out of the castle."),
         MOVE("Click a lit piece to see where it lands, and click it again to move."),
+        PRESS("Click a lit piece to move it. Point at it first to see where it lands."),
         CAPTURE("You can capture: landing on a lone opponent sends it back to its castle."),
         SIX("A 6 gives you another roll. A third 6 in a row ends the turn."),
         QUESTION("A right answer moves your piece forward, a wrong one moves it back."),

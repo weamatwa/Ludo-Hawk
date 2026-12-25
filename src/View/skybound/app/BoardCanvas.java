@@ -174,6 +174,8 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     /** Where a drag that turns the 3D view is now, and whether the mouse went far enough to be no click. */
     private Point2D dragFrom;
     private boolean dragged;
+    /** When a pawn was last chosen, on the computer's clock. */
+    private long confirmedAt = System.nanoTime() - 1_000_000_000L;
 
     public BoardCanvas(ArtKit art, SoundBank sound, Supplier<ViewSettings> settings) {
         this.art = art;
@@ -665,35 +667,47 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
             onSelect.accept(null);
             return;
         }
+        boolean onePress = settings.get().more().onePress();
+        if (onePress && e.getClickCount() >= 2 && System.nanoTime() - confirmedAt < PawnPress.DOUBLE_CLICK * 1e9) {
+            return; // the rest of the double-click that moved a pawn: the walk is not skipped by it
+        }
         if (!anims.isEmpty()) {
             skip();
             return;
         }
         Piece p = pieceAt(e.getX(), e.getY());
-        if (p == null && selected != null) {
-            Preview pv = offers.get(selected);
-            Cell c = layout.cellAt(at.getX(), at.getY());
-            if (pv != null && c != null && c.equals(pv.target())) {
-                confirm(selected);
-                return;
-            }
-            selected = null;
-            return;
-        }
         if (p == null || !isChoosable(p)) {
-            selected = null;
+            Piece by = PawnPress.byLanding(onePress, selected, offers, x -> offers.get(x).target(),
+                    squarePressed(p, at, onePress));
+            if (by != null) {
+                confirm(by);
+            } else {
+                selected = null;
+            }
             return;
         }
-        if (pickable.contains(p) || p == selected || e.getClickCount() >= 2) {
+        PawnPress.Act act = pickable.contains(p) ? PawnPress.Act.MOVE
+                : PawnPress.onLitPawn(onePress, p == selected, e.getClickCount());
+        if (act == PawnPress.Act.MOVE) {
             confirm(p);
-        } else {
+        } else if (act == PawnPress.Act.SHOW) {
             selected = p;
             onSelect.accept(p);
             play(SoundBank.Cue.TAP);
         }
     }
 
+    /** The square a press that hit no lit pawn is on; an opponent's pawn stands for its own square. */
+    private Cell squarePressed(Piece hit, Point2D at, boolean onePress) {
+        if (hit == null) {
+            return layout.cellAt(at.getX(), at.getY());
+        }
+        boolean opponent = offers.keySet().stream().noneMatch(p -> p.getColor() == hit.getColor());
+        return onePress && opponent ? sprites.get(hit).spot.cell() : null;
+    }
+
     private void confirm(Piece p) {
+        confirmedAt = System.nanoTime();
         selected = null;
         play(SoundBank.Cue.TAP);
         onChosen.accept(p);
