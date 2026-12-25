@@ -1,0 +1,376 @@
+package Controller.skybound;
+
+import Analysis.HuntReport;
+import View.skybound.art.ArtKit;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.scene.image.WritableImage;
+import javafx.util.Duration;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Takes pictures of Hawk Vision, the Hunt Report and the other player screens, to check them by eye (started with
+ * {@code --feature-shots <folder>}).
+ */
+final class FeatureShots {
+
+    private record Step(double seconds, Runnable run) { }
+
+    private final SkyboundApp app;
+    private final Path dir;
+    private final List<Step> steps = new ArrayList<>();
+    private final Map<String, WritableImage> shots = new LinkedHashMap<>();
+
+    FeatureShots(SkyboundApp app, Path dir) {
+        this.app = app;
+        this.dir = dir;
+    }
+
+    private void step(double wait, Runnable run) {
+        steps.add(new Step(wait, run));
+    }
+
+    private void shot(String name) {
+        step(0.05, () -> shots.put(name, app.scene().snapshot(null)));
+    }
+
+    /** The progress sheet, practice on a topic, and a bird that plays for a person who stepped away. */
+    private void progress() {
+        java.util.Random r = new java.util.Random(4);
+        step(2.0, () -> {
+            int i = 0;
+            for (Model.Question q : Model.BuiltInQuestions.all()) {
+                boolean testing = Analysis.progress.CourseTopic.of(q) == Analysis.progress.CourseTopic.TESTING;
+                app.logbook().answered("Noa", q, r.nextDouble() < (testing ? 0.3 : 0.8));
+                if (i++ < 9) {
+                    app.logbook().answered("Omer", q, r.nextBoolean());
+                }
+            }
+            app.logbook().award("Noa", List.of(Analysis.progress.Trophy.FIRST_FLIGHT,
+                    Analysis.progress.Trophy.SKY_CROWN, Analysis.progress.Trophy.THREE_TALONS), java.util.Set.of());
+        });
+        shot("progress_menu");
+        step(1.0, () -> app.openProgress("Noa"));
+        shot("progress_sheet");
+        step(0.6, () -> press("Practise Testing"));
+        step(0.8, () -> { });
+        shot("progress_practice");
+        step(1.0, () -> {
+            app.showMenu();
+            app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT));
+            app.openProgress("Omer");
+        });
+        shot("progress_night");
+        Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
+        step(2.0, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.DAY));
+            app.showMenu();
+            app.startGame(rec.prefix(60), List.of("PERSON", "OWL", "FALCON", "SPARROW"), 0);
+        });
+        step(0.8, app::showPause);
+        shot("away_pause");
+        step(0.8, () -> press("Step Away"));
+        shot("away_sheet");
+        step(14.0, () -> press("Step away"));
+        shot("away_playing");
+        step(0.8, app::showPause);
+        step(0.8, () -> press("Step Away"));
+        step(0.8, () -> press("I'm back"));
+        shot("away_story");
+        step(1.0, () -> press("Play on"));
+        shot("away_back");
+        step(0.1, () -> System.out.println("helped " + app.director().helped()));
+    }
+
+    private void press(String text) {
+        if (!press(app.shell().topSheet(), text)) {
+            System.out.println("NO BUTTON " + text);
+        }
+    }
+
+    private static boolean press(javafx.scene.Node n, String text) {
+        if (n instanceof javafx.scene.control.Button b && b.getText().equals(text)) {
+            b.fire();
+            return true;
+        }
+        return n instanceof javafx.scene.Parent p && List.copyOf(p.getChildrenUnmodifiable()).stream()
+                .anyMatch(c -> press(c, text));
+    }
+
+    /** The 3D board: the menu, a game, a chosen piece, a turned view, a capture, and the night. */
+    private void world() {
+        DemoScenarios.Scenario capture = DemoDirector.scenarios().get(0);
+        Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        step(4.0, () -> { });
+        shot("world_menu");
+        step(6.0, () -> { });
+        shot("world_menu_later");
+        int at = whenAt(rec, 0.35);
+        int pick = whenMoves(rec, at);
+        step(3.0, () -> app.startGame(rec.prefix(at), people, 0));
+        shot("world_game");
+        step(3.0, () -> app.startGame(rec.prefix(pick), people, 0));
+        shot("world_rolled");
+        step(1.0, () -> app.gameScreen().board().focusNext(1));
+        shot("world_chosen");
+        step(1.0, () -> app.director().toggleVision());
+        shot("world_vision");
+        step(4.0, () -> DemoDirector.launch(app, capture));
+        for (int i = 0; i < 5; i++) {
+            step(0.7, () -> { });
+            shot("world_capture_" + i);
+        }
+        step(1.2, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT).withColorBlind(true));
+            app.startGame(rec.prefix(at), people, 0);
+        });
+        step(2.0, () -> app.gameScreen().board().turnView(150, 60));
+        shot("world_night_turned");
+        step(1.5, () -> app.changeView());
+        shot("world_flat");
+        step(1.5, () -> app.changeView());
+        shot("world_again");
+    }
+
+    /** The menu, stopping a game, and the same pieces on the flat board, the 3D board and in the Hawk Cam. */
+    private void match() {
+        DemoScenarios.Scenario flight = named(DemoDirector.scenarios(), "The Hawk Cam");
+        Controller.record.Recording rec = DemoScenarios.play(DemoScenarios.table(7, Model.Difficulty.MEDIUM), 3);
+        step(3.0, () -> { });
+        shot("match_menu");
+        step(1.5, () -> app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT)));
+        shot("match_menu_night");
+        DemoScenarios.Scenario won = named(DemoDirector.scenarios(), "Victory");
+        step(0.5, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.DAY));
+            shots.put("match_card", app.huntReport().shareCard(Analysis.HuntReport.of(won.full()),
+                    won.full().replay().getResult()));
+            app.window().setWidth(1024);
+            app.window().setHeight(680);
+        });
+        shot("match_menu_small");
+        step(0.5, () -> {
+            app.window().setWidth(1382);
+            app.window().setHeight(807);
+        });
+        step(1.0, () -> InfoSheets.howTo(app.shell()));
+        shot("match_help");
+        for (boolean solid : new boolean[]{false, true}) {
+            String on = solid ? "solid_" : "flat_";
+            step(3.0, () -> {
+                app.setSettings(app.settings().withSolid(solid));
+                app.showMenu();
+                app.startGame(rec.prefix(60), List.of("PERSON", "PERSON", "PERSON", "PERSON"), 0);
+            });
+            shot("match_" + on + "game");
+            step(0.8, app::showPause);
+            shot("match_" + on + "pause");
+            step(0.8, () -> press("Exit Game"));
+            shot("match_" + on + "exit");
+            step(0.8, () -> press("Keep playing"));
+            step(4.0, () -> DemoDirector.launch(app, flight));
+            for (int i = 0; i < 12; i++) {
+                step(0.35, () -> { });
+                shot("match_" + on + "cam_" + i);
+            }
+        }
+    }
+
+    void run() {
+        if (Boolean.getBoolean("shots.match")) {
+            match();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.world")) {
+            world();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.progress")) {
+            progress();
+            next(0);
+            return;
+        }
+        List<DemoScenarios.Scenario> all = DemoDirector.scenarios();
+        DemoScenarios.Scenario vision = named(all, "Hawk Vision");
+        DemoScenarios.Scenario win = named(all, "Victory");
+        step(1.5, () -> { });
+        step(2.5, () -> DemoDirector.launch(app, vision));
+        shot("vision_before_roll");
+        step(0.6, () -> app.gameScreen().toggleVisionNumbers());
+        shot("vision_numbers");
+        step(4.0, () -> {
+            app.gameScreen().toggleVisionNumbers();
+            app.director().rollPressed();
+        });
+        shot("vision_after_roll");
+        step(1.2, () -> {
+            app.startScripted(win.full(), win.full().size(), win.full().size(), DemoDirector.people(win), false);
+            app.huntReport().show(win.full(), app.director().flow().game().getResult(), () -> { });
+        });
+        shot("hunt_report");
+        step(0.4, () -> app.scene().getRoot().lookupAll(".glyph").stream().map(javafx.scene.Node::getParent)
+                .filter(n -> "Show the numbers".equals(n.getAccessibleText()))
+                .findFirst().ifPresentOrElse(n -> ((javafx.scene.control.Button) n).fire(),
+                        () -> System.out.println("WRONG the numbers button is missing")));
+        shot("hunt_report_numbers");
+        step(0, () -> System.out.println("medals: " + HuntReport.of(win.full()).awards()));
+        if (Boolean.getBoolean("shots.speed")) {
+            steps.clear(); // only the keys
+            step(2, () -> { });
+            keysInFlight(named(all, "The Hawk Cam"));
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.leagues")) {
+            steps.clear();
+            leagues(named(all, "A question"), vision, win);
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.sky")) {
+            steps.clear(); // only the sky
+            step(1.5, () -> { });
+        }
+        for (ArtKit.Mode mode : ArtKit.Mode.values()) {
+            for (double way : new double[]{0.62, 0.97}) {
+                int from = whenAt(win.full(), way);
+                step(6.5, () -> {
+                    app.setSettings(app.settings().withMode(mode));
+                    app.startScripted(win.full(), from, from, DemoDirector.people(win), false);
+                });
+                shot("sky_" + mode.name().toLowerCase() + "_" + Math.round(way * 100));
+            }
+        }
+        next(0);
+    }
+
+    /** The real keys during the flight behind the hawk: F twice makes it faster, Space ends it. */
+    private void keysInFlight(DemoScenarios.Scenario flight) {
+        for (javafx.scene.input.KeyCode key : List.of(javafx.scene.input.KeyCode.F, javafx.scene.input.KeyCode.SPACE)) {
+            step(4.2, () -> {
+                app.setSettings(app.settings().withSpeed(1));
+                DemoDirector.launch(app, flight);
+            });
+            shot("speed_" + key + "_1_before");
+            step(0.6, () -> press(key));
+            shot("speed_" + key + "_2_after");
+            step(2.2, () -> {
+                if (key == javafx.scene.input.KeyCode.F) {
+                    press(key);
+                }
+            });
+            shot("speed_" + key + "_3_later");
+            step(0.1, () -> System.out.println(key + ": speed x" + app.settings().times()));
+        }
+    }
+
+    private void press(javafx.scene.input.KeyCode key) {
+        javafx.event.Event.fireEvent(app.scene().getRoot(), new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
+    }
+
+    /** Setup with ranks, the pieces of the leagues, both abilities, and the climb after a game. */
+    private void leagues(DemoScenarios.Scenario question, DemoScenarios.Scenario vision, DemoScenarios.Scenario win) {
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        for (int round = 0; round < 2; round++) {
+            int[] points = round == 0 ? new int[]{400, 1100, 2000, 2900} : new int[]{5700, 4300, 5700, 2900};
+            String r = round == 0 ? "a" : "b";
+            step(1.2, () -> {
+                app.careers().clear();
+                for (int i = 0; i < 4; i++) {
+                    app.careers().earn(List.of("Noa", "Omer", "Lior", "Yael").get(i), points[i]);
+                }
+                app.showSetup();
+            });
+            shot("league_setup_" + r);
+            step(2.0, () -> app.startGame(question.full().prefix(question.until()), people, 0));
+            shot("league_question_" + r);
+            step(0.6, () -> app.gameScreen().help());
+            shot("league_hint_" + r);
+            step(1.5, () -> app.startGame(vision.full().prefix(vision.startAt()), people, 0));
+            step(2.5, () -> app.director().rollPressed());
+            step(3.5, () -> app.gameScreen().help());
+            shot("league_advice_" + r);
+        }
+        step(1.2, () -> {
+            app.careers().setFair(true);
+            app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT));
+            app.showSetup();
+        });
+        shot("league_setup_fair");
+        step(2.0, () -> app.startGame(vision.full().prefix(vision.startAt()), people, 0));
+        shot("league_fair_night");
+        step(3.5, () -> {
+            app.careers().setFair(false);
+            app.startScripted(win.full(), win.full().size(), win.full().size(), DemoDirector.people(win), false);
+            Map<Model.PlayerColor, LeagueRow.Gain> gains = new java.util.EnumMap<>(Model.PlayerColor.class);
+            int[] before = {860, 400, 5500, 60};
+            for (Model.PlayerColor c : Model.PlayerColor.values()) {
+                gains.put(c, new LeagueRow.Gain(before[c.ordinal()], 205));
+            }
+            Victory.play(app, app.director().flow(), app.director().flow().game().getResult(), List.of(), gains);
+        });
+        shot("league_climb");
+        step(1.5, () -> { });
+        shot("league_climbed");
+    }
+
+    /** The first decision from {@code from} on that chooses between moves. */
+    private static int whenMoves(Controller.record.Recording rec, int from) {
+        Model.Game game = rec.prefix(from).replay();
+        int i = from;
+        while (game.getLegalMoves().size() < 3 || game.getPhase() != Model.TurnPhase.MOVE) {
+            rec.decisions().get(i++).applyTo(game);
+        }
+        return i;
+    }
+
+    /** The first decision after which someone has done {@code way} of the way home. */
+    private static int whenAt(Controller.record.Recording rec, double way) {
+        Model.Game game = rec.table().newGame(Controller.record.Recording.FIXED_CLOCK);
+        for (int i = 0; i < rec.size(); i++) {
+            if (rec.decisions().get(i) instanceof Controller.record.Decision.Roll && game.getPlayers().stream()
+                    .anyMatch(p -> Analysis.Leader.wayHome(game.getBoard(), p) >= way)) {
+                return i;
+            }
+            rec.decisions().get(i).applyTo(game);
+        }
+        return rec.size() - 1;
+    }
+
+    private static DemoScenarios.Scenario named(List<DemoScenarios.Scenario> all, String name) {
+        return all.stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    private void next(int i) {
+        if (i == steps.size()) {
+            write();
+            Platform.exit();
+            System.exit(0);
+        }
+        steps.get(i).run().run();
+        PauseTransition p = new PauseTransition(Duration.seconds(Math.max(0.01, steps.get(i).seconds())));
+        p.setOnFinished(e -> next(i + 1));
+        p.play();
+    }
+
+    private void write() {
+        try {
+            Files.createDirectories(dir);
+            for (Map.Entry<String, WritableImage> e : shots.entrySet()) {
+                HuntReportView.writePng(e.getValue(), dir.resolve(e.getKey() + ".png"));
+            }
+        } catch (Exception e) {
+            System.err.println("shots failed: " + e);
+        }
+    }
+}

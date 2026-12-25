@@ -48,7 +48,9 @@ public final class Accounts {
         /** The name or the password is wrong; which one isn't said. */
         WRONG,
         /** Too many wrong passwords: see {@link #secondsLeft}. */
-        WAIT
+        WAIT,
+        /** Only for the admin, whose password isn't checked here: it couldn't be checked now. */
+        UNCHECKED
     }
 
     /** Not a record: a record's text would show what is in it. */
