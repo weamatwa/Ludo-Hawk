@@ -1,6 +1,7 @@
 @echo off
 rem Builds LudoHawk-Skybound.jar: the classic game plus the Skybound screens (JavaFX).
-rem Needs JDK 19 or newer on PATH and the JavaFX SDK in lib\javafx-sdk (lib\javafx-sdk\lib\javafx.controls.jar).
+rem Needs JDK 21 or newer on PATH (an older one can't read JavaFX 23) and the JavaFX SDK in lib\javafx-sdk
+rem (lib\javafx-sdk\lib\javafx.controls.jar).
 setlocal
 cd /d "%~dp0"
 set FXLIB=lib\javafx-sdk\lib
@@ -15,7 +16,7 @@ type nul > out-sky\sources.txt
 call :listSources src
 javac --release 19 -encoding UTF-8 --module-path "%FXLIB%" --add-modules javafx.controls -d out-sky @out-sky\sources.txt
 if errorlevel 1 (
-    echo Build failed.
+    echo Build failed. Skybound needs JDK 21 or newer.
     exit /b 1
 )
 del out-sky\sources.txt

@@ -60,6 +60,7 @@ lib/javafx-sdk/
 # Skybound: build output and the files of the players on this computer (accounts hold password hashes)
 out-sky/
 out-sky-test/
+release/
 LudoHawk-Skybound.jar
 skybound_*
 hawk_hunt_*.png
