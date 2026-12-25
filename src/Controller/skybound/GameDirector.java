@@ -911,7 +911,7 @@ public final class GameDirector implements Stage {
 
     /** Ends the animations now (the S key or a click during an animation). */
     public void skip() {
-        if (screen.readOn() || screen.skipScene()) {
+        if (screen.readOn() || screen.skipShown()) {
             return;
         }
         screen.board().skip();

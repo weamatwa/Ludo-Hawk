@@ -67,6 +67,8 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     /** The Hawk Cam while it plays, or null. */
     private javafx.scene.Node cinema;
     private VictoryShow victoryShow;
+    private SkyPodium podium;
+    private Runnable onPodium;
     /** A short scene with the riders while it plays, or null. */
     private CutScene scene;
     private boolean held;
@@ -305,10 +307,15 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
                 overlay);
         getChildren().add(getChildren().indexOf(overlay), adviceButton);
         board.setCinema(this::showCinema);
+        sceneProperty().addListener((o, was, is) -> {
+            if (is == null) {
+                showPodium(null, null); // another screen is shown now
+            }
+        });
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> {
-            if (scene != null && e.getTarget() instanceof javafx.scene.Node n && !isIn(n, topBar) && !isIn(n, overlay)
+            if (hasScene() && e.getTarget() instanceof javafx.scene.Node n && !isIn(n, topBar) && !isIn(n, overlay)
                     && (chat == null || !isIn(n, chat))) {
-                skipScene();
+                skipShown();
                 e.consume();
                 return;
             }
@@ -390,7 +397,60 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     }
 
     public boolean hasScene() {
-        return scene != null;
+        return scene != null || podium != null && !podium.isSettled();
+    }
+
+    /** Ends the scene that is playing, or lets everyone on the podium stand at once. @return false when there is none */
+    public boolean skipShown() {
+        if (skipScene()) {
+            return true;
+        }
+        if (podium != null && !podium.isSettled()) {
+            podium.skip();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Shows who won over the board, behind the victory card; null takes it away and frees it.
+     *
+     * @param settled runs once when everyone stands, also after a skip
+     */
+    public void showPodium(SkyPodium next, Runnable settled) {
+        if (podium != null) {
+            getChildren().remove(podium);
+            podium.end();
+            podium = null;
+            onPodium = null;
+            board.setVisible(true);
+        }
+        if (next != null) {
+            podium = next;
+            onPodium = settled;
+            next.resizeRelocate(0, 0, getWidth(), getHeight());
+            getChildren().add(getChildren().indexOf(overlay), next);
+            if (chat != null) { // friends still talk after the game
+                getChildren().remove(chat);
+                getChildren().add(getChildren().indexOf(overlay), chat);
+            }
+        }
+    }
+
+    public SkyPodium podium() {
+        return podium;
+    }
+
+    private void tickPodium(double t, double dt) {
+        podium.tick(t, dt);
+        if (podium.isCovering() && board.isVisible()) {
+            board.setVisible(false); // nobody can see it, so it isn't drawn
+        }
+        if (podium.isSettled() && onPodium != null) {
+            Runnable then = onPodium;
+            onPodium = null;
+            then.run();
+        }
     }
 
     /** Ends the scene that is playing. @return false when there is none */
@@ -632,6 +692,9 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         if (scene != null) {
             scene.resizeRelocate(0, 0, w, h);
         }
+        if (podium != null) {
+            podium.resizeRelocate(0, 0, w, h);
+        }
         speech.autosize();
     }
 
@@ -664,6 +727,7 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     public void showGame(Board b, List<Player> players, Map<PlayerColor, String> who, DiceStrategy dice) {
         this.players = List.copyOf(players);
         showVictory(null);
+        showPodium(null, null);
         board.setGame(b, players);
         playersBox.getChildren().setAll(clock);
         rows.clear();
@@ -1143,7 +1207,12 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
     @Override
     public void tick(double t, double dt) {
         now = t;
-        board.tick(t, dt);
+        if (podium != null) {
+            tickPodium(t, dt);
+        }
+        if (board.isVisible()) {
+            board.tick(t, dt);
+        }
         if (scene != null && !held) {
             scene.tick(t, dt);
         }

@@ -10,6 +10,8 @@ import Model.GameResult;
 import Model.Player;
 import Model.PlayerColor;
 import View.skybound.app.NamePlate;
+import View.skybound.app.FitScroll;
+import View.skybound.app.SkyPodium;
 import View.skybound.app.SoundBank;
 import View.skybound.app.Ui;
 import View.skybound.app.VictoryShow;
@@ -24,7 +26,9 @@ import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -63,6 +67,10 @@ final class Victory {
             app.huntReport().record(HuntReport.of(recording), result);
         }
 
+        if (app.playsScenes() && s.showsScenes()) {
+            podium(app, recording, result, playedBy, gains, trophies, paid);
+            return;
+        }
         PauseTransition still = new PauseTransition(Duration.seconds(s.reducedMotion() ? 0.2 : 0.8));
         still.setOnFinished(e -> {
             if (app.shell().current() != app.gameScreen()) {
@@ -74,6 +82,36 @@ final class Victory {
             app.gameScreen().showOverlay(card(app, recording, result, playedBy, gains, trophies, paid));
         });
         still.play();
+    }
+
+    /** Everyone stands on an island as high as their place; the card comes when the winner has been cheered. */
+    private static void podium(SkyboundApp app, Recording recording, GameResult result, List<String> playedBy,
+                               Map<PlayerColor, LeagueRow.Gain> gains, Map<PlayerColor, List<String>> trophies,
+                               List<Paid> paid) {
+        boolean pairs = recording.table().mode() == Mode.TEAMS;
+        SkyPodium podium = new SkyPodium(app.art(), app::settings, app.sound(), places(recording.table(), result),
+                pairs);
+        app.gameScreen().showPodium(podium, () -> {
+            celebrate(app, recording.table().mode(), result);
+            Region card = lowCard(app, recording, result, playedBy, gains, trophies, paid, podium);
+            app.gameScreen().showOverlay(card);
+            StackPane.setAlignment(card, Pos.BOTTOM_CENTER);
+            StackPane.setMargin(card, new Insets(0, 14, 12, 14));
+        });
+    }
+
+    /** Everyone of the match, best first; whoever a knockout sent home early comes after those of the last round. */
+    static List<SkyPodium.Place> places(TableSetup table, GameResult result) {
+        List<SkyPodium.Place> out = new java.util.ArrayList<>();
+        List<Player> order = result.standings();
+        for (int i = 0; i < order.size(); i++) {
+            out.add(new SkyPodium.Place(table.mode() == Mode.TEAMS ? i / 2 + 1 : i + 1, order.get(i).getColor(),
+                    order.get(i).getName()));
+        }
+        for (int i = table.fallen().size() - 1; i >= 0; i--) {
+            out.add(new SkyPodium.Place(out.size() + 1, table.fallen().get(i).color(), table.fallen().get(i).name()));
+        }
+        return out;
     }
 
     /** The celebration the winner bought; of a winning pair, the first who has one. Nothing with reduced motion. */
@@ -165,11 +203,87 @@ final class Victory {
             places.getChildren().add(Ui.label(Ui.ordinal(order.size() + fallen.size() - i) + "   "
                     + fallen.get(i).name(), "muted"));
         }
-        Label time = Ui.label(result.difficulty().getCsvName() + "  ·  "
-                + (recording.table().isRanked() || mode != Mode.CLASSIC ? recording.table().title() + "  ·  " : "")
-                + format(result.duration()), "caps");
+        Label time = Ui.label(time(recording, result), "caps");
 
         Region[] self = new Region[1];
+        HBox actions = actions(app, recording, result, playedBy, self, places);
+        card.getChildren().addAll(hawk, caps, mode == Mode.TEAMS || !gains.isEmpty() ? name
+                : NamePlate.winner(name, app.art().look(winner.getColor()), app.shell().getHeight() > 640 * k), places);
+        if (!paid.isEmpty()) {
+            card.getChildren().add(coins(paid));
+        }
+        card.getChildren().addAll(time, actions);
+        self[0] = card;
+        return card;
+    }
+
+    /**
+     * The card under the podium. The podium says who won and who came next, so here are only the winner's own plate,
+     * what everyone got for the game, and the ways on.
+     */
+    private static Region lowCard(SkyboundApp app, Recording recording, GameResult result, List<String> playedBy,
+                                  Map<PlayerColor, LeagueRow.Gain> gains, Map<PlayerColor, List<String>> trophies,
+                                  List<Paid> paid, SkyPodium podium) {
+        ViewSettings s = app.settings();
+        double k = s.uiScale();
+        Mode mode = recording.table().mode();
+        List<Player> order = result.standings();
+        Player winner = result.winner();
+        Label name = Ui.label(mode == Mode.TEAMS ? winner.getName() + " & " + order.get(1).getName()
+                : winner.getName(), "h2");
+        name.setStyle("-fx-text-fill: " + toHex(
+                app.gameScreen().readable(artOf(app).palette().player(winner.getColor()))) + ";");
+        FlowPane got = new FlowPane(30 * k, 8 * k);
+        got.setAlignment(Pos.CENTER);
+        for (Player p : order) {
+            LeagueRow.Gain gain = gains.get(p.getColor());
+            if (gain != null) {
+                got.getChildren().add(new LeagueRow(Ui.ordinal(mode == Mode.TEAMS ? order.indexOf(p) / 2 + 1
+                        : order.indexOf(p) + 1), p.getName(), gain, app.art().look(p.getColor()), s, sound(app)));
+            }
+            List<String> won = trophies.getOrDefault(p.getColor(), List.of());
+            if (!won.isEmpty()) {
+                got.getChildren().add(LeagueRow.trophies(won));
+            }
+        }
+        VBox more = new VBox(6, got);
+        more.setAlignment(Pos.CENTER);
+        if (!paid.isEmpty()) {
+            more.getChildren().add(coins(paid));
+        }
+        Region[] self = new Region[1];
+        HBox actions = actions(app, recording, result, playedBy, self, more);
+        FitScroll scroll = new FitScroll(more, () -> podium.free().getHeight());
+        VBox card = new VBox(8 * k, new HBox(16 * k, Ui.label("THE SKY BELONGS TO", "caps"),
+                mode == Mode.TEAMS || !gains.isEmpty() ? name
+                        : NamePlate.winner(name, app.art().look(winner.getColor()), false),
+                Ui.label(time(recording, result), "caps")));
+        ((HBox) card.getChildren().get(0)).setAlignment(Pos.CENTER);
+        if (!got.getChildren().isEmpty() || more.getChildren().size() > 1) {
+            card.getChildren().add(scroll);
+        }
+        card.getChildren().add(actions);
+        card.getStyleClass().add("card");
+        card.setPadding(new Insets(12 * k, 28 * k, 14 * k, 28 * k));
+        card.setAlignment(Pos.CENTER);
+        card.setMaxWidth(980 * k);
+        card.maxHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> Math.min(card.prefHeight(card.getWidth() > 0 ? card.getWidth() : -1),
+                        Math.max(100, podium.free().getHeight() - 16)),
+                podium.heightProperty(), podium.widthProperty(), card.widthProperty(), more.heightProperty()));
+        self[0] = card;
+        return card;
+    }
+
+    private static String time(Recording recording, GameResult result) {
+        return result.difficulty().getCsvName() + "  ·  "
+                + (recording.table().isRanked() || recording.table().mode() != Mode.CLASSIC
+                ? recording.table().title() + "  ·  " : "") + format(result.duration());
+    }
+
+    /** The ways on from a finished game. A guest reads in {@code notes} that the host can start another one. */
+    private static HBox actions(SkyboundApp app, Recording recording, GameResult result, List<String> playedBy,
+                                Region[] self, VBox notes) {
         var report = Ui.button("Hunt Report", "quiet", () -> {
             // the report replaces the victory card while it is open
             self[0].setVisible(false);
@@ -182,7 +296,7 @@ final class Victory {
             b.setMinWidth(Region.USE_PREF_SIZE);
         }
         HBox actions = new HBox(8, replay, again, menu);
-        if (mode == Mode.CLASSIC) {
+        if (recording.table().mode() == Mode.CLASSIC) {
             actions.getChildren().add(0, report);
         }
         if (app.online().isOn() && !app.isScripted()) {
@@ -192,18 +306,11 @@ final class Victory {
                 more.setMinWidth(Region.USE_PREF_SIZE);
                 actions.getChildren().add(actions.getChildren().size() - 1, more);
             } else {
-                places.getChildren().add(Ui.label(app.online().hostName() + " can start another game", "muted"));
+                notes.getChildren().add(Ui.label(app.online().hostName() + " can start another game", "muted"));
             }
         }
         actions.setAlignment(Pos.CENTER);
-        card.getChildren().addAll(hawk, caps, mode == Mode.TEAMS || !gains.isEmpty() ? name
-                : NamePlate.winner(name, app.art().look(winner.getColor()), app.shell().getHeight() > 640 * k), places);
-        if (!paid.isEmpty()) {
-            card.getChildren().add(coins(paid));
-        }
-        card.getChildren().addAll(time, actions);
-        self[0] = card;
-        return card;
+        return actions;
     }
 
     /** What the match paid one player of this computer. */
