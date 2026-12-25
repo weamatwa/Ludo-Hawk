@@ -10,8 +10,16 @@ import java.util.Set;
 import javafx.geometry.Point2D;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Paint;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.ArcType;
+import javafx.scene.shape.FillRule;
+import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.TextAlignment;
 import static View.skybound.art.SkyboundArt.BRONZE;
 import static View.skybound.art.SkyboundArt.CREAM;
@@ -39,64 +47,115 @@ import static java.lang.Math.toDegrees;
 final class BoardPainter {
     private final SkyboundArt art;
     private final BoardLayout layout;
-    private final Color face, bevel, ink;
-    private final Paint stone;
+    private final Color face, shade, bevel, ink;
 
     BoardPainter(SkyboundArt art, BoardLayout layout) {
         this.art = art;
         this.layout = layout;
-        face = hex(art.night ? "364961" : "FFFCF3");
-        bevel = hex(art.night ? "152339" : "D8D3C7");
+        face = hex(art.night ? "465D82" : "FFFCF1");
+        shade = hex(art.night ? "33476A" : "E9EAEC");
+        bevel = hex(art.night ? "152339" : "C9BFAB");
         ink = art.engraving();
-        stone = gradient(.25, 0, .7, 1, face.interpolate(WHITE, .12), face, face.interpolate(bevel, .55));
     }
 
     void paint(GraphicsContext g, Set<PlayerColor> seated, Map<PlayerColor, Integer> home) {
         g.save();
         Board board = layout.board();
+        surroundings(g);
         for (PlayerColor c : PlayerColor.values()) {
-            opening(g, c);
+            opening(g, c, seated.contains(c));
         }
         for (Square square : board.getTrack()) {
             tile(g, square.getCell());
             if (square.getType() != SquareType.NORMAL) {
-                g.translate(0, 1.5);
-                glyph(g, square, art.night ? DARK : WHITE);
-                g.translate(0, -1.5);
-                glyph(g, square, ink);
+                glyph(g, square);
             }
             g.restore();
         }
         for (PlayerColor c : PlayerColor.values()) {
             for (Cell cell : board.getLane(c)) {
                 tile(g, cell);
-                Color p = art.player(c);
-                g.setFill(gradient(0, 0, 0, 1, p.darker(), p, p.brighter()));
-                g.fillRoundRect(-19, -11.2, 38, 22.4, 8, 8);
-                g.setStroke(GOLD);
-                g.setLineWidth(1);
-                g.strokeRoundRect(-19, -11.2, 38, 22.4, 8, 8);
+                inlay(g, gem(art.player(c)), GOLD);
                 if (art.marks) {
-                    mark(g, c, 6.5, fade(CREAM, .62));
+                    mark(g, c, 11, fade(CREAM, .85));
                 }
                 g.restore();
             }
         }
+        finish(g, board);
+        g.restore();
+    }
+
+    private void finish(GraphicsContext g, Board board) {
         Point2D center = layout.finishCenter();
         local(g, center.getX(), center.getY(), layout.cell() / 56);
-        disk(g, 0, 4, 80, fade(DARK, .26));
+        disk(g, 3, 6, 82, fade(DARK, .34));
         disk(g, 0, 0, 80, METAL);
-        disk(g, 0, 0, 77, stone);
-        ring(g, 72, ink, 1);
-        disk(g, 0, 0, 61, METAL);
-        disk(g, 0, 0, 58, gradient(0, 0, .45, 1, hex("344D6D"), INK, DARK));
+        disk(g, 0, 0, 77, gradient(.1, .1, .9, .9, face, shade, bevel));
+        // each lane ends at an arc of its own colour
+        g.setLineWidth(8);
+        g.setLineCap(StrokeLineCap.BUTT);
+        for (PlayerColor c : PlayerColor.values()) {
+            Point2D from = layout.center(board.getLane(c).get(0)).subtract(center);
+            double angle = toDegrees(atan2(-from.getY(), from.getX()));
+            g.setStroke(art.player(c));
+            g.strokeArc(-69, -69, 138, 138, angle - 30, 60, ArcType.OPEN);
+        }
+        ring(g, 73.5, ink, 1);
+        disk(g, 0, 0, 63, METAL);
+        disk(g, 0, 0, 60, gradient(0, 0, .45, 1, hex("344D6D"), INK, DARK));
         if (!art.low) {
-            ticks(g, 69, 60);
+            ticks(g, 72, 60);
         }
         g.scale(.88, .88);
         crest(g, GOLD);
         g.restore();
+    }
+
+    /**
+     * The flat board lies on the window's own canvas, so its shadow and the calmer corners are painted right here,
+     * once with the board. The 3D board stands before {@code Vignette} instead, and its canvas ends at its edge.
+     */
+    private void surroundings(GraphicsContext g) {
+        double w = g.getCanvas().getWidth();
+        double h = g.getCanvas().getHeight();
+        double size = layout.size();
+        if (w < size * 1.2) {
+            return;
+        }
+        Scenery.Sky sky = art.scenery == null ? null : art.scenery.sky();
+        Color deep = sky == null ? hex(art.night ? "030817" : "1B4B80")
+                : sky.cloudBase().deriveColor(0, 1.25, art.night ? .5 : .62, 1);
+        Color under = !art.night ? deep : sky == null ? hex("7F9FD6") : sky.cloudLight();
+        g.setFill(new LinearGradient(0, .5, 0, 1, true, CycleMethod.NO_CYCLE, new Stop(0, fade(deep, 0)),
+                new Stop(1, fade(deep, art.night ? .5 : .32))));
+        g.fillRect(0, 0, w, h);
+        // light behind the players' dark names by day, dark behind their light ones at night
+        Color names = art.night ? sky == null ? hex("071024") : sky.colors().get(0)
+                : sky == null ? hex("FFF8E8") : sky.cloudLight().interpolate(WHITE, .5);
+        double edge = layout.x();
+        g.save();
+        g.setFillRule(FillRule.EVEN_ODD); // a gap for the moon: nothing dark lies over it
+        g.beginPath();
+        g.rect(0, 0, edge, h);
+        if (art.night) {
+            g.arc(w * .055, h * .07, h * .046, h * .046, 0, 360);
+        }
+        g.clip();
+        g.setFill(new LinearGradient(0, 0, edge, 0, false, CycleMethod.NO_CYCLE,
+                new Stop(.6, fade(names, .7)), new Stop(1, fade(names, 0))));
+        for (int y = 0; y < h; y++) { // row by row, to fade under the last name
+            g.setGlobalAlpha(Math.min(1, Math.max(0, (790 - y) / 200)));
+            g.fillRect(0, y, edge, 1);
+        }
         g.restore();
+        // the effect is only used while this still canvas is painted
+        g.setEffect(new DropShadow(BlurType.THREE_PASS_BOX, fade(under, art.night ? .5 : .62),
+                Math.min(127, size * .15), .12, size * .012, size * .018));
+        g.setFill(under);
+        g.fillRoundRect(layout.x(), layout.y(), size, size, 20, 20);
+        g.setEffect(null);
+        g.clearRect(layout.x() + 2, layout.y() + 2, size - 4, size - 4); // the islands are shown behind this canvas
     }
 
     /** Leave the origin at the tile centre for its glyph. The caller restores the transform. */
@@ -104,44 +163,69 @@ final class BoardPainter {
         Point2D p = layout.corner(cell);
         local(g, p.getX(), p.getY(), layout.cell() / 56);
         g.translate(28, 28);
-        g.setFill(fade(DARK, art.night ? .28 : .34));
-        g.fillRoundRect(-27, -26, 54, 57, 14, 14);
+        // the sun stands on the left: the stone is warm there and cooler on the far side
+        Color own = face.interpolate(shade, cell.col() / (layout.grid() - 1.));
+        g.setFill(fade(DARK, art.night ? .4 : .46));
+        g.fillRoundRect(-27, -26, 55, 57, 14, 14);
         g.setFill(bevel);
         g.fillRoundRect(-26, -23, 52, 51, 14, 14);
-        g.setFill(stone);
+        g.setFill(gradient(.15, 0, .8, 1, own.interpolate(WHITE, art.night ? .14 : .4), own,
+                own.interpolate(bevel, .5)));
         g.fillRoundRect(-26, -26, 52, 50, 14, 14);
-        g.setStroke(art.night ? hex("8394AA") : WHITE);
+        g.setStroke(art.night ? hex("8FA3C4") : WHITE);
         g.setLineWidth(1.4);
         g.strokeRoundRect(-25.5, -25.5, 51, 49, 13, 13);
     }
 
-    /** Draw the square symbol in tile coordinates, pointing lane arrows towards the finish. */
-    private void glyph(GraphicsContext g, Square sq, Color color) {
-        g.setFill(color);
+    private static Paint gem(Color c) {
+        return gradient(.1, 0, .7, 1, c.interpolate(WHITE, .22), c, c.interpolate(DARK, .22));
+    }
+
+    /** A coloured stone let into the tile: it says from afar what the square is. */
+    private void inlay(GraphicsContext g, Paint stone, Color edge) {
+        g.setFill(fade(DARK, .3));
+        g.fillRoundRect(-22, -22.5, 44, 43, 11, 11);
+        g.setFill(stone);
+        g.fillRoundRect(-21, -21, 42, 41, 10, 10);
+        g.setStroke(edge);
+        g.setLineWidth(1.5);
+        g.strokeRoundRect(-21, -21, 42, 41, 10, 10);
+    }
+
+    /** Draw the square's stone and symbol in tile coordinates, pointing lane arrows towards the finish. */
+    private void glyph(GraphicsContext g, Square sq) {
         switch (sq.getType()) {
-        case START -> art.paintEmblem(g, sq.getOwner(), 0, 0, 18);
+        case START -> {
+            inlay(g, gem(art.player(sq.getOwner())), GOLD);
+            art.paintEmblem(g, sq.getOwner(), 0, -.5, 18);
+        }
         case ARROW -> {
+            Color p = art.player(sq.getOwner());
+            inlay(g, face.interpolate(p, art.night ? .5 : .26), p);
             Point2D pos = layout.center(sq.getCell());
             Point2D delta = layout.finishCenter().subtract(pos);
             g.save();
+            g.translate(0, -.5);
             g.rotate(toDegrees(atan2(delta.getY(), delta.getX())));
-            Color p = art.player(sq.getOwner());
-            if (art.night) {
-                p = p.interpolate(WHITE, .48);
-            }
-            polygon(g, p, -12, -16, -2, -16, 13, 0, -2, 16, -12, 16, 3, 0);
+            polygon(g, art.night ? p.interpolate(WHITE, .62) : p, -13, -17, -2, -17, 14, 0, -2, 17, -13, 17, 3, 0);
             g.restore();
         }
         case QUESTION -> {
+            inlay(g, art.night ? gradient(0, 0, .5, 1, hex("DCE7F7"), hex("A6BCDD"))
+                    : gradient(0, 0, .5, 1, hex("35527A"), INK), GOLD);
+            g.setFill(art.night ? INK : CREAM);
             g.setTextAlign(TextAlignment.CENTER);
             g.setTextBaseline(VPos.CENTER);
-            g.setFont(art.display(37));
+            g.setFont(art.display(38));
             g.fillText("?", 0, -2);
         }
         case PROTECTED -> {
+            inlay(g, art.night ? gradient(0, 0, .5, 1, hex("2C3F63"), hex("1B2A47"))
+                    : gradient(0, 0, .5, 1, hex("DDE8F3"), hex("B4C8DE")), art.night ? GOLD : hex("7F98B5"));
+            g.setFill(art.night ? hex("FFE3A6") : INK);
             g.beginPath();
             for (int i = 0; i < 10; i++) {
-                double r = i % 2 == 0 ? 17 : 7.8;
+                double r = i % 2 == 0 ? 18 : 8.2;
                 double a = i * PI / 5;
                 g.lineTo(sin(a) * r, -cos(a) * r);
             }
@@ -149,12 +233,13 @@ final class BoardPainter {
             g.fill();
         }
         case SURPRISE -> {
+            inlay(g, gradient(.1, 0, .7, 1, hex("FBE7B4"), hex("E9C36B"), hex("C99A45")), BRONZE);
             // Leave the ribbon in relief between the two halves of the parcel.
-            polygon(g, color, 0, -8, -8, -18, -14, -14, -10, -8);
-            polygon(g, color, 0, -8, 8, -18, 14, -14, 10, -8);
-            g.fillRoundRect(-17, -7, 34, 6, 2, 2);
-            g.fillRoundRect(-15, 2, 12, 14, 2, 2);
-            g.fillRoundRect(3, 2, 12, 14, 2, 2);
+            polygon(g, INK, 0, -8, -8, -17, -14, -13, -10, -8);
+            polygon(g, INK, 0, -8, 8, -17, 14, -13, 10, -8);
+            g.fillRoundRect(-16, -7, 32, 6, 2, 2);
+            g.fillRoundRect(-14, 1, 12, 14, 2, 2);
+            g.fillRoundRect(2, 1, 12, 14, 2, 2);
         }
         default -> {
         }
@@ -173,15 +258,20 @@ final class BoardPainter {
         g.restore();
     }
 
-    private void opening(GraphicsContext g, PlayerColor c) {
-        Point2D p = layout.corner(layout.sanctuaryCorner(c));
-        local(g, p.getX(), p.getY(), layout.cell() / 56);
+    /** The frame around an island, with a band of its player's colour; pale when nobody plays it. */
+    private void opening(GraphicsContext g, PlayerColor c, boolean seated) {
+        Point2D at = layout.corner(layout.sanctuaryCorner(c));
+        local(g, at.getX(), at.getY(), layout.cell() / 56);
         g.setStroke(gradient(.25, 0, .7, 1, bevel, face, bevel));
         g.setLineWidth(10);
         g.strokeRoundRect(3, 3, 330, 330, 32, 32);
-        g.setStroke(gradient(0, 0, .2, 1, bevel.interpolate(DARK, .65), bevel, face));
-        g.setLineWidth(6);
-        g.strokeRoundRect(8, 8, 320, 320, 26, 26);
+        Color p = seated ? art.player(c) : art.player(c).interpolate(bevel, .73);
+        g.setStroke(gradient(0, 0, .3, 1, p.interpolate(DARK, .3), p, p.interpolate(WHITE, .18)));
+        g.setLineWidth(8);
+        g.strokeRoundRect(10, 10, 316, 316, 25, 25);
+        g.setStroke(GOLD);
+        g.setLineWidth(1.2);
+        g.strokeRoundRect(14.5, 14.5, 307, 307, 22, 22);
         g.setStroke(METAL);
         g.setLineWidth(1.4);
         g.strokeRoundRect(4, 4, 328, 328, 30, 30);
