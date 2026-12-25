@@ -103,6 +103,51 @@ final class FeatureShots {
                 .anyMatch(c -> press(c, text));
     }
 
+    /** The draw at the start of a game, as it really plays: to its end, held by a pause, skipped, and left. */
+    private void scenes() {
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        Controller.record.TableSetup table = DemoScenarios.table(7, Model.Difficulty.MEDIUM);
+        Runnable fresh = () -> app.startGame(new Controller.record.Recording(table), people, 0);
+        step(3.0, () -> { });
+        step(1.6, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.DAY));
+            long before = System.nanoTime();
+            fresh.run();
+            System.out.printf("start took %d ms%n", (System.nanoTime() - before) / 1_000_000);
+        });
+        shot("draw_stands");
+        step(1.6, () -> check("no prompt during the draw", app.director().flow().prompt() == null));
+        shot("draw_values");
+        step(4.0, () -> { });
+        step(0.1, () -> check("the first turn waits after the draw",
+                !app.gameScreen().hasScene() && app.director().flow().prompt() != null));
+        shot("draw_after");
+        step(1.0, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT));
+            fresh.run();
+        });
+        step(0.5, app::showPause);
+        shot("draw_paused");
+        step(5.0, () -> { });
+        step(0.1, () -> check("a pause holds the draw", app.gameScreen().hasScene()));
+        step(0.5, () -> press("Resume"));
+        step(0.5, () -> press(javafx.scene.input.KeyCode.SPACE));
+        step(0.5, () -> check("Space skips the draw and does not roll",
+                !app.gameScreen().hasScene() && app.director().flow().prompt() != null
+                        && app.director().flow().recording().size() == 0));
+        shot("draw_skipped");
+        step(1.0, fresh);
+        step(1.0, app::showMenu);
+        step(0.1, () -> check("leaving ends the draw", !app.gameScreen().hasScene()));
+        shot("draw_left");
+        step(1.0, () -> app.startGame(DemoScenarios.play(table, 3).prefix(40), people, 0));
+        step(0.1, () -> check("a saved game has no draw", !app.gameScreen().hasScene()));
+    }
+
+    private static void check(String what, boolean right) {
+        System.out.println((right ? "OK   " : "WRONG ") + what);
+    }
+
     /** The 3D board: the menu, a game, a chosen piece, a turned view, a capture, and the night. */
     private void world() {
         DemoScenarios.Scenario capture = DemoDirector.scenarios().get(0);
@@ -186,6 +231,11 @@ final class FeatureShots {
     void run() {
         if (Boolean.getBoolean("shots.match")) {
             match();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.scenes")) {
+            scenes();
             next(0);
             return;
         }
