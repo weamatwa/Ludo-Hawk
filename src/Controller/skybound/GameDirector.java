@@ -625,6 +625,7 @@ public final class GameDirector implements Stage {
         board.setPrey(null);
         if (beat instanceof Beat.Roll r) {
             screen.setHint("Rolling…");
+            screen.setLastEvent(""); // it was about the turn before
             screen.rollDice(r.roll(), () -> {
                 if (flow == at && r.roll().isSix()) {
                     board.react(HawkActor.Reaction.FLAP);
@@ -721,7 +722,7 @@ public final class GameDirector implements Stage {
         } else if (beat instanceof Beat.Notice n) {
             screen.setLastEvent("");
             screen.notice(n.text(), 1.15, () -> {
-                screen.setLastEvent(n.text());
+                screen.setLastEvent(n.passesTurn() ? "" : n.text()); // the next player would read it as theirs
                 guarded.run();
             });
         } else {
