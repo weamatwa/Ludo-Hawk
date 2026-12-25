@@ -491,6 +491,11 @@ public final class SkyboundApp extends Application {
     }
 
     HuntReportView huntReport() {
+    /** Whether finished games go to the history and the Hall of the Hawks: not the administrator's. */
+    boolean recordsGames() {
+        return reception.recordsGames();
+    }
+
         return huntReport;
     }
 
@@ -1501,7 +1506,7 @@ public final class SkyboundApp extends Application {
                         + e.getMessage(), "OK", "Close", () -> { }, () -> { }));
             }
         }, "history save");
-        if (!measuring && reception.recordsGames()) {
+        if (!measuring && recordsGames()) {
             save.start();
         }
         Victory.play(this, flow, result, playedBy, gains, won, paid);
