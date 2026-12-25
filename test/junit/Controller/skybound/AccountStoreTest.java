@@ -88,6 +88,28 @@ class AccountStoreTest {
     }
 
     @Test
+    @DisplayName("a file another program holds for a moment is waited for, so nothing older is used")
+    void heldFile() throws Exception {
+        saveTwice();
+        try (var channel = java.nio.channels.FileChannel.open(file, java.nio.file.StandardOpenOption.READ,
+                java.nio.file.StandardOpenOption.WRITE)) {
+            var lock = channel.lock();
+            Thread later = new Thread(() -> {
+                try {
+                    Thread.sleep(100);
+                    lock.release();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            later.start();
+            Accounts a = new AccountStore(dir).load();
+            later.join();
+            assertEquals(2, a.names().size(), "Omer is only in the held file");
+        }
+    }
+
+    @Test
     @DisplayName("a damaged file is copied before it is replaced, and one bad line doesn't lose the others")
     void copyFirst() throws IOException {
         saveTwice();
