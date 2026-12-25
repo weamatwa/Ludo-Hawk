@@ -37,6 +37,7 @@ import View.skybound.app.SoundBank;
 import View.skybound.app.Ui;
 import View.skybound.app.ViewSettings;
 import View.skybound.app.VisionView;
+import View.skybound.art.rider.Mood;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.util.Duration;
@@ -501,7 +502,9 @@ public final class GameDirector implements Stage {
         shell.setPace(1);
         shell.setDay(0);
         paused = false;
+        screen.setHeld(false);
         afterPause.clear();
+        screen.skipScene(); // its flow has stopped, so nothing plays on
     }
 
     /** Holds bots and timed steps while a sheet (pause, settings) is open. */
@@ -510,6 +513,7 @@ public final class GameDirector implements Stage {
             return; // the others play on
         }
         paused = on;
+        screen.setHeld(on);
         if (!on) {
             List<Runnable> now = new ArrayList<>(afterPause);
             afterPause.clear();
@@ -568,6 +572,8 @@ public final class GameDirector implements Stage {
             Runnable after = () -> {
                 screen.setHint("");
                 screen.setLastEvent(line);
+                screen.react(c.by().getColor(), Mood.PROUD);
+                screen.react(c.captured().getColor(), Mood.SAD);
                 screen.refreshPlayers(shown);
                 guarded.run();
             };
@@ -581,6 +587,7 @@ public final class GameDirector implements Stage {
             }
         } else if (beat instanceof Beat.Answer a) {
             onAsked.accept(null);
+            screen.react(a.player().getColor(), a.result().correct() ? Mood.PROUD : Mood.SAD);
             // a person gets the explanation and closes it; a bird's answer passes quickly
             Insight insight = answeredByPerson ? Insight.of(a.result().question()) : null;
             if (answeredByPerson) {
@@ -607,12 +614,14 @@ public final class GameDirector implements Stage {
                         guarded.run();
                     });
         } else if (beat instanceof Beat.BackToCastle c) {
+            screen.react(c.piece().getColor(), Mood.SHOCK);
             board.returnToCastle(c.piece(), () -> {
                 screen.refreshPlayers(shown);
                 guarded.run();
             });
         } else if (beat instanceof Beat.PieceHome h) {
             screen.setLastEvent(h.player().getName() + " brought a piece home");
+            screen.react(h.player().getColor(), Mood.PROUD);
             board.flyHome(h.piece(), () -> {
                 sound.play(SoundBank.Cue.CHIME);
                 screen.refreshPlayers(shown);
@@ -847,7 +856,7 @@ public final class GameDirector implements Stage {
 
     /** Ends the animations now (the S key or a click during an animation). */
     public void skip() {
-        if (screen.readOn()) {
+        if (screen.readOn() || screen.skipScene()) {
             return;
         }
         screen.board().skip();

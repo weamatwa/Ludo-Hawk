@@ -1795,7 +1795,7 @@ public final class SkyboundApp extends Application {
                 e.consume();
             }
             case CONFIRM -> {
-                if (gameScreen.board().isAnimating()) {
+                if (gameScreen.board().isAnimating() || gameScreen.hasScene()) {
                     director.skip();
                 } else {
                     director.primaryKey();

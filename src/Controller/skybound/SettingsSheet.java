@@ -63,6 +63,11 @@ final class SettingsSheet {
                 apply.accept(s[0]);
                 rebuild[0].run();
             }));
+            add(g, row, "Short scenes", toggle(s[0].more().scenes(), v -> {
+                s[0] = s[0].withScenes(v);
+                apply.accept(s[0]);
+                rebuild[0].run();
+            }));
             add(g, row, "First-time tips", toggle(s[0].more().tips(), v -> {
                 s[0] = s[0].withTips(v);
                 apply.accept(s[0]);
