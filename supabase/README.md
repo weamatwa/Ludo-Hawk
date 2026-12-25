@@ -53,6 +53,16 @@ email. The file isn't committed (`.gitignore`). The same values can be given as 
 Never put the secret key, a service-role key or the database password in it: the game refuses a secret key, and it
 needs none. Every request has a timeout (5 s to connect, 10 s per request).
 
+Skybound (`LudoHawk-Skybound.jar`) reads the same file from the same folder, and uses the same questions and the same
+admin login. Without the file, or without a connection:
+
+- an easy game still starts, because its board has no question squares; a medium or hard game says what is wrong and
+  offers Retry;
+- players' accounts still work, because they are kept on the computer; nobody can sign in as the admin;
+- nobody can sign up as `test`, the usual admin name.
+
+`package_release.bat` puts the file into the folder to submit, and warns when it is missing or not filled in.
+
 ## Checking that a stranger can't write
 
 With only the publishable key (replace `KEY`), this must fail with 401 and code 42501, and add nothing:
