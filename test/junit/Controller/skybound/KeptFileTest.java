@@ -1,0 +1,91 @@
+package Controller.skybound;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import Analysis.league.Careers;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The ranks, progress and missed questions of the players survive a damaged file. */
+class KeptFileTest {
+
+    /** Not UTF-8, so the file can't be read as text. */
+    private static final byte[] DAMAGED = {'a', (byte) 0xC3, (byte) 0x28, '\n'};
+
+    @TempDir
+    Path dir;
+    private Path file;
+    private Path backup;
+
+    @BeforeEach
+    void setUp() {
+        file = dir.resolve("skybound_leagues.txt");
+        backup = dir.resolve("skybound_leagues.bak");
+    }
+
+    private void saveTwice() throws IOException {
+        KeptFile kept = new KeptFile(file);
+        kept.write(List.of("first"));
+        kept.write(List.of("second", "נועה"));
+    }
+
+    @Test
+    @DisplayName("what is saved comes back, and the file before it is the backup")
+    void backup() throws IOException {
+        assertEquals(List.of(), new KeptFile(file).read());
+        saveTwice();
+        assertEquals(List.of("second", "נועה"), new KeptFile(file).read());
+        assertEquals(List.of("first"), Files.readAllLines(backup));
+    }
+
+    @Test
+    @DisplayName("a missing, empty or unreadable file: the backup is used")
+    void fromBackup() throws IOException {
+        saveTwice();
+        Files.write(file, DAMAGED);
+        assertEquals(List.of("first"), new KeptFile(file).read());
+        Files.write(file, new byte[0]);
+        assertEquals(List.of("first"), new KeptFile(file).read());
+        Files.delete(file);
+        assertEquals(List.of("first"), new KeptFile(file).read());
+    }
+
+    @Test
+    @DisplayName("an unreadable file is copied aside before it is replaced, and never becomes the backup")
+    void copiedAside() throws IOException {
+        saveTwice();
+        Files.write(file, DAMAGED);
+        KeptFile kept = new KeptFile(file);
+        kept.read();
+        kept.write(List.of("third"));
+        assertArrayEquals(DAMAGED, Files.readAllBytes(dir.resolve("skybound_leagues.txt.damaged1")));
+        assertEquals(List.of("first"), Files.readAllLines(backup));
+        assertEquals(List.of("third"), kept.read());
+        kept.write(List.of("fourth"));
+        assertFalse(Files.exists(dir.resolve("skybound_leagues.txt.damaged2")), "only once");
+        assertEquals(List.of("third"), Files.readAllLines(backup));
+    }
+
+    @Test
+    @DisplayName("ranks come back from the backup when their file is damaged")
+    void ranks() throws IOException {
+        Careers careers = new Careers();
+        CareerStore store = new CareerStore(file);
+        careers.earn("Noa", 250);
+        store.save(careers);
+        careers.earn("Noa", 40);
+        store.save(careers);
+        assertEquals(290, new CareerStore(file).load().experience("Noa"));
+        Files.write(file, DAMAGED);
+        assertEquals(250, new CareerStore(file).load().experience("Noa"));
+    }
+}
