@@ -83,21 +83,31 @@ final class Reader {
     }
 
     void read(Question q) {
+        send(asking(q));
+    }
+
+    /** The helper's line for a question: the text with its numbered answers. */
+    static String asking(Question q) {
         StringBuilder text = new StringBuilder(q.text());
         for (int i = 0; i < q.answers().size(); i++) {
             text.append(". ").append(i + 1).append(": ").append(q.answers().get(i));
         }
-        speak("ASK", Ui.languageOf(q.text()), text.toString());
+        return line("ASK", Ui.languageOf(q.text()), text.toString());
     }
 
     /** Reads out what {@code name} wrote, after whatever is being read now; without a name just the text. */
     void say(String name, String text) {
-        speak("CHAT", Ui.languageOf(text), name == null ? text : name + ". " + text);
+        send(saying(name, text));
     }
 
-    private void speak(String what, String language, String text) {
-        send(what + " " + language + " "
-                + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+    static String saying(String name, String text) {
+        return line("CHAT", Ui.languageOf(text), name == null ? text : name + ". " + text);
+    }
+
+    /** In Base64 the text stays on one line and can't be taken for a command. */
+    private static String line(String what, String language, String text) {
+        return what + " " + language + " "
+                + Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Stops the question in the middle of a word; chat goes on. */
