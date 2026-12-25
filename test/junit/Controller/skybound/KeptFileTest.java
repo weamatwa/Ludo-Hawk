@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import Analysis.academy.Nest;
 import Analysis.league.Careers;
 import Analysis.progress.Logbook;
 import Model.BuiltInQuestions;
+import Model.Question;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -103,5 +105,20 @@ class KeptFileTest {
         assertEquals(new Logbook.Score(1, 2), new LogbookStore(file).load().total("Noa"));
         Files.write(file, DAMAGED);
         assertEquals(new Logbook.Score(1, 1), new LogbookStore(file).load().total("Noa"));
+    }
+
+    @Test
+    @DisplayName("missed questions come back from the backup when their file is damaged")
+    void missedQuestions() throws IOException {
+        List<Question> bank = BuiltInQuestions.all();
+        Nest nest = new Nest();
+        NestStore store = new NestStore(file);
+        nest.answered(bank.get(0), false);
+        store.save(nest);
+        nest.answered(bank.get(1), false);
+        store.save(nest);
+        assertEquals(2, new NestStore(file).load().waiting(bank).size());
+        Files.write(file, DAMAGED);
+        assertEquals(List.of(bank.get(0)), new NestStore(file).load().waiting(bank));
     }
 }
