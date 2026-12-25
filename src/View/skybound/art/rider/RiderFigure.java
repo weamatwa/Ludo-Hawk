@@ -35,6 +35,9 @@ public final class RiderFigure {
     private final Affine head = new Affine();
     private final Affine collar = new Affine();
     private final Rotate sway = new Rotate(0, Rotate.X_AXIS);
+    /** Keeps the peacock's long folded train off the ground when the body leans back. */
+    private final Rotate level = new Rotate(0, Rotate.X_AXIS);
+    private final boolean train;
     private final double[] now = new double[Feelings.COUNT];
     /** What the feathers show, to leave them alone while they rest. */
     private final double[] shown = new double[Feelings.COUNT];
@@ -59,7 +62,12 @@ public final class RiderFigure {
         tail = new Plumes(plan.tail);
         crest = new Plumes(plan.crest);
         MeshView[] skins = skin.views(plan.down);
-        Group onBody = new Group(skins[0], wings[0].view(plan.vane), wings[1].view(plan.vane), tail.view(plan.vane));
+        Group behind = new Group(tail.view(plan.vane));
+        behind.getTransforms().add(level);
+        train = rider == Rider.PEACOCK;
+        level.setPivotY(.56);
+        level.setPivotZ(-.36);
+        Group onBody = new Group(skins[0], wings[0].view(plan.vane), wings[1].view(plan.vane), behind);
         onBody.getTransforms().add(body);
         Group plumes = new Group(crest.view(plan.vane));
         plumes.getTransforms().add(sway);
@@ -114,6 +122,7 @@ public final class RiderFigure {
         body.setToTransform(t[0] * wide, t[1], t[2] * deep, skin.bodyAt[0], t[3] * wide, t[4], t[5] * deep,
                 skin.bodyAt[1], t[6] * wide, t[7], t[8] * deep, skin.bodyAt[2]);
         sway.setAngle(Feelings.sway(time));
+        level.setAngle(train ? -now[Feelings.LEAN] * (1 - now[Feelings.FAN]) : 0);
         Face.affine(head, skin.headTurn, skin.headAt[0], skin.headAt[1], skin.headAt[2], 1);
         Face.affine(collar, skin.collarTurn, skin.collarAt[0], skin.collarAt[1], skin.collarAt[2], 1);
         face.pose(now);

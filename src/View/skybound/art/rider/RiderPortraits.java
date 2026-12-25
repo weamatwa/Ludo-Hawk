@@ -23,8 +23,8 @@ import javafx.scene.transform.Translate;
 
 /**
  * Pictures of the riders' heads and shoulders with a see-through background, made once and kept. Only on the
- * JavaFX thread. A picture takes a few frames' worth of work, so announce the ones a screen will need with
- * {@link #request} and call {@link #warm} once per frame until it says false.
+ * JavaFX thread. A new picture costs a frame or two, so announce the ones a screen will need with {@link #request}
+ * and call {@link #warm} while nothing moves, until it says false. Without 3D the birds are drawn flat.
  */
 public final class RiderPortraits {
 
@@ -58,10 +58,10 @@ public final class RiderPortraits {
         Image made = MADE.get(key);
         if (made == null) {
             made = make(key);
-            MADE.put(key, made);
             WANTED.remove(key);
         }
-        return made;
+        // nothing could be drawn: not kept, so that the next call can try again
+        return made == null ? new WritableImage(key.size, key.size) : made;
     }
 
     /** Says that this picture will be needed soon, so that {@link #warm} makes it. Costs nothing by itself. */
@@ -72,7 +72,7 @@ public final class RiderPortraits {
         }
     }
 
-    /** Makes one picture that will be needed and is missing; false when nothing is left. Cheap enough for a frame. */
+    /** Makes one picture that will be needed and is missing; false when nothing is left. */
     public static boolean warm() {
         Iterator<Key> next = WANTED.iterator();
         if (!next.hasNext()) {
@@ -80,7 +80,9 @@ public final class RiderPortraits {
         }
         Key key = next.next();
         next.remove();
-        MADE.computeIfAbsent(key, RiderPortraits::make);
+        if (!MADE.containsKey(key)) {
+            make(key);
+        }
         return true;
     }
 
@@ -93,20 +95,26 @@ public final class RiderPortraits {
                 mood == null ? Mood.CALM : mood, Math.max(1, Math.min(LARGEST, size)));
     }
 
+    /** Makes and keeps a picture; null if even the drawn bird fails. */
     private static Image make(Key key) {
+        Image made;
         try {
-            return Platform.isSupported(ConditionalFeature.SCENE3D) ? shoot(key) : flat(key);
+            made = Platform.isSupported(ConditionalFeature.SCENE3D) ? shoot(key) : flat(key);
         } catch (RuntimeException e) {
             // a picture is only decoration: a drawn bird, or none, is better than a broken game
-            return flat(key);
+            made = flat(key);
         }
+        if (made != null) {
+            MADE.put(key, made);
+        }
+        return made;
     }
 
     private static Image flat(Key key) {
         try {
             return FlatRider.paint(key.rider, Plumage.color(key.rgb), key.mood, key.size);
         } catch (RuntimeException e) {
-            return new WritableImage(key.size, key.size);
+            return null;
         }
     }
 

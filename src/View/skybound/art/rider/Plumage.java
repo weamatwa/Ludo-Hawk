@@ -42,7 +42,8 @@ final class Plumage {
         // a light red turns pink; towards orange it stays a red
         light = pack(Color.hsb(red ? h + 9 : h, s * (red ? .95 : .72), Math.min(1, b * 1.25 + (red ? .12 : .20))));
         deep = pack(Color.hsb(h, Math.min(1, s * 1.08), b * .72));
-        shimmer = pack(Color.hsb(h + (rider == Rider.PEACOCK ? 26 : rider == Rider.KINGFISHER ? -16 : 8), s,
+        // a green or blue peacock shines towards blue; a warm one would turn poisonous
+        shimmer = pack(Color.hsb(h + (rider == Rider.PEACOCK ? h > 90 && h < 215 ? 26 : 5 : rider == Rider.KINGFISHER ? -16 : 8), s,
                 Math.min(1, b * 1.25 + .10)));
     }
 

@@ -24,7 +24,7 @@ import javafx.scene.transform.Translate;
 import javafx.stage.Stage;
 
 /**
- * Pictures of the riders for a look by eye, as raw BGRA files. Arguments: a folder, then what to draw: moods, turned,
+ * Pictures of the riders for a look by eye, as raw BGRA files. Arguments: a folder, then what to draw: moods, turned, night,
  * views, close, blend, faces, flat, time.
  */
 public final class RidersStudio extends Application {
@@ -59,6 +59,14 @@ public final class RidersStudio extends Application {
                 for (Mood m : Mood.values()) {
                     f.pose(m, m, 1, 0);
                     save(shoot(f, what.equals("moods") ? 0 : 40, 330, 2.9, 1.08, false), out, id + m.ordinal());
+                }
+            }
+            case "night" -> {
+                // other colours of the player, by night: the palette may change them
+                Color[] others = {own.brighter(), own.darker(), Color.web("#0072B2"), Color.web("#E69F00")};
+                for (int i = 0; i < others.length; i++) {
+                    f = new RiderFigure(r, others[i]);
+                    save(shoot(f, 25, 330, 2.5, 1.05, false, true), out, id + i);
                 }
             }
             case "views" -> {
@@ -113,13 +121,18 @@ public final class RidersStudio extends Application {
     }
 
     private static Image shoot(RiderFigure f, double yaw, int px, double tall, double middle, boolean black) {
+        return shoot(f, yaw, px, tall, middle, black, false);
+    }
+
+    private static Image shoot(RiderFigure f, double yaw, int px, double tall, double middle, boolean black,
+                               boolean night) {
         Group turned = new Group(f.node());
         turned.getTransforms().add(new Rotate(-yaw, Rotate.Y_AXIS));
         Group world = new Group(turned);
         if (black) {
             world.getChildren().add(new AmbientLight(Color.BLACK));
         } else {
-            world.getChildren().addAll(RiderFigure.lights(false));
+            world.getChildren().addAll(RiderFigure.lights(night));
         }
         PerspectiveCamera cam = new PerspectiveCamera(true);
         cam.setFieldOfView(24);
@@ -129,7 +142,7 @@ public final class RidersStudio extends Application {
                 new Translate(0, 0, -tall / 2 / Math.tan(Math.toRadians(12))));
         SubScene s = new SubScene(world, px, px, true, SceneAntialiasing.BALANCED);
         s.setCamera(cam);
-        s.setFill(black ? Color.WHITE : Color.web("#C9D8E6"));
+        s.setFill(black ? Color.WHITE : Color.web(night ? "#14203A" : "#C9D8E6"));
         new Scene(new Group(s));
         Image i = s.snapshot(new SnapshotParameters(), null);
         turned.getChildren().clear();

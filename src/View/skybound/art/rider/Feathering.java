@@ -114,7 +114,7 @@ final class Feathering {
         double t = open;
         double[] face = V.unit(V.of(-.10 * side, 0, 1));
         double hang = droop * (1 - t);
-        double[] a = V.of(side * (rest.root[0] + .012 * hang), rest.root[1] - .075 * hang, rest.root[2] + .035 * hang);
+        double[] a = V.of(side * (rest.root[0] + .012 * hang), rest.root[1] - .065 * hang, rest.root[2] + .035 * hang);
         double[] ad = V.unit(V.of(side * (rest.dir[0] + .10 * hang), rest.dir[1], rest.dir[2] + .16 * hang));
         double[] au = V.of(side * rest.up[0], rest.up[1], rest.up[2]);
         // over a middle direction, so that a feather swings outwards and never flips over
@@ -126,7 +126,8 @@ final class Feathering {
         double[] d = V.unit(V.add(V.add(V.mix(V.of(0, 0, 0), ad, p), md, q), dir, r));
         double[] u = V.unit(V.add(V.add(V.mix(V.of(0, 0, 0), au, p), mu, q), face, r));
         double[] at = V.mix(a, V.add(root, face, above), t);
-        to.put(cut, kind, at, d, u, V.mix(rest.length, length, t), half * V.mix(1, 1.12, t), thick, V.mix(rest.bend, -.10, t));
+        // tired feathers close up a little; at full length they would reach into the ground
+        to.put(cut, kind, at, d, u, V.mix(rest.length * (1 - .17 * hang), length, t), half * V.mix(1, 1.12, t), thick, V.mix(rest.bend, -.10, t));
     }
 
     // ---- tail ----------------------------------------------------------------------------------------------------
@@ -171,9 +172,9 @@ final class Feathering {
         for (int layer = 0; layer < 3; layer++) {
             for (int i = 0; i < count[layer]; i++) {
                 double q = 2.0 * i / (count[layer] - 1) - 1;
-                double a = Math.toRadians(q * V.mix(9 + 3 * layer, 112 - 6 * layer, open));
+                double a = Math.toRadians(q * V.mix(9 + 3 * layer, 106 - 5 * layer, open));
                 // the middle rises first, the sides follow
-                double rise = Math.toRadians(V.mix(-20 + 1.5 * layer, 80, V.clamp(open * 1.25 - .25 * Math.abs(q) * (1 - open))));
+                double rise = Math.toRadians(V.mix(-16 + 1.5 * layer, 80, V.clamp(open * 1.25 - .25 * Math.abs(q) * (1 - open))));
                 double[] d = V.of(Math.sin(a), Math.cos(a) * Math.sin(rise), -Math.cos(a) * Math.cos(rise));
                 // folded it is a round roof, open a flat wheel
                 double shut = 1 - open;
@@ -222,13 +223,15 @@ final class Feathering {
                 double at = V.mix(58, 140, q);
                 double[] root = b.surface(V.add(b.head, V.of(side * .05, 0, 0), 1), V.of(side * .22,
                         Math.sin(Math.toRadians(at)), Math.cos(Math.toRadians(at))));
-                double shut = V.mix(124, 138, q) + V.mix(92, 84, q) * down;
+                // pressed down it follows the curve of the head
+                double shut = V.mix(V.mix(124, 138, q), at + 112, V.clamp(down / .5));
                 double a = Math.toRadians(V.mix(shut, V.mix(42, 168, q), open));
                 double splay = side * V.mix(.06, .62, open);
                 double[] d = V.unit(V.of(splay, Math.sin(a), Math.cos(a)));
                 double[] up = side == 0 ? V.of(1, 0, .35) : V.unit(V.of(side > 0 ? .7 : -.7, 0, .8));
                 to.put(Cut.LEAF, Plumage.CREST, V.add(root, d, -.04), d, up,
-                        V.mix(.58, .40, Math.abs(q - .35) * 1.1) * (1 - .12 * Math.abs(side)), .064, .011, V.mix(.02, -.04, open));
+                        V.mix(.58, .40, Math.abs(q - .35) * 1.1) * (1 - .12 * Math.abs(side)) * (1 - .5 * down), .064, .011,
+                        V.mix(.02, -.04, open));
             }
         }
     }
@@ -242,16 +245,17 @@ final class Feathering {
             double[] root = b.surface(b.head, way);
             double[] n = b.normal(root);
             double[] flat = V.unit(V.of(q * .22, V.mix(.66, 1.1, open) - 1.35 * down - .22 * row, -1 + .62 * open));
-            double[] d = V.unit(V.add(flat, n, .04 + .60 * open));
+            double[] d = V.unit(V.mix(V.add(flat, n, .04 + .60 * open), pressed(n), V.clamp(down / .5)));
             // raised, they show their broad side to the front
             double[] up = V.mix(n, V.of(q * .25, .1, -1), .85 * V.clamp(open));
             to.put(Cut.POINTED, Plumage.CREST, V.add(root, d, -.07), d, up, row == 0 ? .44 : row == 1 ? .38 : .30,
-                    .084, .018, V.mix(-.08, .05, open));
+                    .084, .018,
+                    V.mix(-.08, .05, open) - .24 * down);
         }
     }
 
     private void peak(Plumes to, double open, double down) {
-        double[] top = V.of(0, 1.97 + .10 * open - 1.05 * down, -.34 + .30 * open - .85 * down);
+        double[] top = V.of(0, 1.97 + .10 * open, -.34 + .30 * open);
         for (int i = 0; i < 17; i++) {
             int row = i < 8 ? 0 : i < 14 ? 1 : 2;
             int n = row == 0 ? 8 : row == 1 ? 6 : 3;
@@ -261,16 +265,23 @@ final class Feathering {
             double[] up = b.normal(root);
             double fall = bow(root[1], down);
             root = V.of(root[0], root[1] - fall * .75, root[2] - fall);
-            up = V.unit(V.add(up, V.of(0, .9, 0), 1.6 * down));
+            double lying = V.clamp(down / .5);
             // no two tips meet: the peak ends in a few loose points
             double[] apex = V.add(top, V.of(.05 * Math.sin(i * 2.4), -.05 * (i % 3), .06 * Math.cos(i * 2.4)), 1);
             double[] way = V.sub(apex, root);
             double far = Math.sqrt(V.dot(way, way));
-            double[] d = V.unit(V.add(V.unit(way), up, .12 + .26 * open + .10 * down));
+            double[] d = V.unit(V.mix(V.add(V.unit(way), up, .12 + .26 * open), pressed(up), lying));
             double[] from = V.add(V.add(root, d, -.10), up, -.030 + .05 * down);
-            to.put(Cut.POINTED, Plumage.CREST, from, d, up, far * (row == 0 ? .66 : row == 1 ? .88 : 1.0) + .10,
-                    row == 0 ? .092 : .072, .020, -.10 - .10 * open);
+            to.put(Cut.POINTED, Plumage.CREST, from, d, up,
+                    V.mix(far * (row == 0 ? .66 : row == 1 ? .88 : 1.0) + .10, .44, lying),
+                    row == 0 ? .092 : .072, .020, V.mix(-.10 - .10 * open, -.26, lying));
         }
+    }
+
+    /** The way a wet feather lies on the head: back and down, along the skin. */
+    private static double[] pressed(double[] normal) {
+        double[] back = V.of(0, -.55, -.83);
+        return V.unit(V.add(back, normal, -V.dot(back, normal)));
     }
 
     /** How far the cardinal's own peak falls back when its crest lies down. */
