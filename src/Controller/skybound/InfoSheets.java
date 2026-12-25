@@ -20,6 +20,8 @@ final class InfoSheets {
                 + "player is out. Quick: two pieces home. Ranked: Classic or 2v2 for your league."},
             {"Rolling", "A 6 brings a piece out and rolls again. Three 6s in a row end the turn. On Medium and Hard a "
                 + "second die multiplies the steps: first die × (second die − 1)."},
+            {"Moving", "Point at a lit piece to see its way, and click it to move. For two clicks, one to see and one to "
+                + "move, turn off Move with one press in Settings."},
             {"Capturing", "Land on a lone opponent to send it back. Two pieces together are a block. Start, star and "
                 + "surprise squares are safe."},
             {"Questions", "Right moves you forward, wrong moves you back: 1, 2 or 3 squares by level. Missed "

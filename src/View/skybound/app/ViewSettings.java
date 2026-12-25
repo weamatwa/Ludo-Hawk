@@ -32,10 +32,11 @@ public record ViewSettings(ArtKit.Mode mode, ArtKit.Quality quality, boolean red
      * @param hearChat what is written in an online room is read out
      * @param music quiet music during the game
      * @param scenes short scenes with the riders: who starts, a capture, the podium
+     * @param onePress one press on a pawn moves it; otherwise the first press only shows where it lands
      */
     public record More(String language, int turnSeconds, boolean readAloud, boolean tips, boolean music,
-                       boolean hearChat, boolean scenes) {
-        public static final More DEFAULT = new More("en", 0, false, true, false, true, true);
+                       boolean hearChat, boolean scenes, boolean onePress) {
+        public static final More DEFAULT = new More("en", 0, false, true, false, true, true, true);
     }
 
     public ViewSettings(ArtKit.Mode mode, ArtKit.Quality quality, boolean reducedMotion, boolean colorBlind,
@@ -51,32 +52,43 @@ public record ViewSettings(ArtKit.Mode mode, ArtKit.Quality quality, boolean red
     }
 
     public ViewSettings withLanguage(String l) {
-        return withMore(new More(l, more.turnSeconds, more.readAloud, more.tips, more.music, more.hearChat, more.scenes));
+        return withMore(new More(l, more.turnSeconds, more.readAloud, more.tips, more.music, more.hearChat, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withTurnSeconds(int s) {
-        return withMore(new More(more.language, s, more.readAloud, more.tips, more.music, more.hearChat, more.scenes));
+        return withMore(new More(more.language, s, more.readAloud, more.tips, more.music, more.hearChat, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withReadAloud(boolean on) {
-        return withMore(new More(more.language, more.turnSeconds, on, more.tips, more.music, more.hearChat, more.scenes));
+        return withMore(new More(more.language, more.turnSeconds, on, more.tips, more.music, more.hearChat, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withTips(boolean on) {
-        return withMore(new More(more.language, more.turnSeconds, more.readAloud, on, more.music, more.hearChat, more.scenes));
+        return withMore(new More(more.language, more.turnSeconds, more.readAloud, on, more.music, more.hearChat, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withMusic(boolean on) {
-        return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, on, more.hearChat, more.scenes));
+        return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, on, more.hearChat, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withHearChat(boolean on) {
-        return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, more.music, on, more.scenes));
+        return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, more.music, on, more.scenes,
+                more.onePress));
     }
 
     public ViewSettings withScenes(boolean on) {
         return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, more.music, more.hearChat,
-                on));
+                on, more.onePress));
+    }
+
+    public ViewSettings withOnePress(boolean on) {
+        return withMore(new More(more.language, more.turnSeconds, more.readAloud, more.tips, more.music, more.hearChat,
+                more.scenes, on));
     }
 
     /** Whether the riders' short scenes are shown: wanted, and movement is not reduced. */

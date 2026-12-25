@@ -171,7 +171,8 @@ public final class GameDirector implements Stage {
         screen.board().setOnPieceHovered(p -> { });
         screen.board().setOnPieceSelected(p -> {
             if (flow != null && flow.prompt() instanceof Prompt.PickMove) {
-                screen.setHint(p == null ? "Choose a piece" : "Click again to move");
+                screen.setHint(p == null ? "Choose a piece"
+                        : settings.get().more().onePress() ? "Press Space to move" : "Click again to move");
             }
         });
     }
@@ -199,11 +200,11 @@ public final class GameDirector implements Stage {
             fit.add(Tips.Tip.ROLL);
             if (r.hint().contains("roll again")) {
                 fit.add(Tips.Tip.SIX);
-            } else if (!tips.isNew(Tips.Tip.MOVE)) {
+            } else if (!(tips.isNew(Tips.Tip.MOVE) && tips.isNew(Tips.Tip.PRESS))) {
                 fit.add(Tips.Tip.VISION);
             }
         } else if (prompt instanceof Prompt.PickMove m) {
-            fit.add(Tips.Tip.MOVE);
+            fit.add(settings.get().more().onePress() ? Tips.Tip.PRESS : Tips.Tip.MOVE);
             if (m.moves().stream().anyMatch(this::captures)) {
                 fit.add(Tips.Tip.CAPTURE);
             }
@@ -911,7 +912,7 @@ public final class GameDirector implements Stage {
 
     /** Ends the animations now (the S key or a click during an animation). */
     public void skip() {
-        if (screen.readOn() || screen.skipScene()) {
+        if (screen.readOn() || screen.skipShown()) {
             return;
         }
         screen.board().skip();

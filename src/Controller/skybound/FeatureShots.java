@@ -173,6 +173,44 @@ final class FeatureShots {
         }
     }
 
+    /** The podium at the end of real games: day and night, a small window, coins and points on the card, and leaving. */
+    private void podium() {
+        DemoScenarios.Scenario win = named(DemoDirector.scenarios(), "Victory");
+        Model.GameResult result = win.full().replay().getResult();
+        Runnable over = () -> app.startScripted(win.full(), win.full().size(), win.full().size(),
+                DemoDirector.people(win), false);
+        step(3.0, () -> { });
+        step(2.6, over);
+        step(0.1, () -> Victory.play(app, app.director().flow(), result, DemoDirector.people(win), Map.of()));
+        shot("podium_coming");
+        step(6.0, () -> { });
+        shot("podium_day");
+        step(0.1, () -> check("the card came", app.gameScreen().hasOverlay() && !app.gameScreen().hasScene()));
+        step(0.8, () -> press(app.gameScreen(), "Hunt Report"));
+        shot("podium_report");
+        step(1.0, app::showMenu);
+        step(0.1, () -> check("the menu frees the podium", app.gameScreen().podium() == null));
+        step(1.0, () -> {
+            app.setSettings(app.settings().withMode(ArtKit.Mode.NIGHT));
+            app.window().setWidth(1024);
+            app.window().setHeight(680);
+            over.run();
+        });
+        step(1.0, () -> {
+            Map<Model.PlayerColor, LeagueRow.Gain> gains = new java.util.EnumMap<>(Model.PlayerColor.class);
+            result.standings().forEach(p -> gains.put(p.getColor(), new LeagueRow.Gain(300, 40 - 25 * gains.size())));
+            Victory.play(app, app.director().flow(), result, DemoDirector.people(win), gains, Map.of(), List.of(
+                    new Victory.Paid(result.winner().getName(), new Analysis.store.Receipt(100, 500, 3, 60, 4, 40,
+                            false, 700))));
+        });
+        step(1.2, () -> press(javafx.scene.input.KeyCode.SPACE));
+        step(3.2, () -> check("Space lets everyone stand", !app.gameScreen().hasScene()));
+        shot("podium_small_ranked");
+        step(1.0, () -> app.startGame(win.full().prefix(40), List.of("PERSON", "PERSON", "PERSON", "PERSON"), 0));
+        step(0.1, () -> check("another game frees the podium and shows the board",
+                app.gameScreen().podium() == null && app.gameScreen().board().isVisible()));
+    }
+
     private void islands(String where) {
         long n = app.gameScreen().board().islandsShown();
         check("all islands in " + where + " (" + n + ")", n == 4);
@@ -270,6 +308,11 @@ final class FeatureShots {
         }
         if (Boolean.getBoolean("shots.soak")) {
             soak();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.podium")) {
+            podium();
             next(0);
             return;
         }

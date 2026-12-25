@@ -1240,7 +1240,7 @@ public final class SkyboundApp extends Application {
     }
 
     /** Runs for screenshots and measurements have no short scenes, unless they ask: their steps are timed. */
-    private boolean playsScenes() {
+    boolean playsScenes() {
         return !measuring || Boolean.getBoolean("shots.draw");
     }
 
