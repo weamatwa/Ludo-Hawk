@@ -143,9 +143,9 @@ final class BoardPainter {
         }
         g.clip();
         g.setFill(new LinearGradient(0, 0, edge, 0, false, CycleMethod.NO_CYCLE,
-                new Stop(.6, fade(names, .7)), new Stop(1, fade(names, 0))));
+                new Stop(.55, fade(names, .7)), new Stop(1, fade(names, 0))));
         for (int y = 0; y < h; y++) { // row by row, to fade under the last name
-            g.setGlobalAlpha(Math.min(1, Math.max(0, (790 - y) / 200)));
+            g.setGlobalAlpha(Math.min(1, Math.max(0, (790 - y) / 200.)));
             g.fillRect(0, y, edge, 1);
         }
         g.restore();

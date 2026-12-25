@@ -52,7 +52,7 @@ class VignetteTest {
     void namesGetTheirGround() {
         assertEquals(1, Vignette.names(100, 230, 338, 0.3), 1e-9);
         assertEquals(0, Vignette.names(75, 54, 338, 0.01), 1e-9);
-        assertEquals(0, Vignette.names(420, 230, 338, 0.4), 1e-9);
+        assertEquals(0, Vignette.names(445, 230, 338, 0.4), 1e-9);
         assertTrue(at(picture(false), 0.1, 0.35).getBrightness() > 0.9);
         assertTrue(at(picture(true), 0.1, 0.35).getBrightness() < 0.25);
     }

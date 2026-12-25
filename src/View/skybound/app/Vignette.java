@@ -109,7 +109,7 @@ final class Vignette {
      * to the last name, with a gap for the
      * moon, {@code r} window heights away. */
     static double names(double px, double py, double edge, double r) {
-        return (1 - smooth((px / edge - 0.62) / 0.55)) * smooth((r - 0.04) / 0.018)
+        return (1 - smooth((px / edge - 0.55) / 0.75)) * smooth((r - 0.04) / 0.018)
                 * (1 - smooth((py - LAST_NAME) / 200));
     }
 
