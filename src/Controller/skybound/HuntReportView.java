@@ -36,16 +36,11 @@ import javafx.scene.text.TextAlignment;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -61,6 +56,7 @@ final class HuntReportView {
     private final Supplier<ViewSettings> settings;
     private final SkyboundShell shell;
     private final Path statsFile;
+    private final HallOfHawks hall;
     private Consumer<Recording> onFork = r -> { };
     private BiConsumer<Recording, Runnable> onChronicle = (r, back) -> { };
 
@@ -69,6 +65,7 @@ final class HuntReportView {
         this.settings = settings;
         this.shell = shell;
         this.statsFile = statsFile;
+        hall = new HallOfHawks(statsFile);
     }
 
     /** {@code handler} opens Fork in the Wind at the turning point of the game it is given. */
@@ -81,22 +78,10 @@ final class HuntReportView {
         onChronicle = handler;
     }
 
-    /** Adds the finished game to the stats file (one row per player). */
+    /** Adds the finished game to the Hall of the Hawks. */
     void record(HuntReport report, GameResult result) {
-        StringBuilder sb = new StringBuilder();
         try {
-            if (!Files.exists(statsFile)) {
-                sb.append("time,level,name,colour,place,captures,right,asked\n");
-            }
-            String when = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            for (HuntReport.Line l : report.lines().values()) {
-                sb.append(when).append(',').append(result.difficulty().name()).append(',')
-                        .append(l.name.replace(",", " ")).append(',').append(l.color.name()).append(',')
-                        .append(l.place).append(',').append(l.captures).append(',').append(l.right).append(',')
-                        .append(l.asked).append('\n');
-            }
-            Files.writeString(statsFile, sb.toString(), StandardCharsets.UTF_8, StandardOpenOption.CREATE,
-                    StandardOpenOption.APPEND);
+            hall.add(report, result);
         } catch (IOException e) {
             System.err.println("Stats not saved: " + e.getMessage());
         }
@@ -104,29 +89,13 @@ final class HuntReportView {
 
     /** The Hall of the Hawks: wins, games, captures and answer accuracy per name, best first. */
     Region hallTable() {
-        Map<String, int[]> byName = new LinkedHashMap<>();
+        List<HallOfHawks.Entry> best;
         try {
-            if (Files.exists(statsFile)) {
-                List<String> lines = Files.readAllLines(statsFile, StandardCharsets.UTF_8);
-                for (String line : lines.subList(1, lines.size())) {
-                    String[] f = line.split(",");
-                    if (f.length < 8) {
-                        continue;
-                    }
-                    int[] v = byName.computeIfAbsent(f[2], k -> new int[5]);
-                    v[0]++;
-                    if ("1".equals(f[4])) {
-                        v[1]++;
-                    }
-                    v[2] += Integer.parseInt(f[5]);
-                    v[3] += Integer.parseInt(f[6]);
-                    v[4] += Integer.parseInt(f[7]);
-                }
-            }
-        } catch (IOException | RuntimeException e) {
+            best = hall.best();
+        } catch (IOException e) {
             return Ui.label("The stats file couldn't be read.", "muted");
         }
-        if (byName.isEmpty()) {
+        if (best.isEmpty()) {
             return Ui.label("No finished Skybound games yet.", "muted");
         }
         GridPane g = SkyboundApp.grid();
@@ -135,15 +104,12 @@ final class HuntReportView {
             g.add(Ui.label(head[i], "caps"), i, 0);
         }
         int r = 1;
-        for (Map.Entry<String, int[]> e : byName.entrySet().stream()
-                .sorted((a, b) -> b.getValue()[1] != a.getValue()[1] ? b.getValue()[1] - a.getValue()[1]
-                        : b.getValue()[2] - a.getValue()[2]).limit(10).toList()) {
-            int[] v = e.getValue();
-            g.add(Ui.auto(e.getKey()), 0, r);
-            g.add(Ui.label(String.valueOf(v[1])), 1, r);
-            g.add(Ui.label(String.valueOf(v[0]), "muted"), 2, r);
-            g.add(Ui.label(String.valueOf(v[2]), "muted"), 3, r);
-            g.add(Ui.label(v[4] == 0 ? "–" : v[3] + "/" + v[4], "muted"), 4, r);
+        for (HallOfHawks.Entry e : best) {
+            g.add(Ui.auto(e.name()), 0, r);
+            g.add(Ui.label(String.valueOf(e.wins())), 1, r);
+            g.add(Ui.label(String.valueOf(e.games()), "muted"), 2, r);
+            g.add(Ui.label(String.valueOf(e.captures()), "muted"), 3, r);
+            g.add(Ui.label(e.asked() == 0 ? "–" : e.right() + "/" + e.asked(), "muted"), 4, r);
             r++;
         }
         return g;

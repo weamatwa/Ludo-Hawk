@@ -31,7 +31,7 @@ public final class WelcomeScreen extends Pane {
     private final Button up = Ui.button("Sign Up", "quiet", this::showSignUp);
     private final Button guest = Ui.button("Play as Guest", "quiet", () -> this.onGuest.run());
     private final Button menu = Ui.button("Back to menu", "link", this::back);
-    private final Label guestText = Ui.label("A guest can play everything except Ranked, and nothing is kept.",
+    private final Label guestText = Ui.label("A guest can play everything except Ranked. Only finished Classic games are kept, in the history.",
             "small", "muted");
     private final SignForm signIn = new SignForm(SignForm.Kind.SIGN_IN, "Back", this::back,
             (name, old, password) -> this.onSignIn.accept(name, password));

@@ -17,7 +17,7 @@ public final class Session {
     public enum Kind {
         /** Nobody has chosen yet: the sign-in screen is showing. */
         NONE,
-        /** Plays, but nothing is kept. */
+        /** Plays without coins, ranks or trophies; only finished games go to the history. */
         GUEST,
         PLAYER,
         /** Has everything, but earns and records nothing. */
@@ -90,6 +90,11 @@ public final class Session {
     public boolean keeps(String name) {
         String key = Careers.key(name);
         return !key.isEmpty() && (others.containsKey(key) || kind == Kind.PLAYER && key.equals(Careers.key(this.name)));
+    }
+
+    /** Whether a finished game goes to the history: everybody's does, a guest's too, but never the admin's. */
+    public boolean recordsGames() {
+        return kind != Kind.ADMIN;
     }
 
     /** Whether the admin is signed in under this name. */

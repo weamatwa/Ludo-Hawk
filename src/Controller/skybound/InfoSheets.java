@@ -39,8 +39,9 @@ final class InfoSheets {
                 + "code. The chat (T) is seen and heard; with strangers it has ready phrases "
                 + "only."},
             {"Accounts", "Sign up with a name and a password, and your rank, trophies and coins are kept, on this "
-                + "computer only. A forgotten password can't be recovered. A guest can play everything except Ranked, "
-                + "and nothing is kept. The administrator manages the questions, and those games are not recorded."},
+                + "computer only. A forgotten password can't be recovered. A guest can play everything except Ranked. "
+                + "Only finished Classic games are kept, in the history. The administrator manages the "
+                + "questions, and those games are not recorded."},
             {"Leagues", "Only Ranked moves you: winning brings you up from Bronze to Silver, Gold, Diamond, Champion, "
                 + "Legend and Unreal, losing takes you down, right answers help. The highest rank at the table makes "
                 + "the lobby: its computer players, questions and clock. In the other modes a higher league gives you "

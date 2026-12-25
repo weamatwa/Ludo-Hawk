@@ -116,6 +116,14 @@ Every finished game is added to `history.csv`, in the course's CSV format. The f
 `LudoHawk.jar`, so each copy of the game keeps its own history. The results screen says which file the
 game went into (hover for the full path). A game that is left before the end isn't saved.
 
+Skybound writes to the same `history.csv`, but only Classic games go into it; the other modes have rules of their own.
+Who is playing decides what else is kept:
+
+| | Player with an account | Guest | Administrator |
+|---|---|---|---|
+| Finished Classic games in the history and the Hall of the Hawks | yes | yes | no |
+| Ranks, trophies, progress and coins | yes | no | no |
+
 ## Question bank
 
 Since 17.12.2026 the questions are kept online, in the table `questions` of the team's Supabase PostgreSQL database

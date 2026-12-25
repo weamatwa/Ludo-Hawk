@@ -122,7 +122,7 @@ public final class AccountSheet extends VBox {
             mark.setMinWidth(Region.USE_PREF_SIZE);
             top.getChildren().add(mark);
         }
-        Label what = Ui.label(guest ? "You can play everything except Ranked, and nothing is kept."
+        Label what = Ui.label(guest ? "You can play everything except Ranked. Only finished Classic games are kept, in the history."
                 : data.admin() ? "Every item is yours, and your games are not recorded."
                 : data.rank(), "small", "muted");
         what.setWrapText(true);

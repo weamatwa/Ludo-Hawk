@@ -59,7 +59,7 @@ final class Victory {
         app.shell().setClearing(1);
         app.shell().setDay(1);
         Recording recording = new Recording(flow.recording().table(), flow.recording().decisions());
-        if (!app.isScripted() && recording.table().mode() == Mode.CLASSIC) {
+        if (!app.isScripted() && app.recordsGames() && recording.table().mode() == Mode.CLASSIC) {
             app.huntReport().record(HuntReport.of(recording), result);
         }
 
