@@ -68,6 +68,24 @@ class SettingsStoreTest {
     }
 
     @Test
+    @DisplayName("a save that fails leaves the old settings, and a good one leaves no other file")
+    void failedSave() throws IOException {
+        Path f = dir.resolve("s.properties");
+        SettingsStore store = new SettingsStore(f);
+        ViewSettings night = ViewSettings.defaults().withMode(ArtKit.Mode.NIGHT);
+        store.save(night);
+        try (var all = Files.list(dir)) {
+            assertEquals(1, all.count());
+        }
+        Path inTheWay = Files.createDirectory(dir.resolve("s.properties.new"));
+        store.save(night.withSound(false));
+        assertEquals(night, store.load());
+        Files.delete(inTheWay);
+        store.save(night.withSound(false));
+        assertEquals(night.withSound(false), store.load());
+    }
+
+    @Test
     @DisplayName("the opening plays only when wanted, and never with reduced motion")
     void whenItPlays() {
         ViewSettings d = ViewSettings.defaults();

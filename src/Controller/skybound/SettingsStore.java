@@ -9,6 +9,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
@@ -99,8 +100,13 @@ final class SettingsStore {
         p.setProperty("tips", Boolean.toString(s.more().tips()));
         p.setProperty("music", Boolean.toString(s.more().music()));
         p.setProperty("hearChat", Boolean.toString(s.more().hearChat()));
-        try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            p.store(w, "HAWK Skybound display settings");
+        // a new file first and then swapped in, so a crash can't leave half a file
+        Path next = file.resolveSibling(file.getFileName() + ".new");
+        try {
+            try (Writer w = Files.newBufferedWriter(next, StandardCharsets.UTF_8)) {
+                p.store(w, "HAWK Skybound display settings");
+            }
+            HeldFile.patiently(() -> Files.move(next, file, StandardCopyOption.REPLACE_EXISTING));
         } catch (IOException ignored) {
             // settings are a convenience; the game runs without them
         }
