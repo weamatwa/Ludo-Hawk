@@ -261,6 +261,7 @@ public final class SkyDraw extends CutScene {
         final Affine stance = new Affine();
         final DiceThrow roll;
         final Affine die = new Affine();
+        final MeshView cube;
         final PhongMaterial dieSkin = new PhongMaterial();
         final Affine shadow = new Affine();
         final PhongMaterial shadowSkin;
@@ -278,6 +279,7 @@ public final class SkyDraw extends CutScene {
             roll = new DiceThrow(values[i], StepDie.FACES, seed * 31 + i, yaw);
             if (!solid) {
                 rider = null;
+                cube = null;
                 shadowSkin = null;
                 halo = null;
                 return;
@@ -296,7 +298,7 @@ public final class SkyDraw extends CutScene {
             dieSkin.setBumpMap(skins.step.getBumpMap());
             dieSkin.setSpecularColor(skins.step.getSpecularColor());
             dieSkin.setSpecularPower(skins.step.getSpecularPower());
-            MeshView cube = new MeshView(DIE);
+            cube = new MeshView(DIE);
             cube.setMaterial(dieSkin);
             cube.getTransforms().add(die);
             shadowSkin = new PhongMaterial(SHADE, softSpot(), null, null, null);
@@ -635,6 +637,7 @@ public final class SkyDraw extends CutScene {
         a.appendTranslation(x, -(p.height() - DiceThrow.hop(u)) * HALF, z);
         a.append(DiceStage3D.turn(p));
         s.die.setToTransform(a);
+        s.cube.setVisible(u > 0); // until it falls its stone is still on the way up, and the die would show with it
         a = dish();
         double wide = HALF * (1.95 + Math.min(1.2, up) * 0.5);
         a.appendTranslation(x + 0.05, -0.02, z - 0.03);

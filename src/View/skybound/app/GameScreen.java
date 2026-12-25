@@ -40,6 +40,7 @@ import java.util.function.Supplier;
 public final class GameScreen extends Pane implements FrameLoop.Part {
 
     private final ArtKit art;
+    private long frames;
     private final SoundBank sound;
     private final Supplier<ViewSettings> settings;
     private final BoardCanvas board;
@@ -1148,6 +1149,9 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         }
         for (PlayerRow row : rows.values()) {
             row.face.tick(dt);
+        }
+        if (scene == null && ++frames % 12 == 0) {
+            View.skybound.art.rider.RiderPortraits.warm(); // the faces' other moods, one at a time
         }
         if (victoryShow != null) {
             victoryShow.tick(t, dt);

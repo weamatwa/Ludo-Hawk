@@ -65,6 +65,9 @@ final class RiderFace extends Pane {
             ground.setFill(now.deriveColor(0, 0.55, 1.25, 0.32));
             ground.setStroke(now);
             ground.setStrokeWidth(Math.max(1.2, size / 32));
+            for (Mood m : Mood.values()) {
+                RiderPortraits.request(Rider.of(color), own, m, (int) Math.ceil(size * 2));
+            }
         }
         var g = sign.getGraphicsContext2D();
         g.clearRect(0, 0, sign.getWidth(), sign.getHeight());

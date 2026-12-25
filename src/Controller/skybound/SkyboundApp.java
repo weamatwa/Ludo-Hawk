@@ -329,6 +329,7 @@ public final class SkyboundApp extends Application {
         }
         // the hawk's feather layers are built once, at its first drawing; do it before the window appears
         warmHawk();
+        prepareRiders();
         boolean first = asks;
         Runnable welcome = () -> {
             if (first) {
@@ -522,6 +523,19 @@ public final class SkyboundApp extends Application {
         }
     }
 
+    /** Shapes the birds in the colours of now, away from the screen's thread, so no scene has to wait for them. */
+    private void prepareRiders() {
+        Map<PlayerColor, javafx.scene.paint.Color> colors = new EnumMap<>(PlayerColor.class);
+        for (PlayerColor c : PlayerColor.values()) {
+            colors.put(c, art.palette().player(c));
+        }
+        Thread t = new Thread(() -> colors.forEach((c, own) ->
+                View.skybound.art.rider.RiderFigure.prepare(View.skybound.art.rider.Rider.of(c), own)), "riders");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     void setSettings(ViewSettings s) {
         ViewSettings.More was = settings.more();
         settings = s;
@@ -546,6 +560,7 @@ public final class SkyboundApp extends Application {
             store.save(s);
         }
         applyArtSettings();
+        prepareRiders();
         sound.setEnabled(s.sound());
         shell.applyStyles(scene);
         gameScreen.board().repaintBase();

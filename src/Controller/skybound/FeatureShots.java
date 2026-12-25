@@ -142,6 +142,33 @@ final class FeatureShots {
         shot("draw_left");
         step(1.0, () -> app.startGame(DemoScenarios.play(table, 3).prefix(40), people, 0));
         step(0.1, () -> check("a saved game has no draw", !app.gameScreen().hasScene()));
+        shot("draw_saved");
+        DemoScenarios.Scenario capture = named(DemoDirector.scenarios(), "The Hawk Dive");
+        step(0.1, () -> DemoDirector.launch(app, capture));
+        for (int i = 0; i < 9; i++) {
+            step(0.65, () -> { });
+            shot("strike_" + i);
+        }
+    }
+
+    /** Many games one after another, day and night: the graphics memory must level off and the islands must stay. */
+    private void soak() {
+        List<String> people = List.of("PERSON", "PERSON", "PERSON", "PERSON");
+        DemoScenarios.Scenario capture = named(DemoDirector.scenarios(), "The Hawk Dive");
+        step(2.0, () -> { });
+        for (int i = 0; i < Integer.getInteger("shots.rounds", 8); i++) {
+            int round = i;
+            step(1.0, () -> {
+                System.out.println("ROUND " + round);
+                app.setSettings(app.settings().withMode(round % 2 == 0 ? ArtKit.Mode.DAY : ArtKit.Mode.NIGHT));
+                app.startGame(new Controller.record.Recording(DemoScenarios.table(7 + round, Model.Difficulty.MEDIUM)),
+                        people, 0);
+            });
+            step(0.8, () -> app.gameScreen().skipScene());
+            step(3.6, () -> DemoDirector.launch(app, capture));
+            shot("soak_" + round);
+            step(0.6, app::showMenu);
+        }
     }
 
     private static void check(String what, boolean right) {
@@ -231,6 +258,11 @@ final class FeatureShots {
     void run() {
         if (Boolean.getBoolean("shots.match")) {
             match();
+            next(0);
+            return;
+        }
+        if (Boolean.getBoolean("shots.soak")) {
+            soak();
             next(0);
             return;
         }
