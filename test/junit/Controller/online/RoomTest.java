@@ -15,6 +15,7 @@ import Controller.record.TableSetup;
 import Model.BuiltInQuestions;
 import Model.Difficulty;
 import Model.PlayerColor;
+import Model.Question;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -296,8 +297,12 @@ class RoomTest {
     }
 
     private void startGame(Difficulty level, Mode mode) {
+        startGame(table(level, mode));
+    }
+
+    private void startGame(TableSetup table) {
         screen.execute(() -> {
-            Recording r = new Recording(table(level, mode));
+            Recording r = new Recording(table);
             host.start(r, WHO);
             hostTable = new Table(r, s -> !host.isGuest(s), host::send, true);
             hostTable.flow.begin();
@@ -338,6 +343,34 @@ class RoomTest {
             until(() -> a.ended && b.ended);
             hostTable = null;
         }
+    }
+
+    @Test
+    @DisplayName("questions the admin wrote reach the guests as they are, and everybody plays with the host's bank")
+    void adminsQuestions() throws Exception {
+        List<Question> bank = new ArrayList<>();
+        int id = 501; // ids the built-in questions don't have
+        for (Difficulty level : Difficulty.values()) {
+            for (int i = 0; i < 4; i++) {
+                bank.add(new Question(id++, "מהי בדיקה? \"" + level + "\", 100% | a=b; \\ line one\nline two " + i, level,
+                        List.of("כן, תמיד", "ما الاختبار؟", "<b>no</b>", "a\tb"), i));
+            }
+        }
+        RoomHost room = open();
+        Guest a = new Guest().join(room.code(), "עומר");
+        until(() -> a.lobby.size() == 2);
+        Guest b = new Guest().join(room.code(), "Lior");
+        until(() -> b.lobby.size() == 3);
+        TableSetup usual = table(Difficulty.HARD, Mode.CLASSIC);
+        startGame(new TableSetup(usual.seed(), usual.difficulty(), usual.seats(), bank, usual.mode()));
+        until(() -> hostTable != null && hostTable.over && a.table != null && a.table.over
+                && b.table != null && b.table.over);
+        assertEquals(bank, a.table.flow.recording().table().questions());
+        assertEquals(bank, b.table.flow.recording().table().questions());
+        assertTrue(hostTable.flow.recording().decisions().stream().anyMatch(d -> d instanceof Decision.Answer),
+                "a hard game asks questions");
+        assertEquals(hostTable.flow.recording().decisions(), a.table.flow.recording().decisions());
+        assertEquals(hostTable.flow.recording().decisions(), b.table.flow.recording().decisions());
     }
 
     @Test
