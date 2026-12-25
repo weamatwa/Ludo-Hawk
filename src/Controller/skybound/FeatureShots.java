@@ -165,10 +165,17 @@ final class FeatureShots {
                         people, 0);
             });
             step(0.8, () -> app.gameScreen().skipScene());
-            step(3.6, () -> DemoDirector.launch(app, capture));
+            step(0.4, () -> islands("a new game"));
+            step(1.2, () -> DemoDirector.launch(app, capture));
+            step(0.1, () -> islands("a demo"));
             shot("soak_" + round);
-            step(0.6, app::showMenu);
+            step(0.8, app::showMenu);
         }
+    }
+
+    private void islands(String where) {
+        long n = app.gameScreen().board().islandsShown();
+        check("all islands in " + where + " (" + n + ")", n == 4);
     }
 
     private static void check(String what, boolean right) {
