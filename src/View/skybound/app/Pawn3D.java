@@ -48,7 +48,7 @@ final class Pawn3D {
                 : PawnSkin.body(own, style);
         figure.getChildren().addAll(body);
         figure.getChildren().addAll(turned(COLLAR, 36, false, metal),
-                sign(color, shiny(own.interpolate(Color.WHITE, 0.05), 0.4, 40)));
+                sign(color, shiny(own.interpolate(Color.WHITE, 0.05), 0.12, 40)));
         if (SymbolArt.known(symbol)) {
             figure.getChildren().add(Medallion.of(symbol, art.rim(color), metal, style, body));
         }

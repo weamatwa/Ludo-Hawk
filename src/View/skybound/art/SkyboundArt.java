@@ -142,7 +142,7 @@ public final class SkyboundArt implements ArtKit, ArtKit.Palette {
 
     @Override
     public Color mutedText() {
-        return hex(night ? "A3B3C9" : "56667E"); // readable on the sky and on glass
+        return hex(night ? "A3B3C9" : "4C5B72"); // readable on the sky and on glass
     }
 
     @Override
