@@ -57,7 +57,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -125,8 +124,7 @@ public final class SkyboundApp extends Application {
     private List<String> playedBy = List.of();
     private Reception reception;
     private QuestionDesk questions;
-    /** What stands on the screen while questions load, or after they couldn't be, or null. */
-    private Region questionSheet;
+    private final QuestionSheets questionSheets = new QuestionSheets(this::shell, this::showMenu);
     /** Whose people were signed in when the match began: only they are paid, ranked and given trophies. */
     private Set<PlayerColor> counted = Set.of();
     private WalletStore walletStore;
@@ -202,7 +200,7 @@ public final class SkyboundApp extends Application {
         careerStore = new CareerStore(dataDir.resolve("skybound_leagues.txt"));
         careers = measuring ? new Careers() : careerStore.load();
         SessionBank bank = SessionBank.of(flags, this::ownFolder, SessionBank::online);
-        questions = new QuestionDesk(bank.store(), new QuestionSheets(), QuestionDesk::inBackground,
+        questions = new QuestionDesk(bank.store(), questionSheets, QuestionDesk::inBackground,
                 Platform::runLater);
         reception = new Reception(this, shell, art, () -> settings, dataDir, measuring, bank);
         setup.setRanks(this::rankText);
@@ -283,7 +281,7 @@ public final class SkyboundApp extends Application {
         scene = new Scene(shell, 1366, 768);
         scene.setFill(javafx.scene.paint.Color.web("#6394BE"));
         shell.applyStyles(scene);
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::key);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, new Keyboard(this)::pressed);
         windowButtons = new View.skybound.app.WindowButtons(() -> stage.setIconified(true), this::changeFullScreen,
                 this::askClose);
         shell.setWindowButtons(windowButtons);
@@ -582,7 +580,7 @@ public final class SkyboundApp extends Application {
         setSettings(settings.withSolid(!settings.solid()));
     }
 
-    private void changeFullScreen() {
+    void changeFullScreen() {
         setSettings(settings.withFullScreen(!settings.fullScreen()));
     }
 
@@ -1025,49 +1023,6 @@ public final class SkyboundApp extends Application {
         if (bank.warning() != null) {
             shell.confirm(questions.isOnline() ? "Questions" : "Question file", bank.warning(), "OK", "Back to menu",
                     () -> { }, this::showMenu);
-        }
-    }
-
-    /** The waiting and the failure of {@link QuestionDesk}, as sheets like every other. */
-    private final class QuestionSheets implements QuestionDesk.Screen {
-
-        @Override
-        public void loading(Runnable stop) {
-            Label text = Ui.label("Loading the questions…", "muted");
-            put(shell.sheet("Questions", text, Ui.button("Cancel", "quiet", stop)), stop);
-        }
-
-        @Override
-        public void done() {
-            if (questionSheet != null) {
-                shell.closeSheet(questionSheet);
-                questionSheet = null;
-            }
-        }
-
-        @Override
-        public void failed(String problem, Runnable retry, Runnable stop) {
-            shell.confirm("Questions", problem + "\nThe questions are kept online. Check the internet connection, then "
-                    + "choose Retry.", "Retry", "Back to menu", retry, () -> {
-                        stop.run();
-                        showMenu();
-                    });
-            put((Region) shell.topSheet(), stop);
-        }
-
-        /** However the sheet goes away, nobody waits any more; {@code stop} does nothing once the answer was used. */
-        private void put(Region sheet, Runnable stop) {
-            questionSheet = sheet;
-            sheet.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_CLICKED, e -> {
-                if (e.getTarget() == sheet) {
-                    stop.run();
-                }
-            });
-            sheet.sceneProperty().addListener((o, was, is) -> {
-                if (is == null) {
-                    stop.run();
-                }
-            });
         }
     }
 
@@ -1727,150 +1682,26 @@ public final class SkyboundApp extends Application {
         return online;
     }
 
-    // ---- keyboard ------------------------------------------------------------------------------------------------
+    // ---- small helpers of the sheets -----------------------------------------------------------------------------------
 
-    private void key(KeyEvent e) {
-        KeyCode k = e.getCode();
-        if (opening.isPlaying()) {
-            // any key ends the opening; Alt, Ctrl and the like alone don't, so switching windows doesn't
-            if (!k.isModifierKey()) {
-                opening.skip();
-            }
-            e.consume();
-            return;
-        }
-        if (k == KeyCode.F11) {
-            changeFullScreen();
-            e.consume();
-            return;
-        }
-        if (k == KeyCode.F3) {
-            gameScreen.toggleFps();
-            e.consume();
-            return;
-        }
-        if (k == KeyCode.D && e.isControlDown() && e.isShiftDown()) {
-            if (measuring || !reception.isNobody()) { // first say who is playing
-                openDemoDirector();
-            }
-            e.consume();
-            return;
-        }
-        if (online.isWriting()) {
-            return; // Esc there only leaves the chat's line
-        }
-        if (shell.hasSheet()) {
-            if (k == KeyCode.ESCAPE) {
-                var top = shell.topSheet();
-                boolean last = shell.isLastSheet();
-                shell.closeSheet(top);
-                if (top == questionSheet) {
-                    questions.stop();
-                }
-                if (last || top == pauseSheet) {
-                    director.setPaused(false);
-                }
-                e.consume();
-            }
-            return;
-        }
-        if (k == KeyCode.ESCAPE && shell.current() == storeScreen) {
-            storeScreen.stop();
-            showMenu();
-            e.consume();
-            return;
-        }
-        if (k == KeyCode.ESCAPE && shell.current() == reception.welcome()) {
-            reception.welcome().back();
-            e.consume();
-            return;
-        }
-        if (k == KeyCode.ESCAPE && (shell.current() == play || shell.current() == setup)) {
-            if (shell.current() == play) {
-                play.back();
-            } else {
-                setup.back();
-            }
-            e.consume();
-            return;
-        }
-        if (chronicle != null && shell.current() == chronicle.view()) {
-            if (chronicle.key(k)) {
-                e.consume();
-            }
-            return;
-        }
-        if (shell.current() != gameScreen || director.flow() == null) {
-            return;
-        }
-        if (theatre != null && theatre.isAsking()) {
-            // the fork's own buttons take the keys; Esc closes it
-            if (k == KeyCode.ESCAPE) {
-                theatre.leaveFork();
-                e.consume();
-            }
-            return;
-        }
-        if (javafx.scene.control.TextInputControl.class.isInstance(scene.getFocusOwner())) {
-            return;
-        }
-        switch (GameKey.of(k)) {
-            case PAUSE -> {
-                showPause();
-                e.consume();
-            }
-            case CONFIRM -> {
-                if (gameScreen.board().isAnimating() || gameScreen.hasScene()) {
-                    director.skip();
-                } else {
-                    director.primaryKey();
-                }
-                e.consume();
-            }
-            case NEXT_PIECE -> {
-                gameScreen.board().focusNext(e.isShiftDown() ? -1 : 1);
-                e.consume();
-            }
-            case PREVIOUS_PIECE -> {
-                gameScreen.board().focusNext(-1);
-                e.consume();
-            }
-            case VISION -> {
-                director.toggleVision();
-                e.consume();
-            }
-            case CHAT -> {
-                if (online.write()) {
-                    e.consume();
-                }
-            }
-            case HELP -> {
-                gameScreen.help();
-                e.consume();
-            }
-            case FLAT_BOARD -> {
-                changeView();
-                e.consume();
-            }
-            case FIRST_VIEW -> {
-                gameScreen.board().resetView();
-                e.consume();
-            }
-            case SPEED -> {
-                faster();
-                e.consume();
-            }
-            case SKIP -> {
-                director.skip();
-                e.consume();
-            }
-            case ANSWER -> {
-                if (gameScreen.answerKey(GameKey.answer(k))) {
-                    e.consume();
-                }
-            }
-            case NONE -> {
-            }
+    StoreScreen store() {
+        return storeScreen;
+    }
+
+    /** Whether this run only measures or takes pictures, so nothing a player has is touched. */
+    boolean isMeasuring() {
+        return measuring;
+    }
+
+    /** Whether {@code sheet} is the pause menu. */
+    boolean isPause(Object sheet) {
+        return sheet == pauseSheet;
+    }
+
+    /** Nobody waits for the questions any more when their sheet {@code sheet} was closed. */
+    void stopLoading(Object sheet) {
+        if (questionSheets.isOpen(sheet)) {
+            questions.stop();
         }
     }
 
