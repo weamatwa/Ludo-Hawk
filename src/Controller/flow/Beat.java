@@ -63,5 +63,10 @@ public sealed interface Beat {
     record TurnChanged(Player player) implements Beat { }
 
     /** A short message the table should read before play goes on, for example "No move, turn passes". */
-    record Notice(Player player, String text) implements Beat { }
+    record Notice(Player player, String text) implements Beat {
+        /** Whether it only says why the turn goes on to the next player. */
+        public boolean passesTurn() {
+            return text.endsWith("turn passes");
+        }
+    }
 }

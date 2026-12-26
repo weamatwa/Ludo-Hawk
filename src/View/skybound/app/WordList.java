@@ -605,7 +605,10 @@ Back 3 squares|3 משבצות אחורה|3 مربعات للخلف
 Lose a turn|הפסד תור|خسارة دور
 {} = # steps|{1} = {2} צעדים|{1} = {2} خطوات
 {} = 1 step|{1} = צעד אחד|{1} = خطوة واحدة
+{} = # steps, or a piece out|{1} = {2} צעדים, או כלי החוצה|{1} = {2} خطوات، أو إخراج قطعة
+A 6 brings a piece out|6 מוציא כלי מהטירה|الـ6 تُخرج قطعة من القلعة
 Step #|צעדים: {1}|الخطوات: {1}
+Step #, or a piece out|צעדים: {1}, או כלי החוצה|الخطوات: {1}، أو إخراج قطعة
 UltraBoost roll|הטלת UltraBoost|رمية UltraBoost
 This piece flies straight to the finish.|הכלי הזה עף ישר לסיום.|تطير هذه القطعة مباشرة إلى النهاية.
 Pick an opponent's piece. The step die is rolled, and it goes back half the roll, rounded up.|בחרו כלי של יריב. מוטלת קוביית הצעדים, והכלי חוזר חצי מהתוצאה, בעיגול למעלה.|اختر قطعة لخصم. يُرمى نرد الخطوات، وترجع نصف الناتج مقرّبًا للأعلى.
