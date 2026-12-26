@@ -13,15 +13,12 @@ import View.skybound.art.TrailPainter;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.geometry.Point2D;
-import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.StrokeLineCap;
-import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,10 +28,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The board: a static layer (stone, sanctuaries) that is painted only when something about it changes, and a live
@@ -90,14 +89,11 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     /** One option of a fork: the piece, where it would go (null: it stays where it is), its letter, and its weight. */
     public record Choice(Piece piece, Cell to, String letter, boolean strong) { }
 
-    /** One of Hawk Vision's numbers: what it belongs to, the space that needs, and the text. */
-    private record Odds(Point2D at, double clear, String text) { }
-
-    private final List<Odds> odds = new ArrayList<>();
 
     private final ArtKit art;
     private final SoundBank sound;
     private final Supplier<ViewSettings> settings;
+    private final VisionPainter visionPainter;
     private final Canvas base = new Canvas();
     private final Canvas live = new Canvas();
     private final Map<Piece, Sprite> sprites = new LinkedHashMap<>();
@@ -130,10 +126,6 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
     private List<Choice> choices = List.of();
     private double visionAmount;
     private boolean visionNumbers;
-    /** Hawk Vision's three colours: something to capture, a danger, a safe place. */
-    private static final Color GOLD_TONE = Color.web("#F2B632");
-    private static final Color RED_TONE = Color.web("#D1344B");
-    private static final Color GREEN_TONE = Color.web("#2E9E6B");
     /** How much of the hawk shows: it fades in with a new game. */
     private double hawkShown;
     private Consumer<Piece> onChosen = p -> { };
@@ -181,6 +173,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         this.art = art;
         this.sound = sound;
         this.settings = settings;
+        visionPainter = new VisionPainter(settings);
         islandLayer.setMouseTransparent(true);
         getChildren().addAll(islandLayer, base, live);
         if (hawk3d != null) {
@@ -1452,6 +1445,19 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
 
     private int frames;
 
+    /** Every piece as it is drawn now. */
+    private Map<Piece, VisionPainter.Mark> marks() {
+        Map<Piece, VisionPainter.Mark> marks = new LinkedHashMap<>();
+        sprites.forEach((p, s) -> marks.put(p, new VisionPainter.Mark(p, s.x, s.y, radiusOf(s),
+                s.spot != null && s.spot.kind() == Spot.TRACK)));
+        return marks;
+    }
+
+    /** The pieces somebody points at: with the mouse, then with the keyboard, then the chosen one. */
+    private List<Piece> looked() {
+        return Stream.of(hovered, keyboardFocus, selected).filter(Objects::nonNull).toList();
+    }
+
     private void paintLive() {
         GraphicsContext g = live.getGraphicsContext2D();
         g.clearRect(0, 0, live.getWidth(), live.getHeight());
@@ -1512,9 +1518,10 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
             g.setGlobalAlpha(1);
         }
 
-        paintVision(g, pal, cell);
-        paintChoices(g, pal, cell);
-        paintPreview(g, pal, cell);
+        visionPainter.begin(g, pal, layout, now, marks());
+        visionPainter.vision(vision, visionAmount, visionNumbers, current, looked());
+        visionPainter.choices(choices);
+        visionPainter.preview(offers, hovered, selected, keyboardFocus);
 
         if (markAt != null && now < markUntil) {
             double k = 1 - (markUntil - now) / markSeconds;
@@ -1580,7 +1587,7 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
             }
         }
 
-        paintOdds(g, pal, cell);
+        visionPainter.numbers(!choices.isEmpty(), visionAmount);
         paintStrike(g, cell);
         showBurst(cell);
 
@@ -1841,257 +1848,9 @@ public final class BoardCanvas extends Pane implements FrameLoop.Part {
         hawkShown = Ease.approach(hawkShown, 1, dt, 0.12);
     }
 
-    /** The route and landing square of the hovered or selected piece. */
-    private void paintPreview(GraphicsContext g, ArtKit.Palette pal, double cell) {
-        Piece focus = selected != null ? selected : hovered != null && offers.containsKey(hovered) ? hovered
-                : keyboardFocus;
-        if (focus == null || !offers.containsKey(focus)) {
-            // landing squares of every movable piece, quietly
-            for (Preview pv : offers.values()) {
-                if (pv.target() != null) {
-                    ring(g, layout.center(pv.target()), cell * 0.33, pal.gold().deriveColor(0, 1, 1, 0.45),
-                            Math.max(1, cell * 0.03));
-                }
-            }
-            return;
-        }
-        Preview pv = offers.get(focus);
-        Color c = lineColor(focus.getColor(), pal);
-        g.setLineCap(StrokeLineCap.ROUND);
-        int n = pv.path().size();
-        for (int i = 0; i < n - 1; i++) {
-            Point2D p = layout.center(pv.path().get(i));
-            double r = cell * 0.075;
-            double a = 0.35 + 0.5 * (i + 1) / n;
-            g.setFill(c.deriveColor(0, 0.8, 1, a));
-            g.fillOval(p.getX() - r, p.getY() - r, 2 * r, 2 * r);
-        }
-        if (pv.target() != null) {
-            Point2D t = layout.center(pv.target());
-            ring(g, t, cell * 0.4, pal.gold(), Math.max(1.5, cell * 0.055));
-            ring(g, t, cell * 0.3, c.deriveColor(0, 1, 1, 0.8), Math.max(1, cell * 0.03));
-            if (focus == selected) {
-                label(g, t.getX(), t.getY() - cell * 0.72, "move here", pal, cell, 1);
-            }
-        }
-    }
-
-    private void paintVision(GraphicsContext g, ArtKit.Palette pal, double cell) {
-        if (visionAmount < 0.01 || vision == null && visionAmount < 0.02) {
-            return;
-        }
-        VisionView v = vision;
-        if (v == null) {
-            return;
-        }
-        double a = visionAmount;
-        g.setLineCap(StrokeLineCap.ROUND);
-        double dash = (now * cell * 0.6) % (cell * 0.36);
-        Map<Piece, List<VisionView.Reach>> byPiece = new LinkedHashMap<>();
-        for (VisionView.Reach r : v.reach()) {
-            byPiece.computeIfAbsent(r.piece(), k -> new ArrayList<>()).add(r);
-        }
-        Piece focus = hovered != null && byPiece.containsKey(hovered) ? hovered
-                : keyboardFocus != null && byPiece.containsKey(keyboardFocus) ? keyboardFocus
-                : selected != null && byPiece.containsKey(selected) ? selected : null;
-        for (Map.Entry<Piece, List<VisionView.Reach>> e : byPiece.entrySet()) {
-            Sprite s = sprites.get(e.getKey());
-            if (s == null) {
-                continue;
-            }
-            boolean on = e.getKey() == focus;
-            Color c = lineColor(e.getKey().getColor(), pal);
-            for (VisionView.Reach r : e.getValue()) {
-                Point2D to = layout.center(r.cell());
-                if (on) {
-                    // the hovered piece: its flight lines, drawn slowly, with the chance at each landing square
-                    Color tone = tone(r.tone(), c);
-                    g.setStroke(tone.deriveColor(0, 1, 1, 0.9 * a));
-                    g.setLineWidth(Math.max(1, cell * (r.captures() ? 0.05 : 0.03)));
-                    g.setLineDashes(cell * 0.18, cell * 0.18);
-                    g.setLineDashOffset(-dash);
-                    // the line bows away from the board's centre, so it doesn't run through the squares between
-                    Point2D bow = bow(new Point2D(s.x, s.y), to, cell * 0.9);
-                    double mx = bow.getX();
-                    double my = bow.getY();
-                    g.beginPath();
-                    g.moveTo(s.x, s.y);
-                    g.quadraticCurveTo(mx, my, to.getX(), to.getY());
-                    g.stroke();
-                    g.setLineDashes((double[]) null);
-                    ring(g, to, cell * 0.24, tone.deriveColor(0, 1, 1, 0.95 * a), Math.max(1.6, cell * 0.07));
-                    if (visionNumbers) {
-                        odds.add(new Odds(to, cell * 0.36, r.label()));
-                    }
-                } else if (focus == null) {
-                    // everything else stays quiet: a small dot where each piece can land
-                    double rr = cell * (r.tone() == VisionView.Tone.PLAIN ? 0.07 : 0.12);
-                    g.setFill(tone(r.tone(), c).deriveColor(0, 1, 1, 0.85 * a));
-                    g.fillOval(to.getX() - rr, to.getY() - rr, 2 * rr, 2 * rr);
-                }
-            }
-        }
-        for (Map.Entry<Piece, String> e : v.targets().entrySet()) {
-            Sprite s = sprites.get(e.getKey());
-            if (s != null) {
-                // gold, with four marks like a sight, so it is not told by its colour alone
-                double r = radiusOf(s) * 1.45;
-                ring(g, new Point2D(s.x, s.y), r, GOLD_TONE.deriveColor(0, 1, 1, a), Math.max(2, cell * 0.08));
-                for (int i = 0; i < 4; i++) {
-                    double t = Math.PI / 4 + i * Math.PI / 2;
-                    g.strokeLine(s.x + Math.cos(t) * r, s.y + Math.sin(t) * r, s.x + Math.cos(t) * r * 1.3,
-                            s.y + Math.sin(t) * r * 1.3);
-                }
-                if (visionNumbers) {
-                    odds.add(new Odds(new Point2D(s.x, s.y), radiusOf(s) * 1.6, e.getValue()));
-                }
-            }
-        }
-        // the player's own pieces out on the board: red and dashed in danger, a quiet green when safe
-        for (Sprite s : sprites.values()) {
-            if (s.piece.getColor() != current || s.spot == null || s.spot.kind() != Spot.TRACK) {
-                continue;
-            }
-            boolean risk = v.danger().contains(s.piece);
-            if (risk) {
-                g.setLineDashes(cell * 0.13, cell * 0.12);
-            }
-            ring(g, new Point2D(s.x, s.y), radiusOf(s) * 1.4, (risk ? RED_TONE : GREEN_TONE).deriveColor(0, 1, 1, a),
-                    Math.max(1.6, cell * (risk ? 0.08 : 0.045)));
-            g.setLineDashes((double[]) null);
-            String chance = v.threats().get(s.piece);
-            if (visionNumbers && chance != null) {
-                odds.add(new Odds(new Point2D(s.x, s.y), radiusOf(s) * 1.6, chance));
-            }
-        }
-    }
-
-    private static Color tone(VisionView.Tone tone, Color plain) {
-        return switch (tone) {
-            case CAPTURE -> GOLD_TONE;
-            case DANGER -> RED_TONE;
-            case SAFE -> GREEN_TONE;
-            case PLAIN -> plain;
-        };
-    }
-
-    /** The options of a fork: a flight line from each piece to its square, the selected one bright and moving. */
-    private void paintChoices(GraphicsContext g, ArtKit.Palette pal, double cell) {
-        for (Choice c : choices) {
-            Sprite s = sprites.get(c.piece());
-            if (s == null) {
-                continue;
-            }
-            Color bright = settings.get().mode() == ArtKit.Mode.NIGHT ? pal.gold() : pal.text(); // seen on either board
-            Color line = bright;
-            if (!c.strong()) {
-                // only its letter, on the square it leads to: one path at a time is easy to read
-                odds.add(new Odds(c.to() == null ? new Point2D(s.x, s.y) : layout.center(c.to()), cell * 0.42,
-                        c.letter()));
-                continue;
-            }
-            ring(g, new Point2D(s.x, s.y), radiusOf(s) * 1.35, line, Math.max(1.4, cell * 0.07));
-            Point2D to = new Point2D(s.x, s.y);
-            if (c.to() != null) {
-                to = layout.center(c.to());
-                Point2D bow = bow(new Point2D(s.x, s.y), to, cell * 0.9);
-                g.setLineCap(StrokeLineCap.ROUND);
-                g.setStroke(line);
-                g.setLineWidth(Math.max(1.4, cell * 0.075));
-                g.setLineDashes(cell * 0.18, cell * 0.18);
-                g.setLineDashOffset(!settings.get().reducedMotion() ? -(now * cell * 0.6) % (cell * 0.36)
-                        : 0);
-                g.beginPath();
-                g.moveTo(s.x, s.y);
-                g.quadraticCurveTo(bow.getX(), bow.getY(), to.getX(), to.getY());
-                g.stroke();
-                g.setLineDashes((double[]) null);
-                ring(g, to, cell * 0.3, line, Math.max(1.4, cell * 0.07));
-            }
-            odds.add(new Odds(to, cell * 0.42, c.letter()));
-        }
-    }
-
-    /** Hawk Vision's numbers, drawn over the pieces, each in the clearest place next to its square. */
-    private void paintOdds(GraphicsContext g, ArtKit.Palette pal, double cell) {
-        if (odds.isEmpty()) {
-            return;
-        }
-        double letters = choices.isEmpty() ? cell : Math.max(cell * 1.5, 56); // a fork's letters are read from afar
-        double size = labelSize(letters);
-        List<LabelPlacer.Request> requests = new ArrayList<>();
-        List<LabelPlacer.Box> obstacles = new ArrayList<>();
-        for (Odds o : odds) {
-            requests.add(new LabelPlacer.Request(o.at().getX(), o.at().getY(), labelWidth(o.text(), size),
-                    size * 1.55, o.clear()));
-            obstacles.add(new LabelPlacer.Box(o.at().getX(), o.at().getY(), cell * 0.6, cell * 0.6));
-        }
-        for (Sprite s : sprites.values()) {
-            double d = radiusOf(s) * 2.1;
-            obstacles.add(new LabelPlacer.Box(s.x, s.y, d, d));
-        }
-        double side = layout.size() + cell * 1.3;
-        LabelPlacer.Box area = new LabelPlacer.Box(layout.x() + layout.size() / 2, layout.y() + layout.size() / 2,
-                side, side);
-        List<LabelPlacer.Box> boxes = LabelPlacer.place(requests, obstacles, area);
-        for (int i = 0; i < boxes.size(); i++) {
-            label(g, boxes.get(i).x(), boxes.get(i).y(), odds.get(i).text(), pal, letters,
-                    choices.isEmpty() ? visionAmount : 1);
-        }
-        odds.clear();
-    }
-
-    /** The bend point of a flight line: beside its middle, on the side away from the board's centre. */
-    private Point2D bow(Point2D from, Point2D to, double amount) {
-        Point2D mid = from.midpoint(to);
-        Point2D d = to.subtract(from);
-        if (d.magnitude() < 1e-6) {
-            return mid;
-        }
-        Point2D n = new Point2D(-d.getY(), d.getX()).normalize();
-        Point2D out = mid.subtract(layout.x() + layout.size() / 2, layout.y() + layout.size() / 2);
-        return mid.add(n.multiply(n.dotProduct(out) < 0 ? -amount : amount));
-    }
-
-    /** A player's colour for thin lines: lighter at night, so it stands out from the dark stone. */
-    private Color lineColor(PlayerColor color, ArtKit.Palette pal) {
-        Color c = pal.player(color);
-        return settings.get().mode() == ArtKit.Mode.NIGHT ? c.interpolate(Color.WHITE, 0.5) : c;
-    }
-
     private static void ring(GraphicsContext g, Point2D c, double r, Color color, double width) {
         g.setStroke(color);
         g.setLineWidth(width);
         g.strokeOval(c.getX() - r, c.getY() - r, 2 * r, 2 * r);
-    }
-
-    private static double labelSize(double cell) {
-        return Math.max(11, cell * 0.27);
-    }
-
-    private static double labelWidth(String text, double size) {
-        return text.length() * size * 0.56 + size * 0.9;
-    }
-
-    /** A small frosted label. */
-    private void label(GraphicsContext g, double x, double y, String text, ArtKit.Palette pal, double cell, double a) {
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        double size = labelSize(cell);
-        g.setFont(pal.uiStrong(size));
-        double w = labelWidth(text, size);
-        double h = size * 1.55;
-        g.setGlobalAlpha(a);
-        g.setFill(pal.glass());
-        g.fillRoundRect(x - w / 2, y - h / 2, w, h, h, h);
-        g.setStroke(pal.gold().deriveColor(0, 1, 1, 0.6));
-        g.setLineWidth(1);
-        g.strokeRoundRect(x - w / 2, y - h / 2, w, h, h, h);
-        g.setFill(pal.text());
-        g.setTextAlign(TextAlignment.CENTER);
-        g.setTextBaseline(VPos.CENTER);
-        g.fillText(Words.t(text), x, y);
-        g.setGlobalAlpha(1);
     }
 }
