@@ -2,6 +2,7 @@ package View.skybound.art;
 
 import Model.Board;
 import Model.Cell;
+import Model.Difficulty;
 import Model.PlayerColor;
 import Model.Square;
 import Model.SquareType;
@@ -181,6 +182,20 @@ final class BoardPainter {
         return gradient(.1, 0, .7, 1, c.interpolate(WHITE, .22), c, c.interpolate(DARK, .22));
     }
 
+    /** The colour of a question square: green for easy, yellow for medium, red for hard (FR-28). */
+    static Color levelColor(Difficulty level) {
+        return switch (level) {
+            case EASY -> hex("2E9E57");
+            case MEDIUM -> hex("F2C230");
+            case HARD -> hex("C62F2F");
+        };
+    }
+
+    /** One, two or three dots under the "?", so the level can be read without its colour (NFR-08). */
+    static int levelDots(Difficulty level) {
+        return level.ordinal() + 1;
+    }
+
     /** A coloured stone let into the tile: it says from afar what the square is. */
     private void inlay(GraphicsContext g, Paint stone, Color edge) {
         g.setFill(fade(DARK, .3));
@@ -211,13 +226,17 @@ final class BoardPainter {
             g.restore();
         }
         case QUESTION -> {
-            inlay(g, art.night ? gradient(0, 0, .5, 1, hex("DCE7F7"), hex("A6BCDD"))
-                    : gradient(0, 0, .5, 1, hex("35527A"), INK), GOLD);
-            g.setFill(art.night ? INK : CREAM);
+            Difficulty level = sq.getQuestionLevel();
+            inlay(g, gem(levelColor(level)), GOLD);
+            g.setFill(level == Difficulty.MEDIUM ? INK : CREAM);
             g.setTextAlign(TextAlignment.CENTER);
             g.setTextBaseline(VPos.CENTER);
-            g.setFont(art.display(38));
-            g.fillText("?", 0, -2);
+            g.setFont(art.display(33));
+            g.fillText("?", 0, -6);
+            int dots = levelDots(level);
+            for (int i = 0; i < dots; i++) {
+                g.fillOval((i - (dots - 1) / 2.) * 9 - 2.6, 11.4, 5.2, 5.2);
+            }
         }
         case PROTECTED -> {
             inlay(g, art.night ? gradient(0, 0, .5, 1, hex("2C3F63"), hex("1B2A47"))
