@@ -32,6 +32,7 @@ folders are under `src/`.
 | **Save and continue.** Leaving a game asks whether to save it. It goes on later from the same place. | In a game: Main menu or Exit game. Then: Continue | `Controller/record/SaveFile.java` |
 | **Step Away.** The Owl plays for you until you come back, and then you read what happened. Not in Ranked. | In a game: Esc > Step Away | `Analysis/progress/AwayStory.java` |
 | **Turn clock and game speed.** A limit of 30 or 60 seconds, and speed x1, x2 or x3. | Settings > Playing. Speed also with the key F | `Controller/skybound` |
+| **One press moves a piece.** Pointing at a piece shows where it lands, and one press moves it. | Any game. Settings > Playing brings back two presses | `PawnPress.java` in `View/skybound/app` |
 | **Practice.** The questions a player got wrong, until they are known. | Practice | `Analysis/academy` |
 | **Hawk's Insight.** After a person answers one of the 40 built-in questions, the game explains the right answer and names the lecture and slides. | Answer a question in a game | `Analysis/academy/Insight.java`, text in `docs/questions/insights.md` |
 
@@ -42,6 +43,11 @@ folders are under `src/`.
 | **3D board** of marble above the clouds, with four floating islands. Drag to turn it, use the wheel to zoom. | Any game. B changes between flat and 3D, C goes back to the first view | `View/skybound/app`, `View/skybound/art` |
 | **3D pieces and dice.** Each player has a sign as well as a colour: diamond, triangle, circle, square. | Any game | `Pawn3D.java`, `DiceStage3D.java` in `View/skybound/app` |
 | **The Hawk Dive and the Hawk Cam.** A hawk takes the captured piece. For a revenge, or a piece that was close to home, the camera flies with the hawk. | Ctrl+Shift+D > The Hawk Dive, The Hawk Cam | `HawkStage3D.java`, `HawkCam.java` in `View/skybound/app` |
+| **The riders.** Every colour has a bird with its own face: peacock, hoopoe, kingfisher and cardinal. It reacts to the game. | New Game screen, and the players' list in a game | `View/skybound/art/rider`, `RiderFace.java` in `View/skybound/app` |
+| **Sky Draw.** The players' birds and their dice show who starts. | At the start of a new game. Settings > Playing > Short scenes turns this one, the Strike Cut-in and the podium off | `SkyDraw.java` in `View/skybound/app` |
+| **Strike Cut-in.** The two birds of a capture meet before the hawk dives. | Any capture in a game | `StrikeCutIn.java` in `View/skybound/app` |
+| **The hawk in the middle.** It sits in the middle of the board and reacts, and the pieces that are home gather around it. | Any game | `HawkActor.java` in `View/skybound/app` |
+| **Sky Podium.** At the end every bird stands on an island as high as its place. | After a game | `SkyPodium.java` in `View/skybound/app` |
 | **Opening flight** to the menu. Any key skips it. | When the game starts. Settings > Sound > Opening flight turns it off | `Opening.java`, `AscentView.java` in `View/skybound/app` |
 | **Day and night**, and a sky that follows the race from morning to gold. | Settings > Look > Theme | `Daylight.java` in `View/skybound/app` |
 | **Sound and music made in code**, without audio files. | Settings > Sound | `SoundBank.java`, `CalmMusic.java`, `HawkVoice.java` in `View/skybound/app` |
