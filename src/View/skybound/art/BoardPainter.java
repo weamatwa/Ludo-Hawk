@@ -212,7 +212,16 @@ final class BoardPainter {
         switch (sq.getType()) {
         case START -> {
             inlay(g, gem(art.player(sq.getOwner())), GOLD);
-            art.paintEmblem(g, sq.getOwner(), 0, -.5, 18);
+            // the "#" of the assignment, with the owner's sign beside it for players who can't tell the colours apart
+            g.setFill(CREAM);
+            g.setTextAlign(TextAlignment.CENTER);
+            g.setTextBaseline(VPos.CENTER);
+            g.setFont(art.uiStrong(31));
+            g.fillText("#", -7.5, -2);
+            g.save();
+            g.translate(11, 0);
+            mark(g, sq.getOwner(), 6.5, CREAM);
+            g.restore();
         }
         case ARROW -> {
             Color p = art.player(sq.getOwner());
