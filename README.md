@@ -3,7 +3,18 @@
 Ludo, built for the Software Engineering and Software Quality Assurance course at the University of Haifa.
 Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 
+<p align="center"><img src="src/View/skybound/art/logo/icon128.png" alt="The HAWK logo" width="96"></p>
+
+HAWK is Ludo on a floating board above the clouds, with questions about software quality on the way home. Play with
+friends, against computer players or online.
+
+![A hawk carries a captured piece away, seen by the Hawk Cam](docs/readme/hawk_cam.gif)
+
 ## Play
+
+1. Install Java 19 or newer.
+2. From GitHub, run `build_skybound.bat` first (needs a JDK). The folder we submitted is already built.
+3. Start the game:
 
 Double-click **`LudoHawk-Skybound.jar`**, or `Play HAWK.bat` if the folder has a Hebrew name. The one jar is the whole
 game, with everything it needs inside. Where the 3D screens can't run, it says why and opens the classic ones.
@@ -15,7 +26,16 @@ game, with everything it needs inside. Where the 3D screens can't run, it says w
 | a computer JavaFX can't start on | the classic screens, with the same rules |
 | no Java | a message that says where to get it |
 
-Medium and hard games also need the internet and `supabase.properties` next to the jar, see below.
+The questions come from our online database. Without the internet the game uses saved or built-in ones.
+
+## A look at the game
+
+| | |
+|---|---|
+| ![The 3D board in a medium game](docs/readme/board.jpg) **The board.** Turn it, zoom it, or make it flat. | ![Hawk Vision shows a possible capture](docs/readme/hawk_vision.jpg) **Hawk Vision.** See what you can capture and what is in danger. |
+| ![A question with four answers](docs/readme/question.jpg) **Questions.** A right answer moves your piece forward, a wrong one back. | ![Two choices compared in a replay](docs/readme/what_if.jpg) **What if?** See how another move would have changed your chance to win. |
+| ![A finished game drawn as ribbons in the sky](docs/readme/sky_chronicle.jpg) **Sky Chronicle.** The whole game as a race in the sky. | ![Setting up a 2v2 game](docs/readme/modes.jpg) **Ways to play.** Classic, 2v2, Knockout, Quick and Ranked. |
+| ![The board at night](docs/readme/night.jpg) **Night.** Day and night looks. | ![The classic screens](docs/acceptance/screenshots/04_game_four_players.png) **The classic screens.** The same rules in Swing. |
 
 ## One model, two views
 
@@ -134,7 +154,7 @@ warning stays on the screen.
 
 ## Running it
 
-`supabase.properties` isn't in the repository, so after a fresh clone only easy games start. For medium and hard games,
+`supabase.properties` isn't in the repository, so a fresh clone plays with the 40 built-in questions and has no admin login. For the online questions,
 copy `supabase.properties.example` to `supabase.properties` next to the jar and fill in the project's address and
 publishable key (ask the team, or use your own project: `supabase/README.md`). The submitted folder already has it.
 
