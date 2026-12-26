@@ -268,7 +268,7 @@ class RoomTest {
         until(() -> a.ranks.equals(List.of(4, 7, 2)) && b.ranks.equals(a.ranks));
         assertEquals(List.of(4, 7, 2), room.ranks());
         a.room.setRank(8);
-        room.setRank(3);
+        screen.execute(() -> room.setRank(3)); // where the game calls it: a room belongs to its screen's thread
         until(() -> b.ranks.equals(List.of(3, 8, 2)));
         a.room.close();
         until(() -> b.ranks.equals(List.of(3, 2)));
