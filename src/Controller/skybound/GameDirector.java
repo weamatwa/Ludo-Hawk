@@ -642,6 +642,7 @@ public final class GameDirector implements Stage {
             String line = nameOf(c.by().getColor()) + " captured " + nameOf(c.captured().getColor());
             screen.setHint("The hawk dives…");
             Runnable after = () -> {
+                screen.stepBack(false);
                 screen.setHint("");
                 screen.setLastEvent(line);
                 screen.react(c.by().getColor(), Mood.PROUD);
@@ -655,7 +656,10 @@ public final class GameDirector implements Stage {
                         + " strikes back at " + nameOf(taken), after);
                 case BIG -> board.hawkCam(c.captured(), c.by(), c.at(), "So close to home", nameOf(c.by().getColor())
                         + " takes " + nameOf(taken) + "'s piece", after);
-                default -> cutIn(c.by().getColor(), taken, () -> board.hawkDive(c.captured(), c.by(), c.at(), after));
+                default -> cutIn(c.by().getColor(), taken, () -> {
+                    screen.stepBack(true);
+                    board.hawkDive(c.captured(), c.by(), c.at(), after);
+                });
             }
         } else if (beat instanceof Beat.Answer a) {
             onAsked.accept(null);

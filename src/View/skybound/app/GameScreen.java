@@ -10,7 +10,10 @@ import Model.PlayerColor;
 import Model.Question;
 import View.skybound.art.rider.Mood;
 import View.skybound.art.ArtKit;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
@@ -653,12 +656,15 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         double by = (h - bottomReserve - side) / 2;
         board.resizeRelocate(0, 0, w, h);
         board.setBoardRect(bx, by, side);
+        boardRight = bx + side * NEAR_CORNER;
 
         double left = Math.max(16, (bx - colW) / 2);
         layoutTitles(colW, by + side * 0.08);
-        playersBox.resizeRelocate(left, by + side * 0.08, colW, playersBox.prefHeight(colW));
-
         double tipH = tipCard.prefHeight(colW);
+        double listH = playersBox.prefHeight(colW);
+        playersBox.resizeRelocate(left, tipCard.isVisible()
+                ? listTop(by + side * 0.08, listH, h - bottomReserve - tipH - 14) : by + side * 0.08, colW, listH);
+
         tipCard.resizeRelocate(left, Math.min(playersBox.getLayoutY() + playersBox.prefHeight(colW) + 18,
                 h - bottomReserve - tipH - 14), colW, tipH);
 
@@ -922,6 +928,26 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         breakdown.setText(castleText(roll, onlyFromCastle));
     }
 
+    /** How far the near right corner of the 3D board reaches, in board widths from its left edge, with a small gap. */
+    static final double NEAR_CORNER = 1.095;
+    /** The space between a news card and the edge of the window. */
+    static final double NEWS_EDGE = 12;
+    private double boardRight;
+
+    /** How much of the turn card shows while the hawk dives: the board comes closer then, and is under it. */
+    static final double STEPPED_BACK = .12;
+
+    /** Fades what stands to the right of the board, so nothing covers a capture, and brings it back after. */
+    public void stepBack(boolean away) {
+        double to = away ? STEPPED_BACK : 1; // the dice and the advice button follow these by themselves
+        Timeline fade = new Timeline();
+        for (javafx.scene.Node n : List.of(turnCard, visionButton, visionLine, visionInfo)) {
+            fade.getKeyFrames().add(new KeyFrame(Duration.seconds(settings.get().dur(.25)),
+                    new KeyValue(n.opacityProperty(), to)));
+        }
+        fade.play();
+    }
+
     /** Ends the dice roll at once (skip). */
     public void skipDice() {
         if (rollStart >= 0) {
@@ -941,6 +967,24 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         PauseTransition p = new PauseTransition(Duration.seconds(settings.get().dur(seconds)));
         p.setOnFinished(e -> done.run());
         p.play();
+    }
+
+    /**
+     * How wide a news card may be so that it stands beside the board. The near corner of the 3D board reaches out under
+     * the turn card, so on a small window the card is a little narrower than the turn card, but never under 4/5 of it.
+     */
+    static double newsWidth(double window, double boardRight, double turnCardWidth) {
+        return Math.max(turnCardWidth * .8, Math.min(turnCardWidth, window - NEWS_EDGE - boardRight));
+    }
+
+    /** Where the list of players begins: a little higher than usual when the tip below would cover its last player. */
+    static double listTop(double usual, double listHeight, double tipTop) {
+        return Math.max(NEWS_EDGE, Math.min(usual, tipTop - 18 - listHeight));
+    }
+
+    /** Where a news card begins: under the turn card, or higher when its whole text would not fit there. */
+    static double newsTop(double window, double under, double cardHeight) {
+        return Math.max(NEWS_EDGE, Math.min(under, window - NEWS_EDGE - cardHeight));
     }
 
     /**
@@ -969,12 +1013,16 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         card.setMouseTransparent(true);
         overlay.getChildren().add(card);
         StackPane.setAlignment(card, Pos.TOP_LEFT);
-        double cardX = turnCard.getLayoutX();
-        double cardW = turnCard.getWidth();
+        double cardW = newsWidth(getWidth(), boardRight, turnCard.getWidth());
+        double cardX = Math.max(turnCard.getLayoutX(), getWidth() - NEWS_EDGE - cardW);
         card.setMaxWidth(cardW);
         card.setPrefWidth(cardW);
         // a margin, not a translation: the entrance animation moves translateY
-        StackPane.setMargin(card, new Insets(visionLine.getLayoutY() + visionLine.getHeight() + 18, 0, 0, cardX));
+        card.applyCss(); // the fonts decide how high the text is
+        double cardH = card.prefHeight(cardW);
+        card.setMinHeight(cardH);
+        double under = visionLine.getLayoutY() + visionLine.getHeight() + 18;
+        StackPane.setMargin(card, new Insets(newsTop(getHeight(), under, cardH), 0, 0, cardX));
         Ui.enter(card, settings.get(), 14);
         PauseTransition p = new PauseTransition(Duration.seconds(settings.get().dur(seconds)));
         p.setOnFinished(e -> Ui.exit(card, settings.get(), () -> {
