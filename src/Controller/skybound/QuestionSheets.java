@@ -8,17 +8,15 @@ import javafx.scene.layout.Region;
 
 import java.util.function.Supplier;
 
-/** The waiting and the failure of {@link QuestionDesk}, as sheets like every other. */
+/** The waiting of {@link QuestionDesk}, as a sheet like every other. */
 final class QuestionSheets implements QuestionDesk.Screen {
 
     private final Supplier<SkyboundShell> shell;
-    private final Runnable menu;
-    /** The sheet that waits for the questions or says why there are none, or null. */
+    /** The sheet that waits for the questions, or null. */
     private Region open;
 
-    QuestionSheets(Supplier<SkyboundShell> shell, Runnable menu) {
+    QuestionSheets(Supplier<SkyboundShell> shell) {
         this.shell = shell;
-        this.menu = menu;
     }
 
     /** Whether {@code sheet} is the one of the questions. */
@@ -38,16 +36,6 @@ final class QuestionSheets implements QuestionDesk.Screen {
             shell.get().closeSheet(open);
             open = null;
         }
-    }
-
-    @Override
-    public void failed(String problem, Runnable retry, Runnable stop) {
-        shell.get().confirm("Questions", problem + "\nThe questions are kept online. Check the internet connection, then "
-                + "choose Retry.", "Retry", "Back to menu", retry, () -> {
-                    stop.run();
-                    menu.run();
-                });
-        put((Region) shell.get().topSheet(), stop);
     }
 
     /** However the sheet goes away, nobody waits any more; {@code stop} does nothing once the answer was used. */

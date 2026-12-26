@@ -29,6 +29,7 @@ import Controller.record.ScriptedRandom;
 import Controller.record.TableSetup;
 import Model.Difficulty;
 import Model.Game;
+import Model.GameQuestions;
 import Model.GameResult;
 import Model.GameSetup;
 import Model.HistoryFile;
@@ -124,7 +125,7 @@ public final class SkyboundApp extends Application {
     private List<String> playedBy = List.of();
     private Reception reception;
     private QuestionDesk questions;
-    private final QuestionSheets questionSheets = new QuestionSheets(this::shell, this::showMenu);
+    private final QuestionSheets questionSheets = new QuestionSheets(this::shell);
     /** Whose people were signed in when the match began: only they are paid, ranked and given trophies. */
     private Set<PlayerColor> counted = Set.of();
     private WalletStore walletStore;
@@ -200,7 +201,8 @@ public final class SkyboundApp extends Application {
         careerStore = new CareerStore(dataDir.resolve("skybound_leagues.txt"));
         careers = measuring ? new Careers() : careerStore.load();
         SessionBank bank = SessionBank.of(flags, this::ownFolder, SessionBank::online);
-        questions = new QuestionDesk(bank.store(), questionSheets, QuestionDesk::inBackground,
+        questions = new QuestionDesk(new GameQuestions(bank.store(), dataDir.resolve(GameQuestions.COPY_NAME)),
+                questionSheets, QuestionDesk::inBackground,
                 Platform::runLater);
         reception = new Reception(this, shell, art, () -> settings, dataDir, measuring, bank);
         setup.setRanks(this::rankText);

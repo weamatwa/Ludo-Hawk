@@ -462,7 +462,7 @@ public class GamePanel extends JPanel {
      * isn't mistaken for an empty question bank.
      */
     public void showQuestionFileWarning(String message) {
-        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message, "Question file",
+        JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), message, "Questions",
                 JOptionPane.WARNING_MESSAGE);
     }
 

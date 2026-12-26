@@ -179,8 +179,8 @@ Question file|קובץ השאלות|ملف الأسئلة
 Question squares may ask nothing in this game.|ייתכן שמשבצות השאלה לא ישאלו דבר במשחק זה.|قد لا تسأل مربعات الأسئلة شيئًا في هذه اللعبة.
 Back to menu|חזרה לתפריט|العودة إلى القائمة
 Loading the questions…|השאלות נטענות…|جارٍ تحميل الأسئلة…
-Retry|ניסיון חוזר|إعادة المحاولة
-The questions are kept online. Check the internet connection, then choose Retry.|השאלות נשמרות ברשת. בדקו את החיבור לאינטרנט ובחרו ״ניסיון חוזר״.|الأسئلة محفوظة على الإنترنت. تحقّق من الاتصال ثم اختر «إعادة المحاولة».
+The questions last saved on this computer are used instead.|במקומן ישמשו השאלות שנשמרו לאחרונה במחשב הזה.|ستُستخدم بدلًا منها آخر أسئلة حُفظت على هذا الحاسوب.
+The questions built into the game are used instead.|במקומן ישמשו השאלות המובנות במשחק.|ستُستخدم بدلًا منها الأسئلة المضمّنة في اللعبة.
 The questions couldn't be loaded.|לא ניתן לטעון את השאלות.|تعذّر تحميل الأسئلة.
 The questions couldn't be loaded: {}.|לא ניתן לטעון את השאלות: {1}.|تعذّر تحميل الأسئلة: {1}.
 the online question database can't be reached; check the internet connection|אין גישה למאגר השאלות ברשת; בדקו את החיבור לאינטרנט|تعذّر الوصول إلى قاعدة الأسئلة على الإنترنت؛ تحقّق من الاتصال

@@ -5,6 +5,7 @@ import Model.BoardFactory;
 import Model.BuiltInQuestions;
 import Model.CsvFileStore;
 import Model.Difficulty;
+import Model.GameQuestions;
 import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionStore;
@@ -15,8 +16,8 @@ import java.util.function.Consumer;
 
 /**
  * Gives games and practice the questions as they are now. The online database is read away from the screen's thread:
- * the player sees that it loads, and when it can't be reached chooses Retry or goes back to the menu. As in the classic
- * screens nothing older and no file is used instead, but a level without question squares (easy) starts at once.
+ * the player sees that it loads. When it can't be reached, the game has the questions of {@link GameQuestions} instead and
+ * says so, as in the classic screens. A level without question squares (easy) starts at once.
  * <p>
  * Everything here is called on the screen's thread. Only one request that a player waits for runs at a time, and one
  * that was given up changes nothing when its answer comes.
@@ -32,16 +33,14 @@ final class QuestionDesk {
 
         /** The answer is here, or nobody waits for it any more. */
         void done();
-
-        /** Shown until the player chooses, or until {@link #done}. */
-        void failed(String problem, Runnable retry, Runnable stop);
     }
 
     private final QuestionStore store;
+    private final GameQuestions source;
     private final Screen screen;
     private final Executor loader;
     private final Executor onScreen;
-    /** What was read last in this run, or null; only for counts and titles, never for a new game that asks. */
+    /** What was read last from the online database in this run, or null; only for counts and titles, never for a new game that asks. */
     private List<Question> known;
     private boolean waiting;
     private boolean refreshing;
@@ -49,8 +48,9 @@ final class QuestionDesk {
     private int turn;
 
     /** @param loader where the database is read; {@code onScreen} brings the answer back to the screen's thread */
-    QuestionDesk(QuestionStore store, Screen screen, Executor loader, Executor onScreen) {
-        this.store = store;
+    QuestionDesk(GameQuestions source, Screen screen, Executor loader, Executor onScreen) {
+        this.source = source;
+        this.store = source.store();
         this.screen = screen;
         this.loader = loader;
         this.onScreen = onScreen;
@@ -67,32 +67,32 @@ final class QuestionDesk {
         return store.isOnline();
     }
 
-    /** Whether a player waits for questions, or still has to choose after a failure. */
+    /** Whether a player waits for questions. */
     boolean isWaiting() {
         return waiting;
     }
 
-    /** The questions for a new game of this level; {@code start} doesn't run when they can't be had. */
+    /** The questions for a new game of this level; {@code start} doesn't run when the player stops waiting. */
     void forGame(Difficulty level, Consumer<Bank> start) {
         if (store.isOnline() && BoardFactory.create(level).getQuestionsPerLevel() == 0) {
             start.accept(new Bank(known == null ? List.of() : known, null));
             return;
         }
-        ask(true, start);
+        ask(start);
     }
 
     /** The questions for practice. */
     void forPractice(Consumer<List<Question>> then) {
-        ask(true, bank -> then.accept(bank.questions()));
+        ask(bank -> then.accept(bank.questions()));
     }
 
-    /** For what works without them too: at once when they were read before, and empty when they can't be read. */
+    /** For what doesn't need them as they are now: at once when they were read before. */
     void ifPossible(Consumer<List<Question>> then) {
         if (store.isOnline() && known != null) {
             then.accept(known);
             return;
         }
-        ask(false, bank -> then.accept(bank.questions()));
+        ask(bank -> then.accept(bank.questions()));
     }
 
     /**
@@ -111,10 +111,10 @@ final class QuestionDesk {
             return;
         }
         refreshing = true;
-        read(rows -> {
+        read(loaded -> {
             refreshing = false;
-            if (rows.error() == null) {
-                then.accept(rows.records());
+            if (!loaded.isOffline()) {
+                then.accept(loaded.rows().records());
             }
         });
     }
@@ -133,52 +133,37 @@ final class QuestionDesk {
         screen.done();
     }
 
-    private void ask(boolean needed, Consumer<Bank> then) {
+    private void ask(Consumer<Bank> then) {
         if (!store.isOnline()) {
             then.accept(readFile());
         } else if (!waiting) {
-            load(needed, then);
+            load(then);
         }
     }
 
-    private void load(boolean needed, Consumer<Bank> then) {
+    private void load(Consumer<Bank> then) {
         int mine = ++turn;
         waiting = true;
         screen.loading(() -> stop(mine));
-        read(rows -> {
+        read(loaded -> {
             if (mine != turn) {
                 return; // given up meanwhile
             }
-            screen.done();
-            int choice = ++turn; // closing the first sheet stops nothing any more
-            if (rows.error() != null && needed) {
-                screen.failed(rows.error(), () -> {
-                    if (choice == turn) {
-                        load(true, then);
-                    }
-                }, () -> stop(choice));
-                return;
-            }
+            turn++; // closing the sheet stops nothing any more
             waiting = false;
-            then.accept(new Bank(rows.records(), rows.error() != null ? null
-                    : AppController.questionDatabaseWarning(rows)));
+            screen.done();
+            then.accept(new Bank(loaded.rows().records(), AppController.questionWarning(loaded)));
         });
     }
 
-    private void read(Consumer<CsvFileStore.Rows<Question>> then) {
+    private void read(Consumer<GameQuestions.Loaded> then) {
         loader.execute(() -> {
-            CsvFileStore.Rows<Question> rows;
-            try {
-                rows = store.load();
-            } catch (RuntimeException e) {
-                rows = new CsvFileStore.Rows<>(List.of(), List.of(), "The questions couldn't be loaded.");
-            }
-            CsvFileStore.Rows<Question> read = rows;
+            GameQuestions.Loaded loaded = source.load();
             onScreen.execute(() -> {
-                if (read.error() == null) {
-                    known = read.records();
+                if (!loaded.isOffline()) {
+                    known = loaded.rows().records();
                 }
-                then.accept(read);
+                then.accept(loaded);
             });
         });
     }

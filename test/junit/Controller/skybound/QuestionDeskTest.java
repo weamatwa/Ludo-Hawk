@@ -3,9 +3,11 @@ package Controller.skybound;
 import Model.BuiltInQuestions;
 import Model.CsvFileStore;
 import Model.Difficulty;
+import Model.GameQuestions;
 import Model.Question;
 import Model.QuestionStore;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,7 +87,6 @@ class QuestionDeskTest {
     private static final class Sheets implements QuestionDesk.Screen {
         private final List<String> shown = new ArrayList<>();
         private Runnable stop;
-        private Runnable retry;
 
         @Override
         public void loading(Runnable stop) {
@@ -97,21 +98,22 @@ class QuestionDeskTest {
         public void done() {
             shown.add("done");
         }
-
-        @Override
-        public void failed(String problem, Runnable retry, Runnable stop) {
-            shown.add(problem);
-            this.retry = retry;
-            this.stop = stop;
-        }
     }
 
     private final Online store = new Online();
     private final Sheets sheets = new Sheets();
     private final Queue<Runnable> background = new ArrayDeque<>();
     private final Queue<Runnable> screen = new ArrayDeque<>();
-    private final QuestionDesk desk = new QuestionDesk(store, sheets, background::add, screen::add);
     private final List<QuestionDesk.Bank> started = new ArrayList<>();
+    @TempDir
+    Path folder;
+    private QuestionDesk desk;
+
+    @BeforeEach
+    void setUp() {
+        desk = new QuestionDesk(new GameQuestions(store, folder.resolve(GameQuestions.COPY_NAME)), sheets,
+                background::add, screen::add);
+    }
 
     /** The database answers the oldest request, and the answer reaches the screen. */
     private void answer() {
@@ -147,31 +149,35 @@ class QuestionDeskTest {
         assertEquals(31, started.get(1).questions().size());
     }
 
-    @Test
-    @DisplayName("without a connection nothing starts, not even with questions read before; Retry tries again")
-    void retry() {
-        desk.forGame(Difficulty.MEDIUM, started::add);
-        answer();
-        started.clear();
+    @ParameterizedTest
+    @ValueSource(strings = {"MEDIUM", "HARD"})
+    @DisplayName("without a connection the game starts with the built-in questions and says so once")
+    void offline(Difficulty level) {
         store.offline = true;
-        desk.forGame(Difficulty.MEDIUM, started::add);
-        Runnable loading = sheets.stop;
-        answer();
-        loading.run(); // the sheet that said it loads has gone only now
-        assertTrue(desk.isWaiting());
-        assertTrue(started.isEmpty());
-        assertEquals("No connection.", sheets.shown.get(sheets.shown.size() - 1));
-        desk.forGame(Difficulty.MEDIUM, started::add);
-        assertTrue(background.isEmpty(), "the player still has to choose");
-        sheets.retry.run();
-        answer();
-        assertTrue(started.isEmpty());
-        store.offline = false;
-        Runnable old = sheets.stop;
-        sheets.retry.run();
-        old.run(); // the first sheet has gone only now
+        desk.forGame(level, started::add);
         answer();
         assertEquals(1, started.size());
+        assertEquals(BuiltInQuestions.all(), started.get(0).questions());
+        assertEquals("No connection.\nThe questions built into the game are used instead.", started.get(0).warning());
+        assertEquals(List.of("loading", "done"), sheets.shown);
+        assertFalse(desk.isWaiting());
+    }
+
+    @Test
+    @DisplayName("questions read before are used without a connection, and the next game with one is online again")
+    void offlineAfterOnline() {
+        store.questions = BuiltInQuestions.all().subList(0, 35);
+        desk.refresh(q -> { }); // the menu's number is enough to have them
+        answer();
+        store.offline = true;
+        desk.forGame(Difficulty.HARD, started::add);
+        answer();
+        assertEquals(store.questions, started.get(0).questions());
+        assertTrue(started.get(0).warning().endsWith("The questions last saved on this computer are used instead."));
+        store.offline = false;
+        desk.forGame(Difficulty.HARD, started::add);
+        answer();
+        assertEquals(new QuestionDesk.Bank(store.questions, null), started.get(1));
     }
 
     @Test
@@ -192,15 +198,14 @@ class QuestionDeskTest {
     }
 
     @Test
-    @DisplayName("Back after a failure ends it, and a Retry after that does nothing")
-    void back() {
+    @DisplayName("a player who cancels while it loads starts nothing, also when there is no connection")
+    void cancelled() {
         store.offline = true;
         desk.forGame(Difficulty.HARD, started::add);
-        answer();
         sheets.stop.run();
         assertFalse(desk.isWaiting());
-        sheets.retry.run();
-        assertTrue(background.isEmpty());
+        answer();
+        assertTrue(started.isEmpty());
     }
 
     @Test
@@ -248,22 +253,22 @@ class QuestionDeskTest {
     }
 
     @Test
-    @DisplayName("practice needs the questions; the progress opens without them too")
+    @DisplayName("practice and the progress work without a connection too, and take the online questions once it is back")
     void practice() {
         store.offline = true;
+        store.questions = BuiltInQuestions.all().subList(0, 35);
         List<List<Question>> got = new ArrayList<>();
         desk.ifPossible(got::add);
         answer();
-        assertEquals(List.of(List.of()), got);
         desk.forPractice(got::add);
         answer();
-        assertEquals(1, got.size());
+        assertEquals(List.of(BuiltInQuestions.all(), BuiltInQuestions.all()), got);
         store.offline = false;
-        sheets.retry.run();
-        answer();
-        assertEquals(BuiltInQuestions.all(), got.get(1));
         desk.ifPossible(got::add);
-        assertEquals(BuiltInQuestions.all(), got.get(2), "the topics are known by now");
+        answer();
+        assertEquals(store.questions, got.get(2), "replacements aren't kept as the known questions");
+        desk.ifPossible(got::add);
+        assertEquals(store.questions, got.get(3), "the topics are known by now");
     }
 
     @ParameterizedTest
@@ -275,7 +280,7 @@ class QuestionDeskTest {
             throw new AssertionError("the online database was opened");
         });
         assertFalse(bank.store().isOnline());
-        QuestionDesk own = new QuestionDesk(bank.store(), sheets, r -> {
+        QuestionDesk own = new QuestionDesk(new GameQuestions(bank.store(), dir.resolve("copy.csv")), sheets, r -> {
             throw new AssertionError("no thread is needed");
         }, Runnable::run);
         own.forGame(Difficulty.HARD, started::add);

@@ -5,6 +5,7 @@ import Model.AdminAuth;
 import Model.BuiltInQuestions;
 import Model.CsvFileStore;
 import Model.Game;
+import Model.GameQuestions;
 import Model.GameResult;
 import Model.HistoryFile;
 import Model.OnlineQuestionBank;
@@ -56,6 +57,8 @@ public class AppController {
     private final HistoryController history;
     private final AdminController admin;
     private final QuestionStore questionBank;
+    /** The same questions for a game, with a replacement for when the online ones can't be read. */
+    private final GameQuestions gameQuestions;
     private Consumer<String> questionFileWarnings = gamePanel::showQuestionFileWarning;
     /** Where history saves run: a thread of their own, so the window never waits for the disk (CR-9). */
     private Executor saveThread = save -> new Thread(save, "history save").start();
@@ -66,7 +69,6 @@ public class AppController {
         t.start();
     };
     private Executor onEventThread = SwingUtilities::invokeLater;
-    private java.util.function.Predicate<String> retryLoad = setup::askRetry;
     private boolean loadingQuestions;
     /** The game on the results screen now; an answer for an older game is not shown over it. */
     private GameResult shownResult;
@@ -104,6 +106,8 @@ public class AppController {
     /** And their own question bank file, so a game's question squares ask from known questions. */
     AppController(HistoryFile historyFile, AdminAuth adminAuth, QuestionStore questionBank) {
         this.questionBank = questionBank;
+        gameQuestions = new GameQuestions(questionBank,
+                historyFile.getPath().toAbsolutePath().resolveSibling(GameQuestions.COPY_NAME));
         history = new HistoryController(historyFile);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setup);
@@ -243,10 +247,9 @@ public class AppController {
 
     /**
      * With the online question database the questions are read away from the event thread, so the window never waits
-     * for the network (team decision of 17.12.2026: questions are online only). Start Game says it is loading. When the
-     * database can't be reached, a game whose board has question squares (medium, hard) doesn't start: the players
-     * choose Retry or Cancel, and no old or local questions are used instead. A board without question squares (easy)
-     * starts anyway, as it never asks a question.
+     * for the network. Start Game says it is loading. When the database can't be reached the game starts with the
+     * questions {@link GameQuestions} has instead, and says so (team decision of 26.12.2026). A board without question
+     * squares (easy) never asks a question, so there is nothing to say.
      */
     private void loadOnline(Game game) {
         if (loadingQuestions) {
@@ -255,13 +258,7 @@ public class AppController {
         loadingQuestions = true;
         setup.setLoading(true);
         Runnable load = () -> {
-            CsvFileStore.Rows<Question> rows;
-            try {
-                rows = questionBank.load();
-            } catch (RuntimeException e) {
-                rows = new CsvFileStore.Rows<>(List.of(), List.of(), "The questions couldn't be loaded.");
-            }
-            CsvFileStore.Rows<Question> loaded = rows;
+            GameQuestions.Loaded loaded = gameQuestions.load();
             onEventThread.execute(() -> questionsLoaded(game, loaded));
         };
         try {
@@ -273,21 +270,19 @@ public class AppController {
         }
     }
 
-    private void questionsLoaded(Game game, CsvFileStore.Rows<Question> rows) {
+    private void questionsLoaded(Game game, GameQuestions.Loaded loaded) {
         loadingQuestions = false;
         setup.setLoading(false);
         if (!frame.isCurrent(SETUP)) {
             return; // the players left the setup screen meanwhile
         }
         boolean asksQuestions = game.getBoard().getQuestionsPerLevel() > 0;
-        if (rows.error() != null && asksQuestions) {
-            if (retryLoad.test(rows.error() + "\n\nThe game needs the questions of the online database to start. "
-                    + "Check the internet connection, then choose Retry.")) {
-                loadOnline(game);
-            }
-            return;
-        }
-        startGame(game, rows, asksQuestions ? questionDatabaseWarning(rows) : null);
+        startGame(game, loaded.rows(), asksQuestions ? questionWarning(loaded) : null);
+    }
+
+    /** What to tell the players about the questions of their game, or null. */
+    public static String questionWarning(GameQuestions.Loaded loaded) {
+        return loaded.isOffline() ? loaded.notice() : questionDatabaseWarning(loaded.rows());
     }
 
     /**
@@ -311,11 +306,10 @@ public class AppController {
         return null;
     }
 
-    /** Replaces the question loader, the event thread and the Retry dialog (used by the tests). */
-    void loadQuestionsOn(Executor loader, Executor eventThread, java.util.function.Predicate<String> retry) {
+    /** Replaces the question loader and the event thread (used by the tests). */
+    void loadQuestionsOn(Executor loader, Executor eventThread) {
         this.questionLoader = loader;
         this.onEventThread = eventThread;
-        this.retryLoad = retry;
     }
 
     boolean isLoadingQuestions() {
