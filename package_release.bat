@@ -64,7 +64,7 @@ echo.
 echo ************************************************************************
 if %SETTINGS%==missing echo WARNING: supabase.properties is missing, so it is NOT in the folder.
 if %SETTINGS%==unfinished echo WARNING: supabase.properties still has REPLACE_ME in it.
-echo Without it medium and hard games can't start and the admin can't log in.
+echo Without it the game only has its built-in questions and the admin can't log in.
 echo Put the finished file next to this script and run it again before you
 echo submit. supabase.properties.example shows what goes into it.
 echo ************************************************************************
@@ -75,7 +75,7 @@ rem and private settings. robocopy returns 8 or more when something failed.
 :copyFolder
 robocopy "%~1" "%OUT%\%~1" /e /r:1 /w:1 /njh /njs /ndl /nfl /np ^
     /xd .git .github .wrangler .temp .branches node_modules "out*" ^
-    /xf *.class src.zip .env .dev.vars supabase.properties "skybound_*" "history.csv*" "questions.csv*" admin.txt "hawk_hunt_*.png" >nul
+    /xf *.class src.zip .env .dev.vars supabase.properties "skybound_*" "history.csv*" "questions.csv*" questions_offline.csv admin.txt "hawk_hunt_*.png" >nul
 if errorlevel 8 (
     echo %~1 couldn't be copied.
     exit /b 1

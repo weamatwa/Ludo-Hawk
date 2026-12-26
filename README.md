@@ -60,9 +60,10 @@ outside the PC's code page (for example a Hebrew folder name on an English Windo
 **Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 19 or newer). It says so if Java is
 missing or too old. On Linux and Mac: `java -jar LudoHawk-Skybound.jar` in the project folder. All the bonuses, and where to see them, are in `docs/bonus/HAWK_bonus.md`.
 
-**Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
-them for every new medium or hard game and can't start one without them (it offers Retry); an easy game has no
-question squares and starts offline too. This is the same in Skybound. `supabase.properties` next to the jars tells both
+**The internet:** the questions are kept online, in the team's Supabase database, and the game reads them for every new
+game. When the database can't be reached, a medium or hard game starts with the questions last saved on this computer, or
+with the 40 built into the game, and says so. This is the same in Skybound. Managing the questions always needs the
+connection. `supabase.properties` next to the jars tells both
 versions where the database is; it holds only the project's publishable key, which is meant to be shipped in an app.
 
 **Admin login** (Manage Questions on the main menu; in Skybound, Questions): username `test`; the password is the one of
@@ -71,6 +72,7 @@ administrator and no registration. After 5 wrong logins in a row, logging in is 
 
 **Files the game creates**, always next to `LudoHawk.jar` (not in the folder Java was started from):
 - `history.csv` - when the first game is finished; one row per finished game
+- `questions_offline.csv` - the last questions of the online database, for playing without the internet
 - Skybound also keeps its own `skybound_*` files, see below
 
 If saving a finished game fails (for example while `history.csv` is open in Excel), the results screen says why and
@@ -91,8 +93,8 @@ Hunt Report after each game, Fork in the Wind ("What if?" in a replay: how every
 
 **Needs:** Java 19 or newer. JavaFX 21 is in `lib/javafx` and is built into the jar.
 
-**Internet:** Skybound uses the same online question bank and the same admin login as the classic game, so starting a
-medium or hard game needs a connection and `supabase.properties` next to the jar. An easy game starts offline too.
+**Internet:** Skybound uses the same online question bank and the same admin login as the classic game, and
+like it goes on with saved or built-in questions when they can't be reached.
 Playing against people in other networks also goes through the internet.
 
 - Build: `build_skybound.bat` (makes `LudoHawk-Skybound.jar`).
@@ -171,7 +173,9 @@ Since 17.12.2026 the questions are kept online, in the table `questions` of the 
 (project `ludo-hawk`). It starts with the 40 questions from the course lectures (13 easy, 14 medium, 13 hard), imported
 by `supabase/seed/questions_seed.sql`; `supabase/seed/questions_seed_40.csv` is the same bank as a backup, in the
 format of iteration 2's `questions.csv`. The game reads the table again for every new game. When the database can't be
-reached, the game says so and offers Retry; it never uses a local file instead. How the database is set up, and how
+reached, the game takes the copy it saved the last time (`questions_offline.csv`) or, without one, its 40 built-in
+questions, says which, and tries the database again for the next game. The copy is only read: nothing in it is ever sent
+to the database. How the database is set up, and how
 to recreate it, is in `supabase/README.md`. The lecture and slide behind each question are listed in
 `docs/questions/question_sources.md`.
 
