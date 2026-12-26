@@ -7,6 +7,8 @@ import Model.Square;
 import Model.SquareType;
 import java.util.Map;
 import java.util.Set;
+import javafx.application.ConditionalFeature;
+import javafx.application.Platform;
 import javafx.geometry.Point2D;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
@@ -149,13 +151,38 @@ final class BoardPainter {
             g.fillRect(0, y, edge, 1);
         }
         g.restore();
-        // the effect is only used while this still canvas is painted
-        g.setEffect(new DropShadow(BlurType.THREE_PASS_BOX, fade(under, art.night ? .5 : .62),
-                Math.min(127, size * .15), .12, size * .012, size * .018));
-        g.setFill(under);
-        g.fillRoundRect(layout.x(), layout.y(), size, size, 20, 20);
-        g.setEffect(null);
+        if (Platform.isSupported(ConditionalFeature.SCENE3D)) {
+            // the effect is only used while this still canvas is painted
+            g.setEffect(new DropShadow(BlurType.THREE_PASS_BOX, fade(under, art.night ? .5 : .62),
+                    Math.min(127, size * .15), .12, size * .012, size * .018));
+            g.setFill(under);
+            g.fillRoundRect(layout.x(), layout.y(), size, size, 20, 20);
+            g.setEffect(null);
+        } else {
+            softShadow(g, under, art.night ? .5 : .62, Math.min(127, size * .15));
+        }
         g.clearRect(layout.x() + 2, layout.y() + 2, size - 4, size - 4); // the islands are shown behind this canvas
+    }
+
+    /**
+     * The same shadow without an effect. Where there is no graphics card, JavaFX puts a canvas's effects in the wrong
+     * place, so it is painted as sheets that lie on each other, the largest and palest first.
+     */
+    private void softShadow(GraphicsContext g, Color color, double opacity, double reach) {
+        double size = layout.size();
+        double below = 0; // the opacity of the sheets painted so far
+        for (double out = reach; out >= 0; out -= 2) {
+            double wanted = shadowAt(out / reach) * opacity;
+            g.setFill(fade(color, (wanted - below) / (1 - below)));
+            g.fillRoundRect(layout.x() + size * .012 - out, layout.y() + size * .018 - out,
+                    size + 2 * out, size + 2 * out, 20 + 2 * out, 20 + 2 * out);
+            below = wanted;
+        }
+    }
+
+    /** How dark a soft shadow is, from 0 at its outer end to .6 at the board's edge. */
+    static double shadowAt(double distance) {
+        return .6 * Math.pow(1 - Math.min(1, distance), 3);
     }
 
     /** Leave the origin at the tile centre for its glyph. The caller restores the transform. */
