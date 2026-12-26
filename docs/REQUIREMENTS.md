@@ -79,12 +79,12 @@ the name is a controller (`src/Controller`) or a screen (`src/View`). Test class
 | FR-40 | One history row per finished game; an unfinished game is not saved | `HistoryFile.save` | `HistoryFileTest`, `HistoryControllerTest`, `AppHistoryFlowTest`, `GameLifecycleTest` |
 | FR-41 | History from the main menu, including earlier runs, with a message when empty | `HistoryController.load`, `HistoryFile.load` | `HistoryScreenTest`, `HistoryScreenFlowTest`, `PostAuditGuiTest$PlainNames` |
 | FR-42 | A failed save shows a message, keeps the result and can be retried without a duplicate row | `AppController.retrySave` | `HistoryControllerTest`, `HistorySaveTest` |
-| FR-43 | Questions management needs the admin username and password; without it no screen and no answers | `AdminAuth.logIn`, `AdminController.requireAdmin` | `AdminFlowTest`, `AdminAuthTest$LoggingIn`, `QuestionManagementTest`, `UsernameTrimTest$AdminLogin` |
+| FR-43 | Questions management needs the admin username and password; without it no screen and no answers | `AdminAuth.logIn`, `SupabaseAdminVerifier`, `AdminController.requireAdmin` | `SupabaseQuestionStoreTest`, `AdminFlowTest`, `AdminAuthTest$LoggingIn`, `QuestionManagementTest`, `UsernameTrimTest$AdminLogin` |
 | FR-44 | The admin sees every question with its level, four answers and the correct one | `AdminController.shownQuestions` | `QuestionManagementTest` |
-| FR-45 | The admin adds a question; one without text, four answers, a correct answer or a valid level isn't saved, with the reason | `QuestionBankFile.add`, `Question.problem` | `QuestionManagementTest`, `QuestionTest`, `QuestionBankFileTest` |
-| FR-46 | The admin edits a question; an invalid edit leaves the original unchanged | `QuestionBankFile.update` | `QuestionManagementTest`, `QuestionBankEditTest` |
-| FR-47 | Delete after confirmation; refused if it leaves fewer than 30 questions or a level empty | `QuestionBankFile.deleteRefusal` | `QuestionManagementTest`, `QuestionBankEditTest` |
-| FR-48 | Changes are saved to the file and used from the next game; leaving management ends the login | `QuestionBankFile.saveAll`, `AdminController.endSession` | `QuestionManagementTest`, `AdminFlowTest`, `QuestionFlowTest` |
+| FR-45 | The admin adds a question; one without text, four answers, a correct answer or a valid level isn't saved, with the reason | `SupabaseQuestionStore.add`, `Question.problem` | `SupabaseQuestionStoreTest`, `OnlineQuestionsTest`, `QuestionManagementTest`, `QuestionTest` |
+| FR-46 | The admin edits a question; an invalid edit leaves the original unchanged | `SupabaseQuestionStore.update` | `SupabaseQuestionStoreTest`, `OnlineQuestionsTest`, `QuestionManagementTest` |
+| FR-47 | Delete after confirmation; refused if it leaves fewer than 30 questions or a level empty | `SupabaseQuestionStore.delete`, `QuestionBankFile.deleteRefusal` | `SupabaseQuestionStoreTest`, `QuestionManagementTest`, `QuestionBankEditTest` |
+| FR-48 | Changes are saved in the online question bank and used from the next game; leaving management ends the login | `SupabaseQuestionStore`, `AdminController.endSession` | `SupabaseQuestionStoreTest`, `OnlineQuestionsTest`, `QuestionManagementTest`, `AdminFlowTest`, `QuestionFlowTest` |
 
 ## Quality
 
@@ -94,7 +94,7 @@ the name is a controller (`src/Controller`) or a screen (`src/View`). Test class
 | NFR-02 | A new board is ready within 3 s of confirming the settings (20 boards per level) | `BoardFactory.create` | `PerformanceTest` |
 | NFR-03 | Four players with 16 pieces, a full question bank, and 1,000 history games shown within 2 s | `CsvFileStore.read` | `CsvFileStoreTest`, `QuestionBankFileTest`, `HistoryScreenTest`, `BigBoardViewTest` |
 | NFR-04 | Bad input, a damaged file or no write access don't crash; a message and back to the last good state | `CsvFileStore.withWriteLock`, `Csv.record` | `HistoryFileTest`, `QuestionBankFileTest`, `QuestionBankEditTest`, `AdminAccountFileTest`, … |
-| NFR-05 | Every admin action is checked in the controller; the password is stored as a salted hash | `AdminController.requireAdmin`, `AdminCredential.derive` | `QuestionManagementTest`, `AdminFlowTest`, `AdminCredentialTest`, `AdminAccountFileTest` |
+| NFR-05 | Every admin action is checked in the controller; the password is never kept in the game: Supabase Auth checks it (in iteration 2 it was a salted hash) | `AdminController.requireAdmin`, `SupabaseAdminVerifier`, `AdminCredential.derive` | `QuestionManagementTest`, `AdminFlowTest`, `AdminCredentialTest`, `AdminAccountFileTest` |
 | NFR-06 | 5 failed logins in a row lock the login for 60 s; the message doesn't say which field was wrong | `AdminAuth.locked` | `AdminAuthTest$Lockout`, `AdminAuthTest$LoggingIn`, `AdminFlowTest` |
 | NFR-07 | The whole board shows clearly at 1366×768 and above, nothing cut off | `BoardView`, `GamePanel` | `BigBoardViewTest` + by hand |
 | NFR-08 | The current player is shown by name and colour; square types also have a symbol; every error says how to fix it | `BoardView`, `PlayerRow` | `BigBoardViewTest`, `NewsContrastTest`, `QuestionManagementTest` |
@@ -119,7 +119,7 @@ the name is a controller (`src/Controller`) or a screen (`src/View`). Test class
 | DATA-01 | UTF-8 with one header line; a value with a comma is quoted; a missing file is created with the template header | `HistoryFile.header`, `Csv.quote` | `HistoryFileTest`, `QuestionBankFileTest`, `CsvTest` |
 | DATA-02 | Each finished game is appended; id, level, date and names are checked first; new id = highest + 1 | `HistoryFile.save`, `CsvFileStore.highestId` | `HistoryFileTest`, `CsvFileStoreTest` |
 | DATA-03 | A file with the wrong header isn't overwritten and shows an error; a broken row is hidden and the file isn't changed | `CsvFileStore.headerMatches`, `CsvFileStore.skippedRows` | `HistoryFileTest`, `HistoryScreenFlowTest`, `QuestionBankFileTest` |
-| DATA-04 | The question bank and admin data are kept apart from the history | `HistoryFile`, `QuestionBankFile`, `AdminAccountFile` | `CsvFileStoreTest`, `QuestionBankFileTest`, `AdminAccountFileTest` |
+| DATA-04 | The question bank and admin data are kept apart from the history | `HistoryFile` (on this computer), `SupabaseQuestionStore`, `SupabaseAdminVerifier` (online) | `CsvFileStoreTest`, `QuestionBankFileTest`, `AdminAccountFileTest` |
 
 ## Beyond the SRS: HAWK Skybound
 

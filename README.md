@@ -132,6 +132,10 @@ warning stays on the screen.
 
 ## Running it
 
+`supabase.properties` isn't in the repository, so after a fresh clone only easy games start. For medium and hard games,
+copy `supabase.properties.example` to `supabase.properties` next to the jar and fill in the project's address and
+publishable key (ask the team, or use your own project: `supabase/README.md`). The submitted folder already has it.
+
 You need JDK 19 or newer to build the classic game; for Skybound see the section above. To only play, see "For graders"
 above.
 
