@@ -1,6 +1,7 @@
 package View;
 
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Insets;
 import javax.swing.JLabel;
@@ -9,14 +10,20 @@ import javax.swing.JToolTip;
 /**
  * A one-line label made of parts, some of them player names. When the line is wider than the label, the longest name
  * is shortened with "..." until it fits, so the rest of the line (how far a roll goes, who was captured) always shows.
- * Names may be 30 characters long (FR-02). The tooltip has the whole line. Names are shown as typed, never as HTML.
+ * Names may be 30 characters long (FR-02). On a computer whose font is wider, where even the first letter of the name
+ * leaves too little room, the line is drawn a little smaller. The tooltip has the whole line. Names are shown as typed, never as HTML.
  */
 class NameFitLabel extends JLabel {
 
     private static final String MORE = "...";
+    /** The smallest size the line is drawn in. */
+    static final int SMALLEST = 9;
 
     private String[] parts = {" "};
     private boolean[] names = {false};
+    /** The font that was asked for; the line may be drawn in a smaller size of it. */
+    private Font full;
+    private boolean fitting;
 
     NameFitLabel() {
         Theme.plainText(this);
@@ -29,6 +36,14 @@ class NameFitLabel extends JLabel {
         JToolTip tip = Theme.plainText(new JToolTip());
         tip.setComponent(this);
         return tip;
+    }
+
+    @Override
+    public void setFont(Font font) {
+        super.setFont(font);
+        if (!fitting) {
+            full = font;
+        }
     }
 
     /** Shows the parts in order; {@code names[i]} says whether part {@code i} is a name that may be shortened. */
@@ -62,7 +77,10 @@ class NameFitLabel extends JLabel {
     /** Asks for no width of its own: a long name must not make its card wider; the card's width is what it gets. */
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(0, super.getPreferredSize().height);
+        Insets in = getInsets();
+        int line = full == null ? super.getPreferredSize().height
+                : getFontMetrics(full).getHeight() + in.top + in.bottom;
+        return new Dimension(0, line);
     }
 
     @Override
@@ -75,9 +93,26 @@ class NameFitLabel extends JLabel {
     private void fit() {
         Insets in = getInsets();
         int room = getWidth() - in.left - in.right;
+        Font font = full == null ? getFont() : full;
+        String text = shortened(getFontMetrics(font), room);
+        while (room > 0 && font.getSize() > SMALLEST && getFontMetrics(font).stringWidth(text) > room) {
+            font = font.deriveFont((float) font.getSize() - 1);
+            text = shortened(getFontMetrics(font), room);
+        }
+        if (!font.equals(getFont())) {
+            fitting = true;
+            setFont(font);
+            fitting = false;
+        }
+        if (!text.equals(getText())) {
+            super.setText(text);
+        }
+    }
+
+    /** The line in this font, its names cut as far as the room asks for, but never to less than one letter. */
+    private String shortened(FontMetrics fm, int room) {
         String[] shown = parts.clone();
         if (room > 0) {
-            FontMetrics fm = getFontMetrics(getFont());
             while (fm.stringWidth(String.join("", shown)) > room) {
                 int longest = -1;
                 for (int i = 0; i < shown.length; i++) {
@@ -93,10 +128,7 @@ class NameFitLabel extends JLabel {
                 shown[longest] = c.substring(0, c.length() - 1).stripTrailing() + MORE;
             }
         }
-        String text = String.join("", shown);
-        if (!text.equals(getText())) {
-            super.setText(text);
-        }
+        return String.join("", shown);
     }
 
     private static String core(String s) {

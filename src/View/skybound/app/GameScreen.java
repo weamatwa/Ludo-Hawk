@@ -269,6 +269,8 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         turnHint.getStyleClass().add("muted");
         turnHint.setWrapText(true);
         breakdown.getStyleClass().add("small");
+        breakdown.setWrapText(true); // a second line where the font is wider than ours
+        breakdown.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         lastEvent.getStyleClass().addAll("small", "muted");
         lastEvent.setWrapText(true);
         lastEvent.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
