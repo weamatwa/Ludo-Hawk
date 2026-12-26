@@ -107,7 +107,8 @@ folders are under `src/`.
 
 ## 8. Known limits
 
-- The 3D screens are for Windows. On Mac and Linux the classic screens open.
+- The 3D screens were tried on Windows and Linux. The jar has the parts for a Mac too, but we had no Mac to try them on.
+  Without a graphics card that JavaFX can use, the board is flat; where JavaFX can't start, the classic screens open.
 - Medium and hard games need the internet, because the questions are online. Easy games don't.
 - Playing between different networks needs our game server. It runs on a free plan with a daily limit. When it can't be
   reached, there are only rooms on the same Wi-Fi.

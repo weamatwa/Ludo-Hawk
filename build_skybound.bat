@@ -4,16 +4,16 @@ rem The one jar is all a player needs besides Java 19 or newer. Building needs a
 setlocal
 cd /d "%~dp0"
 set FX=lib\javafx
-for %%m in (base graphics controls media) do if not exist "%FX%\javafx.%%m.jar" (
+for %%m in (other-systems base graphics controls media) do if not exist "%FX%\javafx.%%m.jar" (
     echo %FX%\javafx.%%m.jar is missing. It is part of the project, see lib\javafx\README.md.
     exit /b 1
 )
 
 if exist out-sky rmdir /s /q out-sky
 mkdir out-sky
-rem JavaFX 21 for Windows goes in first. Without its module files it is a plain part of the jar.
+rem JavaFX 21 goes in first, with its parts for Linux and Mac. Without its module files it is a plain part of the jar.
 pushd out-sky
-for %%m in (base graphics controls media) do (
+for %%m in (other-systems base graphics controls media) do (
     java -m jdk.jartool/sun.tools.jar.Main --extract --file ..\%FX%\javafx.%%m.jar
     if errorlevel 1 (popd & exit /b 1)
 )
