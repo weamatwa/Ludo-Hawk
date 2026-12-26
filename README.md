@@ -1,5 +1,7 @@
 # Ludo-Hawk
 
+[![Tests](https://github.com/weamatwa/Ludo-Hawk/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/weamatwa/Ludo-Hawk/actions/workflows/tests.yml)
+
 Ludo, built for the Software Engineering and Software Quality Assurance course at the University of Haifa.
 Group HAWK: Mohammed Majdoub, Weam Atwa, Samir Elias, Fawzi Saied Ahmad.
 

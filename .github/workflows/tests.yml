@@ -1,0 +1,74 @@
+# Runs all the tests and builds both games on every pull request and on every change to main.
+#
+# It uses the project's own scripts, so a green mark here means the same as running them on your computer.
+# The tests need no internet and no Supabase settings, so this job has no secrets.
+
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the older run.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows, Java 19
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "19" # the oldest version the README promises
+
+      - name: Run all tests
+        shell: cmd
+        run: call .\test.bat > test-output.txt 2>&1
+
+      - name: Show the results
+        if: always()
+        shell: bash
+        run: |
+          grep -A 8 '=> ' test-output.txt || true # what failed and where
+          tail -n 60 test-output.txt
+
+      - name: Build the classic game
+        shell: cmd
+        run: call .\build.bat
+
+      - name: Build Skybound
+        shell: cmd
+        run: call .\build_skybound.bat
+
+      - name: Check both jars
+        shell: bash
+        run: |
+          check() {
+            test -s "$1" || { echo "$1 was not built"; exit 1; }
+            jar xf "$1" META-INF/MANIFEST.MF
+            tr -d '\r' < META-INF/MANIFEST.MF | grep -x "Main-Class: $2" > /dev/null \
+              || { echo "$1 doesn't start $2"; exit 1; }
+            jar tf "$1" | grep "$(echo "$2" | tr . /).class" > /dev/null || { echo "$2 is not in $1"; exit 1; }
+            echo "$1 is fine"
+          }
+          check LudoHawk.jar Controller.Main
+          check LudoHawk-Skybound.jar Controller.skybound.SkyboundMain
+
+      - name: Keep the test output when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test-output.txt
+          retention-days: 7
