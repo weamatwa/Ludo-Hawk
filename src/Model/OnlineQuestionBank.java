@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * The game's question bank and admin login as one pair, both through the team's Supabase project (17.12.2026), so they
  * share one admin session. When supabase.properties is missing or wrong, both still work, saying why on every try:
- * the game then has no questions and no admin login, and never falls back to questions.csv or admin.txt.
+ * there is then no admin login and nothing can be changed, and games have the questions of {@link GameQuestions}.
  *
  * @param auth the admin login, with the lockout and username rules of {@link AdminAuth}
  * @param store the questions

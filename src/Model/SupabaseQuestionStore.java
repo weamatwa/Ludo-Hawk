@@ -9,10 +9,10 @@ import java.util.Map;
  * publishable key; adding, editing and deleting use the admin's access token from {@link AdminSession}, and the
  * database's row level security refuses any change by anyone else (see supabase/migrations).
  * <p>
- * Questions are online only: when the database can't be reached, {@link #load()} says so and nothing is read from a
- * file instead. The same rules as for questions.csv hold: an invalid question isn't saved (FR-45), a question changed
- * or deleted meanwhile isn't overwritten (FR-46), and at least 30 questions and one of each level stay (FR-47). The
- * database checks the last two again itself.
+ * When the database can't be reached, {@link #load()} says so; games then go on with {@link GameQuestions}. The same
+ * rules as for questions.csv hold: an invalid question isn't saved (FR-45), a question changed or deleted meanwhile
+ * isn't overwritten (FR-46), and at least 30 questions and one of each level stay (FR-47). The database checks the last
+ * two again itself.
  * <p>
  * Every method waits for the network, so it must be called away from the Swing event thread.
  */
