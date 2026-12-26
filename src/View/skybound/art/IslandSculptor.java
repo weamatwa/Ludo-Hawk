@@ -150,6 +150,7 @@ final class IslandSculptor {
             stream.setCullFace(CullFace.NONE);
             MeshView spray = land.spray.view(maps.mist);
             spray.setCullFace(CullFace.NONE);
+            spray.setId(ArtKit.Island3D.SPRAY);
             geometry.getChildren().addAll(stream,spray);
             animate(0);
         }
