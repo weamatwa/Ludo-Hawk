@@ -10,8 +10,9 @@ game, with everything it needs inside. Where the 3D screens can't run, it says w
 
 | On this computer | What opens |
 |---|---|
-| Windows with Java 19 or newer | HAWK Skybound, the 3D screens |
-| Mac or Linux with Java 19 or newer | the classic screens, with the same rules |
+| Windows, Linux or Mac with Java 19 or newer | HAWK Skybound, the 3D screens |
+| the same, without a graphics card JavaFX can use | HAWK Skybound with a flat board |
+| a computer JavaFX can't start on | the classic screens, with the same rules |
 | no Java | a message that says where to get it |
 
 Medium and hard games also need the internet and `supabase.properties` next to the jar, see below.
@@ -43,8 +44,8 @@ Where every requirement is in the code, and the test that proves it: [docs/REQUI
 
 ## For graders
 
-**Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows; on Mac and Linux
-the classic screens.
+**Requirements:** Java 19 or newer (a JRE is enough to play; building and testing need a JDK). Windows, Linux or
+Mac. The 3D screens were tried on Windows and Linux; we had no Mac to try them on.
 
 **Before you start:** extract the zip to a folder whose path has English letters only, for example
 `C:\SQAproject_HAWK`. Spaces are fine. On Windows the Java launcher can fail to open a jar whose full path has letters
@@ -57,7 +58,7 @@ outside the PC's code page (for example a Hebrew folder name on an English Windo
 3. From a terminal in the project folder: `java -jar LudoHawk.jar`
 
 **Start Skybound**, the bonus version: double-click `run_skybound.bat` (Windows, Java 19 or newer). It says so if Java is
-missing or too old. All the bonuses, and where to see them, are in `docs/bonus/HAWK_bonus.md`.
+missing or too old. On Linux and Mac: `java -jar LudoHawk-Skybound.jar` in the project folder. All the bonuses, and where to see them, are in `docs/bonus/HAWK_bonus.md`.
 
 **Internet connection needed:** the questions are kept online, in the team's Supabase database. The game reads
 them for every new medium or hard game and can't start one without them (it offers Retry); an easy game has no

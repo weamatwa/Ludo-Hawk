@@ -147,6 +147,7 @@ public final class SkyboundApp extends Application {
 
     @Override
     public void start(javafx.stage.Stage stage) {
+        SkyboundMain.begin();
         this.window = stage;
         dataDir = HistoryFile.defaultPath().toAbsolutePath().getParent();
         saveFile = dataDir.resolve("skybound_save.txt");

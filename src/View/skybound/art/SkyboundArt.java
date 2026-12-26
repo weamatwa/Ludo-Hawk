@@ -4,6 +4,8 @@ import Model.PlayerColor;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javafx.application.ConditionalFeature;
+import javafx.application.Platform;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
@@ -395,7 +397,8 @@ public final class SkyboundArt implements ArtKit, ArtKit.Palette {
         local(g, x, y, size / 80);
         g.rotate(toDegrees(angle) + tumble * 13);
         g.scale(1, 1 - .14 * tumble);
-        if (tumble > 0) {
+        // without a graphics card JavaFX puts a canvas's effects in the wrong place
+        if (tumble > 0 && Platform.isSupported(ConditionalFeature.SCENE3D)) {
             g.setEffect(new GaussianBlur(3 * tumble));
         }
         g.setFill(fade(DARK, .22));
