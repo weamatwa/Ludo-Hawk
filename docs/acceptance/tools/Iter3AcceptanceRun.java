@@ -237,22 +237,23 @@ public class Iter3AcceptanceRun {
         }
     }
 
-    /** Check 10, steps 3-4, with the database unreachable: Medium can't start (Retry/Cancel), Easy starts. */
+    /** Check 10, steps 3-4, with the database unreachable: Medium starts and says which questions it has, Easy starts. */
     static void offline(JFrame frame) throws Exception {
         setUp(frame, Difficulty.MEDIUM);
         click(button(frame, "Start Game"));
         JDialog d = (JDialog) waitFor("offline message", 30000, Iter3AcceptanceRun::topDialog);
         Thread.sleep(500);
         String msg = texts(d);
-        List<String> buttons = edt(() -> find(d, JButton.class).stream().map(JButton::getText).toList());
         shotWindow(d, "offline_medium_message");
-        rec("10-offline-medium", buttons.contains("Retry") && buttons.contains("Cancel"),
-                "Medium without the database: \"" + msg + "\" buttons " + buttons);
-        JButton cancel = edt(() -> find(d, JButton.class).stream().filter(b -> "Cancel".equals(b.getText())).findFirst().orElse(null));
-        click(cancel);
+        rec("10-offline-medium", msg.contains("are used instead"), "Medium without the database: \"" + msg + "\"");
+        JButton ok = edt(() -> find(d, JButton.class).stream().filter(b -> "OK".equals(b.getText())).findFirst().orElse(null));
+        click(ok);
         Thread.sleep(1000);
-        boolean noBoard = visibleOf(frame, BoardView.class).isEmpty();
-        rec("10-offline-nogame", noBoard, "after Cancel no game started");
+        rec("10-offline-game", !visibleOf(frame, BoardView.class).isEmpty(), "the Medium game is on the screen");
+        click(button(frame, "Leave Game"));
+        Window sure = waitFor("leave question", 5000, Iter3AcceptanceRun::topDialog);
+        click(edt(() -> find(sure, JButton.class).stream().filter(b -> "Leave Game".equals(b.getText())).findFirst().orElse(null)));
+        Thread.sleep(800);
         setUp(frame, Difficulty.EASY);
         click(button(frame, "Start Game"));
         BoardView board = waitFor("easy board", 30000, () -> visibleOf(frame, BoardView.class).stream().findFirst().orElse(null));

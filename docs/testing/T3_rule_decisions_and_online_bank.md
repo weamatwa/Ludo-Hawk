@@ -18,13 +18,21 @@ asks about landing on the surprise during the extra turn itself; the game reads 
 
 ## The online question bank
 
+**Decision of 26.12.2026 (all four members): a game no longer needs the internet to start.** The questions stay in the
+database (Exercise 6), and every new game reads them there first. Only when that fails does the game use the copy saved at
+the last successful reading, or the 40 built-in questions, and it tells the players which. Reason: with "online only", a
+missing connection or a paused database left only easy games to play or to show. Management stays online only: without the
+database nobody signs in as the admin and nothing is changed. The code is `GameQuestions`; the tests are
+`GameQuestionsTest`, `OnlineQuestionsTest` SB-G02 and SB-G03, and `QuestionDeskTest`. The row "Online only" below is kept
+as history.
+
 | Requirement | What the game does | Tests |
 |---|---|---|
 | FR-27, Exercise 6 (questions in a database) | The questions are in the Supabase table `public.questions`, read for every new game; 40 approved questions (13 / 14 / 13) imported once by `supabase/seed/questions_seed.sql` | `SeedFilesTest` SB-S01 to SB-S03, `SupabaseQuestionStoreTest` SB-Q01, SB-Q02, SB-W11 |
 | FR-43, NFR-05, NFR-06 | Admin login: username `test` stands for the admin's Supabase Auth email; Supabase checks the password; spaces around the username ignored, password as typed; 5 wrong tries lock it for 60 s; logging out forgets the token | `SupabaseQuestionStoreTest` SB-A01 to SB-A09 |
 | FR-44 to FR-48 | List, add, edit, delete through the database, with the same validation, 30-question minimum and changed-meanwhile check as before | `SupabaseQuestionStoreTest` SB-W01 to SB-W07, `OnlineQuestionsTest` SB-M01 to SB-M06 |
 | Security | Row level security: everyone reads, only users in `private.admins` write; a write with only the publishable key, or by another account, is refused by the database | `SupabaseQuestionStoreTest` SB-W08, SB-W09 (against a local stand-in); `supabase/README.md` has the live check |
-| Online only (team decision) | No connection: a medium or hard game doesn't start (Retry / Cancel), the management screen says nothing was saved and offers Reload; no local file is used. Requests have timeouts and run off the event thread | `SupabaseQuestionStoreTest` SB-Q04, SB-Q05, SB-A05; `OnlineQuestionsTest` SB-G01 to SB-G06; `SupabaseConfigTest` SB-C01 to SB-C08 |
+| Online only (team decision, replaced on 26.12.2026, see below) | No connection: a medium or hard game doesn't start (Retry / Cancel), the management screen says nothing was saved and offers Reload; no local file is used. Requests have timeouts and run off the event thread | `SupabaseQuestionStoreTest` SB-Q04, SB-Q05, SB-A05; `OnlineQuestionsTest` SB-G01 to SB-G06; `SupabaseConfigTest` SB-C01 to SB-C08 |
 | FR-40, DATA-01, DATA-02 | History unchanged: `history.csv` in the course format | existing history tests, all passing |
 
 All of these run against stand-ins on the test computer (`FakeSupabase`, an in-memory store); no test touches the

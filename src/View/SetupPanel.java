@@ -13,9 +13,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 
 /** New game screen: player count, difficulty, and a name and color for each player. */
 public class SetupPanel extends JPanel {
@@ -141,16 +139,6 @@ public class SetupPanel extends JPanel {
 
     public boolean isLoading() {
         return !startButton.isEnabled();
-    }
-
-    /**
-     * The questions couldn't be loaded: Retry or Cancel. True for Retry. Nothing has started yet, and the players stay
-     * as typed.
-     */
-    public boolean askRetry(String message) {
-        Object[] options = {"Retry", "Cancel"};
-        return JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this), message, "Questions not loaded",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]) == 0;
     }
 
     public void onStart(ActionListener listener) {

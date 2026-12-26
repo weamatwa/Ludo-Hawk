@@ -6,6 +6,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -88,12 +89,22 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
         if (!isMissing()) {
             return false;
         }
+        return write(questions, false);
+    }
+
+    /** Puts these questions in place of whatever is in the file, all at once: a crash leaves the old file or the new. */
+    void overwrite(List<Question> questions) throws QuestionBankException {
+        write(questions, true);
+    }
+
+    /** Writes a file beside this one, reads it back and only then gives it this one's name. */
+    private boolean write(List<Question> questions, boolean replace) throws QuestionBankException {
         Path path = getPath();
         StringBuilder text = new StringBuilder(Csv.join(HEADER)).append(NEWLINE);
         for (Question q : questions) {
             String problem = q.problem();
             if (problem != null) {
-                throw new IllegalArgumentException("built-in question " + q.id() + ": " + problem);
+                throw new IllegalArgumentException("question " + q.id() + ": " + problem);
             }
             text.append(row(q)).append(NEWLINE);
         }
@@ -108,7 +119,11 @@ public class QuestionBankFile extends CsvFileStore<Question, QuestionBankExcepti
             }
             try {
                 // a rename in the same folder; without REPLACE_EXISTING it never overwrites a file made meanwhile
-                Files.move(temp, path);
+                if (replace) {
+                    Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    Files.move(temp, path);
+                }
             } catch (FileAlreadyExistsException e) {
                 return false;
             }

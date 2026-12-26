@@ -53,7 +53,7 @@ the name is a controller (`src/Controller`) or a screen (`src/View`). Test class
 
 | Req | What | Code | Tests |
 |---|---|---|---|
-| FR-27 | At least 30 multiple-choice questions from the course, three levels, 4 answers and one correct | `BuiltInQuestions`, `Question.problem` | `BuiltInQuestionsTest`, `QuestionTest`, `QuestionDatabaseTest` |
+| FR-27 | At least 30 multiple-choice questions from the course, three levels, 4 answers and one correct | `BuiltInQuestions`, `Question.problem`; without the internet `GameQuestions` | `BuiltInQuestionsTest`, `GameQuestionsTest`, `QuestionTest`, `QuestionDatabaseTest` |
 | FR-28 | A question square shows a random question of its level: green easy, yellow medium, red hard; a question may repeat | `Game.askQuestionAt` | `QuestionSquareTest`, `GameObserverTest`, `PostAuditGuiTest$BandContrast` |
 | FR-29 | A lone opponent on the question square is captured first, then the question; the answer doesn't undo it | `Game.land`, `Game.askQuestionAt` | `QuestionSquareTest`, `GameObserverTest`, `GameEventsScreenTest` |
 | FR-30 | Everyone sees the question, only the lander answers, one confirmed answer, no time limit; then right/wrong and the correct answer | `Game.canAnswer`, `Game.answer` | `QuestionSquareTest`, `QuestionFlowTest`, `QuestionWindowTest` |

@@ -2,7 +2,6 @@ package Controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import Model.AdminAuth;
@@ -10,9 +9,11 @@ import Model.AdminVerifier;
 import Model.BuiltInQuestions;
 import Model.CsvFileStore;
 import Model.Difficulty;
+import Model.GameQuestions;
 import Model.HistoryFile;
 import Model.Question;
 import Model.QuestionBankException;
+import Model.QuestionBankFile;
 import Model.QuestionStore;
 import View.AdminPanel;
 import View.SegmentedControl;
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The screens with the online question database (17.12.2026): requests run away from the event thread, the screens
@@ -119,8 +122,6 @@ class OnlineQuestionsTest {
     /** Requests waiting to run, and answers waiting for the event thread. */
     private final Queue<Runnable> requests = new ArrayDeque<>();
     private final Queue<Runnable> answers = new ArrayDeque<>();
-    private final List<String> retryAsked = new ArrayList<>();
-    private boolean retry;
     private final List<String> warnings = new ArrayList<>();
 
     @BeforeEach
@@ -133,10 +134,7 @@ class OnlineQuestionsTest {
         app.adminController().setLoginExecutor(Runnable::run);
         app.adminController().setStoreExecutors(requests::add, answers::add);
         app.adminController().setConfirm((t, x) -> true);
-        app.loadQuestionsOn(requests::add, answers::add, message -> {
-            retryAsked.add(message);
-            return retry;
-        });
+        app.loadQuestionsOn(requests::add, answers::add);
         app.onQuestionFileWarning(warnings::add);
         panel = app.adminPanel();
     }
@@ -211,34 +209,35 @@ class OnlineQuestionsTest {
         assertEquals(1, store.loads);
     }
 
-    @Test
-    @DisplayName("SB-G02: no connection: a medium or hard game doesn't start, Retry is offered, nothing local is used")
-    void offlineRefusesQuestionGame() {
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    @DisplayName("SB-G02: no connection: a medium or hard game starts with the built-in questions and says so")
+    void offlineStartsWithBuiltIn(Difficulty level) {
         store.offline = true;
-        startGame(Difficulty.HARD);
+        startGame(level);
         finishRequests();
-        assertEquals(1, retryAsked.size());
-        assertTrue(retryAsked.get(0).contains("can't be reached"));
-        assertTrue(app.isShowing(AppController.SETUP));
+        assertTrue(app.isShowing(AppController.GAME));
         assertFalse(app.setupPanel().isLoading());
-        assertNull(app.gameController().getGame(), "no game with stale or missing questions");
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("can't be reached"));
+        assertTrue(warnings.get(0).endsWith("The questions built into the game are used instead."));
     }
 
     @Test
-    @DisplayName("SB-G03: Retry after the connection is back starts the game with the database's questions")
-    void retryStarts() {
-        store.offline = true;
-        retry = true;
+    @DisplayName("SB-G03: after a game with the database, the next one without it has the questions saved then")
+    void offlineStartsWithCopy() {
+        store.questions.removeIf(q -> q.id() == 1);
         startGame(Difficulty.MEDIUM);
-        while (!requests.isEmpty()) {
-            requests.poll().run();
-        }
-        store.offline = false; // back before the answer is shown and Retry chosen
-        retry = true;
         finishRequests();
-        assertEquals(1, retryAsked.size());
-        assertTrue(app.isShowing(AppController.GAME));
-        assertEquals(2, store.loads);
+        assertEquals(List.of(), warnings);
+        assertEquals(store.questions, new QuestionBankFile(dir.resolve(GameQuestions.COPY_NAME)).load().records());
+        store.offline = true;
+        app.gameController().stop();
+        app.showMenu();
+        startGame(Difficulty.MEDIUM);
+        finishRequests();
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).endsWith("The questions last saved on this computer are used instead."));
     }
 
     @Test
@@ -247,7 +246,7 @@ class OnlineQuestionsTest {
         store.offline = true;
         startGame(Difficulty.EASY);
         finishRequests();
-        assertTrue(retryAsked.isEmpty());
+        assertTrue(warnings.isEmpty(), "it asks no questions, so there is nothing to say");
         assertTrue(app.isShowing(AppController.GAME));
     }
 

@@ -56,8 +56,8 @@ needs none. Every request has a timeout (5 s to connect, 10 s per request).
 Skybound (`LudoHawk-Skybound.jar`) reads the same file from the same folder, and uses the same questions and the same
 admin login. Without the file, or without a connection:
 
-- an easy game still starts, because its board has no question squares; a medium or hard game says what is wrong and
-  offers Retry;
+- every game still starts; a medium or hard one says what is wrong and asks the questions last saved on that computer, or
+  the 40 built-in ones;
 - players' accounts still work, because they are kept on the computer; nobody can sign in as the admin;
 - nobody can sign up as `test`, the usual admin name.
 

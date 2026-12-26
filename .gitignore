@@ -48,6 +48,8 @@ questions.csv
 questions.csv.bak
 questions.csv.lock
 questions.csv.dropped.txt
+# the last online questions, for playing without the internet
+questions_offline.csv
 questions*.tmp
 
 # Supabase settings of each copy (publishable key and admin email); see supabase.properties.example
