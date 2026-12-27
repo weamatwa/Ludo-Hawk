@@ -234,6 +234,32 @@ class GameEventsScreenTest {
         c.stop();
     }
 
+    @Test
+    @DisplayName("a turn lost to a double block says whose block it is, another lost turn says there was no move")
+    void blockIsNamed() {
+        Game g = game(Difficulty.EASY);
+        g.setDice(new StepOnlyDice(always(6, 4)));
+        GamePanel view = new GamePanel();
+        GameController c = controller(view);
+        try {
+            c.start(g);
+            c.roll();
+            assertEquals("Mor - No move, turn passes", view.getTurnText());
+            c.showTurn();
+            put(mor, 1, 2);
+            putOnGreenStep(g, noy, 1, 3);
+            putOnGreenStep(g, noy, 2, 3);
+            g.roll(noy);
+            g.move(noy, g.getLegalMoves().stream().filter(m -> m.piece().getNumber() == 1).findFirst().orElseThrow());
+            put(noy, 3, noy.getPiece(2).getSteps());
+            c.showTurn();
+            c.roll();
+            assertEquals("Mor - Blocked by Noy, turn passes", view.getTurnText());
+        } finally {
+            c.stop();
+        }
+    }
+
     // ---------------------------------------------------------------- captures and answers
 
     @Test
