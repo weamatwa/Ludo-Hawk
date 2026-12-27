@@ -1146,6 +1146,13 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         }
     }
 
+    /** Writes how long somebody at another computer has left, on the question card that shows their question. */
+    public void setThinkingTime(String seconds) {
+        if (questionFooter != null && questionCard != null && questionAnswer == null) {
+            questionFooter.setText("Thinking…" + seconds);
+        }
+    }
+
     /** Keyboard answer for the open question card. */
     public boolean answerKey(int index) {
         return questionCard != null && questionAnswer != null && questionAnswers.choose(index);

@@ -150,6 +150,11 @@ public final class GameDirector implements Stage {
     /** The choice the turn clock runs for, and what is left of it. */
     private Prompt timed;
     private double secondsLeft;
+    /** The choice somebody at another computer has to make, and how long it has been open here. */
+    private Prompt awaited;
+    private double waited;
+    /** A quick choice at another computer passes without a word; after this many seconds the wait is explained. */
+    private static final double QUIET_WAIT = 3;
     /** The player the screen shows as current. It changes with the turn-change beat, not when the model moves on. */
     private Player shown;
     /** Ticks the game clock on screen twice a second. */
@@ -375,7 +380,12 @@ public final class GameDirector implements Stage {
     }
 
     /** Twice a second: when the time for a choice is over, the Owl makes this one, and the game goes on. */
-    private void countDown() {
+    void countDown() {
+        if (awaited != null && flow != null && flow.prompt() == awaited) {
+            waited += 0.5;
+            showWait();
+            return;
+        }
         if (timed == null || flow == null || flow.prompt() != timed || paused || turnSeconds() == 0) {
             return;
         }
@@ -400,6 +410,22 @@ public final class GameDirector implements Stage {
             } else {
                 think(late, null);
             }
+        }
+    }
+
+    /**
+     * Says who the table waits for and about how long they still have. It only informs: their own computer decides
+     * when the time is up, so at 0 the seconds go away and the wait goes on.
+     */
+    private void showWait() {
+        if (waited < QUIET_WAIT) {
+            return;
+        }
+        int left = (int) Math.ceil(turnSeconds() - waited);
+        String seconds = left > 0 ? "  ·  " + left + " s" : "";
+        screen.setHint(flow.game().getActingPlayer().getName() + " is thinking" + seconds);
+        if (awaited instanceof Prompt.Answer) {
+            screen.setThinkingTime(seconds);
         }
     }
 
@@ -815,6 +841,11 @@ public final class GameDirector implements Stage {
         } else if (timed != prompt) {
             timed = prompt;
             secondsLeft = turnSeconds();
+        }
+        Prompt elsewhere = remote.containsKey(player.getColor()) ? prompt : null;
+        if (awaited != elsewhere) {
+            awaited = elsewhere;
+            waited = 0;
         }
         screen.setDiceRule(game.getNextDice());
         refreshVisionButton();
