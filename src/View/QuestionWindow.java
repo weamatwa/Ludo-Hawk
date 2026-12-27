@@ -97,8 +97,7 @@ public class QuestionWindow extends JDialog {
             });
             w.layout(content, confirm);
             w.getRootPane().setDefaultButton(confirm);
-            w.pack();
-            w.fitToScreen(parent);
+            w.packToScreen(parent);
             w.setVisible(true);
             int picked = -1;
             for (int i = 0; i < options.size(); i++) {
@@ -117,19 +116,20 @@ public class QuestionWindow extends JDialog {
     public static void showResult(Component parent, String playerName, AnswerResult result, String movement) {
         QuestionWindow w = new QuestionWindow(owner(parent), result.correct() ? "Correct" : "Wrong answer");
         w.buildResult(playerName, result, movement);
-        w.pack();
-        w.fitToScreen(parent);
+        w.packToScreen(parent);
         w.setVisible(true);
     }
 
     /**
-     * Shrinks the packed window to the usable screen area if it is bigger and keeps it whole on that screen. Only the
-     * scrolling middle gets smaller, so the band and the button stay visible; a scroll bar that appears gets its room.
+     * Packs the window, no bigger than the usable screen area, and keeps it whole on that screen. Only the scrolling
+     * middle gets smaller, so the band and the button stay visible; a scroll bar that appears gets its room. The size and
+     * the place are set once each: on Linux a window that was changed twice sometimes went back to its first size or place.
      */
-    private void fitToScreen(Component parent) {
+    private void packToScreen(Component parent) {
+        addNotify(); // the preferred size counts the window's frame from here on
         Rectangle area = usableArea(parent);
-        int width = getWidth();
-        int height = getHeight();
+        int width = getPreferredSize().width;
+        int height = getPreferredSize().height;
         if (height > area.height) {
             height = area.height;
             JScrollPane scroll = find(getContentPane(), JScrollPane.class);
@@ -138,10 +138,12 @@ public class QuestionWindow extends JDialog {
             }
         }
         width = Math.min(width, area.width);
-        setSize(width, height);
-        setLocationRelativeTo(parent);
-        int x = Math.max(area.x, Math.min(getX(), area.x + area.width - width));
-        int y = Math.max(area.y, Math.min(getY(), area.y + area.height - height));
+        setPreferredSize(new Dimension(width, height));
+        pack();
+        Rectangle over = parent != null && parent.isShowing()
+                ? new Rectangle(parent.getLocationOnScreen(), parent.getSize()) : area;
+        int x = Math.max(area.x, Math.min(over.x + (over.width - width) / 2, area.x + area.width - width));
+        int y = Math.max(area.y, Math.min(over.y + (over.height - height) / 2, area.y + area.height - height));
         setLocation(x, y);
     }
 
