@@ -608,8 +608,7 @@ public final class SkyboundApp extends Application {
 
     private void wireMenu() {
         menu.play().setOnAction(e -> {
-            setup.preset(List.of(SetupScreen.Seat.PERSON, SetupScreen.Seat.PERSON, SetupScreen.Seat.EMPTY,
-                    SetupScreen.Seat.EMPTY));
+            setup.newGame();
             showPlay();
         });
         menu.store().setOnAction(e -> openStore());
@@ -957,8 +956,7 @@ public final class SkyboundApp extends Application {
         for (int i = 0; i < 4; i++) {
             String name = cleaned.get(i).getName();
             if (choice.seats().get(i).who() == SetupScreen.Seat.PERSON && !keeps(name) && !reception.isAdmin(name)) {
-                setup.showProblem("Ranked needs everyone signed in");
-                return;
+                return; // the setup screen says already that everyone has to be signed in
             }
         }
         List<String> people = new ArrayList<>();

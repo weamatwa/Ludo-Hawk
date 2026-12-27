@@ -51,7 +51,8 @@ public final class SetupScreen extends Pane {
     private final Supplier<ViewSettings> settings;
     private final VBox card = new VBox();
     private final List<TextField> names = new ArrayList<>();
-    private final List<Seat> who = new ArrayList<>(List.of(Seat.PERSON, Seat.PERSON, Seat.EMPTY, Seat.EMPTY));
+    private static final List<Seat> TWO_PEOPLE = List.of(Seat.PERSON, Seat.PERSON, Seat.EMPTY, Seat.EMPTY);
+    private final List<Seat> who = new ArrayList<>(TWO_PEOPLE);
     private final List<HBox> rows = new ArrayList<>();
     private final List<RiderFace> faces = new ArrayList<>();
     private final List<Label> kinds = new ArrayList<>();
@@ -71,6 +72,8 @@ public final class SetupScreen extends Pane {
     private final Label title = Ui.label("New Game", "h2");
     private List<ModeChoice> all = List.of();
     private boolean watching;
+    /** The seats of the last New Game while Watch a Game is open. */
+    private List<Seat> playing = TWO_PEOPLE;
     private boolean airy = true;
     private final Label modeText = Ui.label("", "small", "muted");
     private ModeChoice mode;
@@ -106,6 +109,7 @@ public final class SetupScreen extends Pane {
             Button b = Ui.button(levelText(d), "chip", () -> {
                 level = d;
                 refreshLevels();
+                showProblem("");
             });
             b.setUserData(d);
             levels.getChildren().add(b);
@@ -118,7 +122,10 @@ public final class SetupScreen extends Pane {
             TextField name = new TextField(DEFAULT_NAMES[i]);
             name.setPrefColumnCount(12);
             names.add(name);
-            name.textProperty().addListener((o, was, is) -> refreshSeats());
+            name.textProperty().addListener((o, was, is) -> {
+                showProblem(""); // it was about the names or seats as they were
+                refreshSeats();
+            });
             Label kind = Ui.label("", "h3");
             Label style = Ui.label("", "small", "muted");
             VBox text = new VBox(-1, kind, style);
@@ -326,6 +333,7 @@ public final class SetupScreen extends Pane {
 
     /** The next kind of player for this seat, or the one before. */
     private void turn(int seat, int step) {
+        showProblem("");
         if (isRanked()) { // a person or the computer; partners come and go together, and one person stays
             Seat next = who.get(seat) == Seat.PERSON ? Seat.OWL : Seat.PERSON;
             List<Seat> old = List.copyOf(who);
@@ -479,8 +487,23 @@ public final class SetupScreen extends Pane {
         onBack.run();
     }
 
+    /** A game to play, with the seats as they were the last time: whoever played against a bird does so again. */
+    public void newGame() {
+        preset(watching ? playing : seatsToKeep());
+    }
+
+    /** The seats as the player chose them, without what Ranked or another mode has changed. */
+    private List<Seat> seatsToKeep() {
+        List<Seat> own = new ArrayList<>(isRanked() && before != null ? before : who);
+        filled.forEach(i -> own.set(i, Seat.EMPTY));
+        return own.contains(Seat.PERSON) ? own : TWO_PEOPLE; // without a person it would be a game to watch
+    }
+
     /** Fills the seats. Without a person among them it is a game to watch, and the mode is chosen here. */
     public void preset(List<Seat> seats) {
+        if (!watching) {
+            playing = seatsToKeep();
+        }
         watching = !seats.contains(Seat.PERSON);
         title.setText(watching ? "Watch a Game" : "New Game");
         shown(modes, watching);
@@ -511,6 +534,10 @@ public final class SetupScreen extends Pane {
 
     public void showProblem(String text) {
         problem.setText(text == null ? "" : text);
+    }
+
+    String problem() {
+        return problem.getText();
     }
 
     @Override
