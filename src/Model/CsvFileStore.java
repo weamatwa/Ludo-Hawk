@@ -711,8 +711,14 @@ public abstract class CsvFileStore<R, E extends DataFileException> {
         return reason == null || reason.isBlank() ? "the system gave no reason" : reason.strip();
     }
 
-    /** Puts a finished temporary file in place of the target, atomically where the file system can. */
+    /**
+     * Puts a finished temporary file in place of the target, atomically where the file system can. A target the user made
+     * read-only stays: Windows refuses to replace it, Linux and Mac wouldn't.
+     */
     private static void moveInto(Path temp, Path target) throws IOException {
+        if (Files.exists(target) && !target.toFile().canWrite()) {
+            throw new AccessDeniedException(target.toString());
+        }
         try {
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
