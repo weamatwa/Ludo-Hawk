@@ -753,7 +753,12 @@ public final class GameDirector implements Stage {
             later(settings.get().dur(0.28), guarded);
         } else if (beat instanceof Beat.Notice n) {
             screen.setLastEvent("");
-            screen.notice(n.text(), 1.15, () -> {
+            if (n.block() != null) {
+                Cell cell = b.cellAt(n.block().getColor(), n.block().getSteps());
+                javafx.scene.paint.Color color = screen.art().palette().player(n.block().getColor());
+                board.pulse(cell, color, () -> board.pulse(cell, color, () -> { }));
+            }
+            screen.notice(n.text(), n.block() == null ? 1.15 : 1.6, () -> {
                 screen.setLastEvent(n.passesTurn() ? "" : n.text()); // the next player would read it as theirs
                 guarded.run();
             });

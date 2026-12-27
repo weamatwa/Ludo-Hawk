@@ -236,15 +236,22 @@ public final class TurnFlow {
 
     /** After a roll with no move, says why the turn passes, right after the dice. */
     private void addRollNotice(Player player, List<Beat> made) {
+        Piece block = game.getOutcome() == TurnOutcome.NO_MOVE ? game.getBlockInTheWay(player) : null;
         String text = switch (game.getOutcome()) {
-            case NO_MOVE -> "No move, turn passes";
+            case NO_MOVE -> noMoveText(game, block);
             case THIRD_SIX -> "Third 6 in a row, turn passes";
             default -> null;
         };
         if (text != null) {
             int at = indexAfterFirst(made, Beat.Roll.class);
-            made.add(at, new Beat.Notice(player, text));
+            made.add(at, new Beat.Notice(player, text, block));
         }
+    }
+
+    /** Why a roll gave no move, naming the player whose double block is in the way if one is. */
+    public static String noMoveText(Game game, Piece block) {
+        return block == null ? "No move, turn passes" : "Blocked by " + game.getPlayers().stream()
+                .filter(p -> p.getColor() == block.getColor()).findFirst().orElseThrow().getName() + ", turn passes";
     }
 
     /** What a surprise did, when no walk shows it on its own. Its words, never its outcome, are made here. */

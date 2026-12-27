@@ -554,6 +554,18 @@ class CaptureAndBlockTest {
             assertTrue(g.getLegalMoves().isEmpty());
             assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
             assertSame(noy, g.getCurrentPlayer());
+            assertEquals(PlayerColor.YELLOW, g.getBlockInTheWay(mor).getColor(), "whose block it was");
+        }
+
+        @Test
+        @DisplayName("a roll with no move and no block in the way blames nobody")
+        void nobodyInTheWay() {
+            Game g = easy(4);
+            putOnGreenStep(g, noy, 1, 3);
+            putOnGreenStep(g, noy, 2, 3);
+            g.roll(mor); // every piece is in the castle, and a 4 brings none out
+            assertEquals(TurnOutcome.NO_MOVE, g.getOutcome());
+            assertNull(g.getBlockInTheWay(mor));
         }
 
         @Test

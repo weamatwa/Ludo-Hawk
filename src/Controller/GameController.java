@@ -260,10 +260,17 @@ public class GameController {
                 view.setRollEnabled(true);
                 view.setTurn(acting, "UltraBoost roll: roll the dice");
             }
-            case NO_MOVE -> pause(player, "No move, turn passes");
+            case NO_MOVE -> pause(player, noMoveText(player));
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
             case MOVED -> showTurn();
         }
+    }
+
+    /** Why the roll gave no move, naming the player whose double block is in the way if one is. */
+    private String noMoveText(Player player) {
+        Piece block = game.getBlockInTheWay(player);
+        return block == null ? "No move, turn passes" : "Blocked by " + game.getPlayers().stream()
+                .filter(p -> p.getColor() == block.getColor()).findFirst().orElseThrow().getName() + ", turn passes";
     }
 
     /**
