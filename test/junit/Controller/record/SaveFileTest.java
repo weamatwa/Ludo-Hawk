@@ -209,6 +209,20 @@ class SaveFileTest {
     }
 
     @Test
+    @DisplayName("the time left for a choice is kept; without it, or when it is damaged, the choice gets a full turn")
+    void secondsLeft() throws IOException {
+        Path file = dir.resolve("turn.txt");
+        Recording rec = halfGame(Difficulty.EASY, BuiltInQuestions.all(), 5);
+        SaveFile.write(file, rec, List.of("PERSON", "OWL"), 0, Map.of(), Set.of(), SaveFile.Extras.of(rec.table()), 23.5);
+        assertEquals(23.5, SaveFile.read(file).secondsLeft());
+        SaveFile.write(file, rec, List.of("PERSON", "OWL"), 0);
+        assertEquals(SaveFile.FULL_TURN, SaveFile.read(file).secondsLeft());
+        for (String damaged : List.of("turn", "turn x", "turn -3", "turn NaN")) {
+            assertEquals(SaveFile.FULL_TURN, withLines(damaged).secondsLeft(), damaged);
+        }
+    }
+
+    @Test
     @DisplayName("every kind of decision survives the text form")
     void decisionCodec() {
         List<Decision> all = List.of(new Decision.Roll(), new Decision.MovePiece(PlayerColor.RED, 3, -1, 0),

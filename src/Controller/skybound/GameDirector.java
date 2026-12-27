@@ -29,6 +29,7 @@ import Model.Move;
 import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
+import Model.TurnPhase;
 import View.skybound.app.BoardCanvas;
 import View.skybound.app.GameScreen;
 import View.skybound.app.HawkActor;
@@ -359,6 +360,20 @@ public final class GameDirector implements Stage {
         return link != null ? ONLINE_SECONDS : settings.get().more().turnSeconds();
     }
 
+    /** The time left for the choice that is open, or {@link SaveFile#FULL_TURN} when no turn clock runs. */
+    double secondsLeft() {
+        return timed != null && flow != null && flow.prompt() == timed && turnSeconds() > 0
+                ? Math.max(0, secondsLeft) : SaveFile.FULL_TURN;
+    }
+
+    /** A saved game goes on with the time that was left for the open choice, never with more than a full turn. */
+    void setSecondsLeft(double seconds) {
+        if (seconds >= 0 && timed != null) {
+            secondsLeft = Math.min(seconds, turnSeconds());
+            showClock();
+        }
+    }
+
     /** Twice a second: when the time for a choice is over, the Owl makes this one, and the game goes on. */
     private void countDown() {
         if (timed == null || flow == null || flow.prompt() != timed || paused || turnSeconds() == 0) {
@@ -495,6 +510,10 @@ public final class GameDirector implements Stage {
         clockTick.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clockTick.play();
         showClock();
+        if (game.getPhase() != TurnPhase.ROLL && !game.isOver() && game.getLastRoll() != null) {
+            screen.setTurn(shown, ""); // the dice have the look of whoever rolled them
+            screen.showRoll(game.getLastRoll());
+        }
         if (draws && settings.get().showsScenes() && recording.size() == 0 && recording.table().fallen().isEmpty()) {
             drawStarter(game, recording.table().seed());
         } else {

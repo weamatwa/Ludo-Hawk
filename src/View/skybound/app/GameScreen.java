@@ -907,6 +907,17 @@ public final class GameScreen extends Pane implements FrameLoop.Part {
         };
     }
 
+    /** Shows a roll that was made before the screen opened, as it lies after the throw: a saved game that goes on. */
+    public void showRoll(DiceRoll roll) {
+        rollDice(roll, () -> { });
+        skipDice();
+    }
+
+    /** The roll the dice show, or null when they are blank. */
+    public DiceRoll shownRoll() {
+        return dice.shown();
+    }
+
     /** "4 × (3 − 1) = 8 steps", or "Step 4" on Easy. */
     public static String breakdownText(DiceRoll roll) {
         if (!roll.hasMultiplier()) {

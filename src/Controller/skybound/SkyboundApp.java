@@ -1213,7 +1213,7 @@ public final class SkyboundApp extends Application {
 
     private static SaveFile.Saved renamed(SaveFile.Saved s, String was, String is) {
         return new SaveFile.Saved(renamed(s.recording(), was, is), s.players(), s.elapsedMillis(), s.left(),
-                s.helped(), s.extras());
+                s.helped(), s.extras(), s.secondsLeft());
     }
 
     private static Recording renamed(Recording r, String was, String is) {
@@ -1264,6 +1264,7 @@ public final class SkyboundApp extends Application {
             }
             startGame(saved.recording(), saved.players(), saved.elapsedMillis(), saved.left(), saved.helped(),
                     null, saved.extras());
+            director.setSecondsLeft(saved.secondsLeft());
         } catch (Exception e) {
             shell.confirm("Can't continue", "The saved game couldn't be read: " + e.getMessage(), "Delete it",
                     "Keep it", () -> {
@@ -1354,7 +1355,7 @@ public final class SkyboundApp extends Application {
         try {
             SaveFile.write(saveFile, forDisk(flow.recording()), playedBy, flow.game().getElapsed().toMillis(),
                     director.helpLeft(), director.helped(), new SaveFile.Extras(extras.match(), extras.looks(),
-                    extras.tallies(), extras.fallen(), counted));
+                    extras.tallies(), extras.fallen(), counted), director.secondsLeft());
         } catch (Exception e) {
             System.err.println("The game couldn't be saved: " + e.getMessage());
         }

@@ -29,6 +29,7 @@ import java.util.Set;
  * seed 123
  * level MEDIUM
  * elapsed 81234
+ * turn 23.5
  * ranked 7
  * seat GREEN PERSON Noa
  * left GREEN 3 1 0
@@ -48,9 +49,15 @@ public final class SaveFile {
     private static final int MOST_CAPTURES = 500;
     private static final int MOST_KEYS = 200;
 
-    /** What a seat is played by: a person or one of the bots, by name. */
+    /** Nothing is known about the turn clock, so the next choice gets its full time. */
+    public static final double FULL_TURN = -1;
+
+    /**
+     * @param players what a seat is played by: a person or one of the bots, by name
+     * @param secondsLeft the time that was left for the open choice, or {@link #FULL_TURN}
+     */
     public record Saved(Recording recording, List<String> players, long elapsedMillis, Map<PlayerColor, Left> left,
-                        Set<PlayerColor> helped, Extras extras) { }
+                        Set<PlayerColor> helped, Extras extras, double secondsLeft) { }
 
     /**
      * What a game carries besides its own course.
@@ -102,8 +109,19 @@ public final class SaveFile {
     /** The same with what the game carries besides its own course. */
     public static void write(Path file, Recording rec, List<String> playedBy, long elapsedMillis,
                              Map<PlayerColor, Left> left, Set<PlayerColor> helped, Extras extras) throws IOException {
+        write(file, rec, playedBy, elapsedMillis, left, helped, extras, FULL_TURN);
+    }
+
+    /** The same with the time left for the open choice, so that saving and continuing gives no new time to think. */
+    public static void write(Path file, Recording rec, List<String> playedBy, long elapsedMillis,
+                             Map<PlayerColor, Left> left, Set<PlayerColor> helped, Extras extras,
+                             double secondsLeft) throws IOException {
+        List<String> lines = lines(rec, playedBy, elapsedMillis, left, helped, extras);
+        if (secondsLeft >= 0) {
+            lines.add("turn " + secondsLeft);
+        }
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.write(tmp, lines(rec, playedBy, elapsedMillis, left, helped, extras), StandardCharsets.UTF_8);
+        Files.write(tmp, lines, StandardCharsets.UTF_8);
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
@@ -167,6 +185,7 @@ public final class SaveFile {
         long seed = 0;
         Difficulty level = null;
         long elapsed = 0;
+        double secondsLeft = FULL_TURN; // also for a save from before this was kept
         Mode mode = Mode.CLASSIC; // a save from before the modes
         int lobby = TableSetup.NO_LOBBY;
         List<TableSetup.Seat> fallen = new ArrayList<>();
@@ -191,6 +210,10 @@ public final class SaveFile {
                     case "ranked" -> lobby = Math.max(0, Integer.parseInt(f[1]));
                     case "fallen" -> fallen.add(new TableSetup.Seat(dec(f[2]), PlayerColor.valueOf(f[1])));
                     case "elapsed" -> elapsed = Long.parseLong(f[1]);
+                    case "turn" -> {
+                        Double s = orNull(() -> Double.valueOf(f[1]));
+                        secondsLeft = s != null && s >= 0 ? s : FULL_TURN;
+                    }
                     case "seat" -> {
                         seats.add(new TableSetup.Seat(dec(f[3]), PlayerColor.valueOf(f[1])));
                         playedBy.add(dec(f[2]));
@@ -255,7 +278,7 @@ public final class SaveFile {
             throw new IOException("the saved game doesn't replay: " + e.getMessage(), e);
         }
         return new Saved(rec, playedBy, elapsed, left, helped,
-                new Extras(match == null ? seed : match, looks, tallies, out, kept));
+                new Extras(match == null ? seed : match, looks, tallies, out, kept), secondsLeft);
     }
 
     /** Null for a damaged part that the game can do without. */
