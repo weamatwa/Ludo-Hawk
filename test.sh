@@ -9,6 +9,8 @@ FX=""
 if [ -f "$FXLIB/javafx.controls.jar" ]; then
     SEP=":"; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";";; esac
     FX="$SEP$FXLIB/javafx.base.jar$SEP$FXLIB/javafx.graphics.jar$SEP$FXLIB/javafx.controls.jar"
+    # what JavaFX has for Linux and Mac; the game's jar has it too
+    FX="$FX$SEP$FXLIB/javafx.other-systems.jar"
 fi
 
 rm -rf out-test
