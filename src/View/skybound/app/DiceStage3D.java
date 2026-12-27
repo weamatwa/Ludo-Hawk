@@ -167,6 +167,10 @@ final class DiceStage3D extends Pane {
         }
     }
 
+    DiceRoll shown() {
+        return shown;
+    }
+
     /** Blank faces until the next roll. */
     void clear() {
         shown = null;

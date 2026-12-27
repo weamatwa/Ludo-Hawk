@@ -29,6 +29,7 @@ import Model.Move;
 import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
+import Model.TurnPhase;
 import View.skybound.app.BoardCanvas;
 import View.skybound.app.GameScreen;
 import View.skybound.app.HawkActor;
@@ -105,6 +106,7 @@ public final class GameDirector implements Stage {
     private long visionTicket;
     private double botPace = 1;
     private boolean paused;
+    private boolean timeKnown = true;
     private boolean draws;
     private boolean strikes;
     /** How many pieces each player has captured since the game was opened. */
@@ -358,6 +360,20 @@ public final class GameDirector implements Stage {
         return link != null ? ONLINE_SECONDS : settings.get().more().turnSeconds();
     }
 
+    /** The time left for the choice that is open, or {@link SaveFile#FULL_TURN} when no turn clock runs. */
+    double secondsLeft() {
+        return timed != null && flow != null && flow.prompt() == timed && turnSeconds() > 0
+                ? Math.max(0, secondsLeft) : SaveFile.FULL_TURN;
+    }
+
+    /** A saved game goes on with the time that was left for the open choice, never with more than a full turn. */
+    void setSecondsLeft(double seconds) {
+        if (seconds >= 0 && timed != null) {
+            secondsLeft = Math.min(seconds, turnSeconds());
+            showClock();
+        }
+    }
+
     /** Twice a second: when the time for a choice is over, the Owl makes this one, and the game goes on. */
     private void countDown() {
         if (timed == null || flow == null || flow.prompt() != timed || paused || turnSeconds() == 0) {
@@ -494,6 +510,10 @@ public final class GameDirector implements Stage {
         clockTick.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clockTick.play();
         showClock();
+        if (game.getPhase() != TurnPhase.ROLL && !game.isOver() && game.getLastRoll() != null) {
+            screen.setTurn(shown, ""); // the dice have the look of whoever rolled them
+            screen.showRoll(game.getLastRoll());
+        }
         if (draws && settings.get().showsScenes() && recording.size() == 0 && recording.table().fallen().isEmpty()) {
             drawStarter(game, recording.table().seed());
         } else {
@@ -504,6 +524,11 @@ public final class GameDirector implements Stage {
     /** Whether a new game opens with the short scene that shows who starts. A replay or a saved game never does. */
     void setDraws(boolean on) {
         draws = on;
+    }
+
+    /** Whether the game's time is shown. A replay has none: a recording keeps the decisions, not when they were made. */
+    void setTimeKnown(boolean on) {
+        timeKnown = on;
     }
 
     /** Whether the two birds show themselves at a capture. */
@@ -572,12 +597,15 @@ public final class GameDirector implements Stage {
         screen.skipScene(); // its flow has stopped, so nothing plays on
     }
 
-    /** Holds bots and timed steps while a sheet (pause, settings) is open. */
+    /** Holds bots, timed steps and the game's clock while a sheet (pause, settings) is open. */
     public void setPaused(boolean on) {
         if (link != null) {
             return; // the others play on
         }
         paused = on;
+        if (flow != null) {
+            flow.game().holdClock(on);
+        }
         screen.setHeld(on);
         if (!on) {
             List<Runnable> now = new ArrayList<>(afterPause);
@@ -1154,18 +1182,27 @@ public final class GameDirector implements Stage {
         if (flow == null) {
             return;
         }
+        String name = gameName();
+        if (!timeKnown) {
+            screen.setClock(name);
+            return;
+        }
         long s = flow.game().getElapsed().getSeconds();
-        Controller.record.TableSetup table = flow.recording().table();
         boolean counting = timed != null && flow.prompt() == timed && turnSeconds() > 0;
-        String level = flow.game().getDifficulty().getCsvName();
-        // a ranked game's level follows from its lobby
-        screen.setClock((table.isRanked() ? table.title() + "  ·  " + Lobby.at(table.lobby()).rank().title() + "  ·  "
-                : table.mode() == Mode.CLASSIC ? level + "  ·  " : level + "  ·  " + table.title() + "  ·  ").toUpperCase()
-                + String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+        screen.setClock(name + "  ·  " + String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
                 + (counting ? "  ·  " + (int) Math.ceil(Math.max(0, secondsLeft)) + " s" : ""));
         if (flow.game().isOver()) {
             clockTick.stop();
         }
+    }
+
+    /** The level and the way to play, for example "MEDIUM" or "HARD  ·  2V2". */
+    private String gameName() {
+        Controller.record.TableSetup table = flow.recording().table();
+        String level = flow.game().getDifficulty().getCsvName();
+        // a ranked game's level follows from its lobby
+        return (table.isRanked() ? table.title() + "  ·  " + Lobby.at(table.lobby()).rank().title()
+                : table.mode() == Mode.CLASSIC ? level : level + "  ·  " + table.title()).toUpperCase();
     }
 
     /** True when the current player is a person and the game waits for them. */

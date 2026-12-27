@@ -1116,6 +1116,7 @@ public final class SkyboundApp extends Application {
         gameScreen.setTheme(theme());
         director.setDraws(elapsedMillis == 0 && playsScenes());
         director.setStrikes(playsScenes());
+        director.setTimeKnown(true);
         director.start(game, live, bots, allBots ? 1.6 : 1.0, ranks, perks, left, link);
         director.setHelped(helped);
     }
@@ -1192,6 +1193,7 @@ public final class SkyboundApp extends Application {
         gameScreen.setTheme(theme());
         director.setDraws(false);
         director.setStrikes(playsScenes());
+        director.setTimeKnown(!replay);
         director.start(game, new Recording(t, prefix.decisions()), bots, replay ? 1.3 : 1.0);
     }
 
@@ -1209,7 +1211,7 @@ public final class SkyboundApp extends Application {
 
     private static SaveFile.Saved renamed(SaveFile.Saved s, String was, String is) {
         return new SaveFile.Saved(renamed(s.recording(), was, is), s.players(), s.elapsedMillis(), s.left(),
-                s.helped(), s.extras());
+                s.helped(), s.extras(), s.secondsLeft());
     }
 
     private static Recording renamed(Recording r, String was, String is) {
@@ -1260,6 +1262,7 @@ public final class SkyboundApp extends Application {
             }
             startGame(saved.recording(), saved.players(), saved.elapsedMillis(), saved.left(), saved.helped(),
                     null, saved.extras());
+            director.setSecondsLeft(saved.secondsLeft());
         } catch (Exception e) {
             shell.confirm("Can't continue", "The saved game couldn't be read: " + e.getMessage(), "Delete it",
                     "Keep it", () -> {
@@ -1350,7 +1353,7 @@ public final class SkyboundApp extends Application {
         try {
             SaveFile.write(saveFile, forDisk(flow.recording()), playedBy, flow.game().getElapsed().toMillis(),
                     director.helpLeft(), director.helped(), new SaveFile.Extras(extras.match(), extras.looks(),
-                    extras.tallies(), extras.fallen(), counted));
+                    extras.tallies(), extras.fallen(), counted), director.secondsLeft());
         } catch (Exception e) {
             System.err.println("The game couldn't be saved: " + e.getMessage());
         }
