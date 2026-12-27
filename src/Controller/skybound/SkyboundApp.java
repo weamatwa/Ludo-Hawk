@@ -1118,6 +1118,7 @@ public final class SkyboundApp extends Application {
         gameScreen.setTheme(theme());
         director.setDraws(elapsedMillis == 0 && playsScenes());
         director.setStrikes(playsScenes());
+        director.setTimeKnown(true);
         director.start(game, live, bots, allBots ? 1.6 : 1.0, ranks, perks, left, link);
         director.setHelped(helped);
     }
@@ -1194,6 +1195,7 @@ public final class SkyboundApp extends Application {
         gameScreen.setTheme(theme());
         director.setDraws(false);
         director.setStrikes(playsScenes());
+        director.setTimeKnown(!replay);
         director.start(game, new Recording(t, prefix.decisions()), bots, replay ? 1.3 : 1.0);
     }
 

@@ -105,6 +105,7 @@ public final class GameDirector implements Stage {
     private long visionTicket;
     private double botPace = 1;
     private boolean paused;
+    private boolean timeKnown = true;
     private boolean draws;
     private boolean strikes;
     /** How many pieces each player has captured since the game was opened. */
@@ -504,6 +505,11 @@ public final class GameDirector implements Stage {
     /** Whether a new game opens with the short scene that shows who starts. A replay or a saved game never does. */
     void setDraws(boolean on) {
         draws = on;
+    }
+
+    /** Whether the game's time is shown. A replay has none: a recording keeps the decisions, not when they were made. */
+    void setTimeKnown(boolean on) {
+        timeKnown = on;
     }
 
     /** Whether the two birds show themselves at a capture. */
@@ -1157,18 +1163,27 @@ public final class GameDirector implements Stage {
         if (flow == null) {
             return;
         }
+        String name = gameName();
+        if (!timeKnown) {
+            screen.setClock(name);
+            return;
+        }
         long s = flow.game().getElapsed().getSeconds();
-        Controller.record.TableSetup table = flow.recording().table();
         boolean counting = timed != null && flow.prompt() == timed && turnSeconds() > 0;
-        String level = flow.game().getDifficulty().getCsvName();
-        // a ranked game's level follows from its lobby
-        screen.setClock((table.isRanked() ? table.title() + "  ·  " + Lobby.at(table.lobby()).rank().title() + "  ·  "
-                : table.mode() == Mode.CLASSIC ? level + "  ·  " : level + "  ·  " + table.title() + "  ·  ").toUpperCase()
-                + String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+        screen.setClock(name + "  ·  " + String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
                 + (counting ? "  ·  " + (int) Math.ceil(Math.max(0, secondsLeft)) + " s" : ""));
         if (flow.game().isOver()) {
             clockTick.stop();
         }
+    }
+
+    /** The level and the way to play, for example "MEDIUM" or "HARD  ·  2V2". */
+    private String gameName() {
+        Controller.record.TableSetup table = flow.recording().table();
+        String level = flow.game().getDifficulty().getCsvName();
+        // a ranked game's level follows from its lobby
+        return (table.isRanked() ? table.title() + "  ·  " + Lobby.at(table.lobby()).rank().title()
+                : table.mode() == Mode.CLASSIC ? level : level + "  ·  " + table.title()).toUpperCase();
     }
 
     /** True when the current player is a person and the game waits for them. */
