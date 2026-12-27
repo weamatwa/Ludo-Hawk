@@ -30,6 +30,7 @@ public final class AnswerList extends VBox {
             });
             Label number = Ui.label(String.valueOf(i + 1), "caps");
             number.setMinWidth(18);
+            number.setPrefWidth(18); // the button works out its height from this, not from the least width
             b.setGraphic(number);
             b.setGraphicTextGap(12);
             boolean rtl = Ui.isHebrew(a) || Ui.isHebrew(q.text());
