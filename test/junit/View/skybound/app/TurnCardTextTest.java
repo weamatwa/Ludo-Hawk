@@ -45,8 +45,8 @@ class TurnCardTextTest {
         for (String language : new String[]{"he", "ar"}) {
             Words.use(language);
             for (String line : new String[]{"A 6 brings a piece out", "6 × (2 − 1) = 6 steps, or a piece out",
-                    "Step 6, or a piece out"}) {
-                assertFalse(Words.t(line).matches(".*(steps|Step|brings|piece).*"), language + ": " + Words.t(line));
+                    "Step 6, or a piece out", "Blocked by Dana, turn passes"}) {
+                assertFalse(Words.t(line).matches(".*(steps|Step|brings|piece|Blocked|turn).*"), language + ": " + Words.t(line));
             }
         }
     }
@@ -56,6 +56,7 @@ class TurnCardTextTest {
     void whatIsKept() {
         Player p = new Player("Dana", PlayerColor.GREEN);
         assertTrue(new Beat.Notice(p, "No move, turn passes").passesTurn());
+        assertTrue(new Beat.Notice(p, "Blocked by Omer, turn passes").passesTurn());
         assertTrue(new Beat.Notice(p, "Third 6 in a row, turn passes").passesTurn());
         assertFalse(new Beat.Notice(p, "Dana's piece returns to its castle").passesTurn());
     }

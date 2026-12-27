@@ -1,5 +1,6 @@
 package Controller;
 
+import Controller.flow.TurnFlow;
 import Model.AnswerResult;
 import Model.Cell;
 import Model.DiceRoll;
@@ -260,7 +261,7 @@ public class GameController {
                 view.setRollEnabled(true);
                 view.setTurn(acting, "UltraBoost roll: roll the dice");
             }
-            case NO_MOVE -> pause(player, "No move, turn passes");
+            case NO_MOVE -> pause(player, TurnFlow.noMoveText(game, game.getBlockInTheWay(player)));
             case THIRD_SIX -> pause(player, "Third 6 in a row, turn passes");
             case MOVED -> showTurn();
         }

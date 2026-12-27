@@ -965,6 +965,31 @@ public class Game {
     }
 
     /**
+     * Why the last roll gave {@code player} no move: a piece of the opponent's double block that stood in the way
+     * (FR-20), or null when no block did. The screens use it to say so. Ask right after the roll, before a piece moves.
+     */
+    public Piece getBlockInTheWay(Player player) {
+        if (lastRoll == null) {
+            return null;
+        }
+        for (Piece piece : player.getPieces()) {
+            PlayerColor color = piece.getColor();
+            Square stop = null;
+            if (piece.isInCastle() && lastRoll.isSix()) {
+                stop = board.getStartSquare(color);
+            } else if (piece.isOnBoard()) {
+                int to = piece.getSteps() + stepsFor(piece, lastRoll);
+                int block = to > board.stepsToFinish(color) ? -1 : firstBlock(color, piece.getSteps(), to);
+                stop = block < 0 ? null : board.squareAt(color, block);
+            }
+            if (stop != null && isBlockedFor(color, stop)) {
+                return piecesOn(stop).stream().filter(p -> p.getColor() != color).findFirst().orElse(null);
+            }
+        }
+        return null;
+    }
+
+    /**
      * How far a piece on the board may walk with this roll. In its home lane only the step die counts (FR-22);
      * anywhere else the multiplied roll does (FR-09). Where the piece stands before the move decides, so a piece
      * that walks from the track into its lane uses the whole roll and carries on in the lane (FR-17).

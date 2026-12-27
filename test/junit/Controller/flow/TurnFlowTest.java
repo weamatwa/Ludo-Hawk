@@ -3,6 +3,7 @@ package Controller.flow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -231,5 +232,39 @@ class TurnFlowTest {
             }
         }
         assertTrue(pushed > 0, "no game had a pushed piece on a question square");
+    }
+
+    @Test
+    @DisplayName("a turn lost to a double block names its owner and points at the block, any other turn does not")
+    void blockIsNamed() {
+        int[] seen = new int[2];
+        for (long seed = 1; seed <= 40; seed++) {
+            Game[] game = new Game[1];
+            FlowTestKit.RecordingStage stage = new FlowTestKit.RecordingStage() {
+                @Override
+                public void play(Beat beat, Runnable done) {
+                    if (beat instanceof Beat.Notice n && n.passesTurn() && n.block() != null) {
+                        seen[0]++;
+                        Model.Piece b = n.block();
+                        assertNotEquals(n.player().getColor(), b.getColor());
+                        String owner = game[0].getPlayers().stream().filter(p -> p.getColor() == b.getColor())
+                                .findFirst().orElseThrow().getName();
+                        assertEquals("Blocked by " + owner + ", turn passes", n.text());
+                        assertTrue(game[0].piecesOn(game[0].getBoard().squareAt(b.getColor(), b.getSteps())).stream()
+                                .filter(p -> p.getColor() == b.getColor()).count() >= 2, "a double block");
+                    } else if (beat instanceof Beat.Notice n && n.text().startsWith("No move")) {
+                        seen[1]++;
+                    }
+                    super.play(beat, done);
+                }
+            };
+            TableSetup table = FlowTestKit.table(seed, Difficulty.EASY, 4);
+            game[0] = table.newGame(Recording.FIXED_CLOCK);
+            TurnFlow flow = new TurnFlow(game[0], new Recording(table), stage);
+            java.util.Random policy = new java.util.Random(seed);
+            flow.watchPrompts(p -> FlowTestKit.answer(flow, p, policy));
+            flow.begin();
+        }
+        assertTrue(seen[0] > 0 && seen[1] > 0, "both kinds came up: " + seen[0] + " and " + seen[1]);
     }
 }

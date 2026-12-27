@@ -28,7 +28,7 @@ final class FlowTestKit {
     }
 
     /** A stage that records every beat and prompt and finishes each beat at once. */
-    static final class RecordingStage implements Stage {
+    static class RecordingStage implements Stage {
         final List<Beat> beats = new ArrayList<>();
         final List<Prompt> prompts = new ArrayList<>();
 
