@@ -572,12 +572,15 @@ public final class GameDirector implements Stage {
         screen.skipScene(); // its flow has stopped, so nothing plays on
     }
 
-    /** Holds bots and timed steps while a sheet (pause, settings) is open. */
+    /** Holds bots, timed steps and the game's clock while a sheet (pause, settings) is open. */
     public void setPaused(boolean on) {
         if (link != null) {
             return; // the others play on
         }
         paused = on;
+        if (flow != null) {
+            flow.game().holdClock(on);
+        }
         screen.setHeld(on);
         if (!on) {
             List<Runnable> now = new ArrayList<>(afterPause);

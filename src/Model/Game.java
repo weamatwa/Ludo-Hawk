@@ -88,6 +88,7 @@ public class Game {
     /** Game time counted so far, and the clock reading it was counted up to (see {@link #countTime()}). */
     private Duration counted = Duration.ZERO;
     private Instant countedUntil;
+    private boolean clockHeld;
 
     /** The question bank this game asks from, read once when the game starts (answer 53). */
     private List<Question> questions = List.of();
@@ -326,6 +327,14 @@ public class Game {
             }
         }
         throw new IllegalArgumentException(piece + " isn't a piece of this game");
+    }
+
+    /** Holds the clock during a break, or lets it go on. The time of the break isn't part of the game. */
+    public void holdClock(boolean on) {
+        if (isRunning()) {
+            countTime(); // up to here by the old rule
+        }
+        clockHeld = on;
     }
 
     /** Stops the clock. Called once the game is over. */
@@ -1192,13 +1201,13 @@ public class Game {
     }
 
     /**
-     * Adds the time since the last reading and returns the clock's reading now. A reading earlier than the last one
-     * (the clock was set back) adds nothing. While the game screen shows the clock it reads the time every half
+     * Adds the time since the last reading, unless the clock is held, and returns the clock's reading now. A reading
+     * earlier than the last one (the clock was set back) adds nothing. While the game screen shows the clock it reads the time every half
      * second, so at most that much is lost; with no reading in between, the time before the jump isn't counted.
      */
     private Instant countTime() {
         Instant now = clock.instant();
-        if (now.isAfter(countedUntil)) {
+        if (!clockHeld && now.isAfter(countedUntil)) {
             counted = counted.plus(Duration.between(countedUntil, now));
         }
         countedUntil = now;
