@@ -203,7 +203,8 @@ public final class QuestionsScreen extends Pane implements AdminView {
             ruler.setText(getText().isEmpty() ? " " : getText());
             ruler.setFont(getFont());
             double w = width > 0 ? width : getWidth();
-            ruler.setWrappingWidth(w > 80 ? w - 34 : 0); // without the air at its sides
+            // without the air at its sides, and the room JavaFX keeps for a scroll bar while the text is a line too long
+            ruler.setWrappingWidth(w > 80 ? w - 44 : 0);
             return Math.ceil(ruler.getLayoutBounds().getHeight()) + 18;
         }
     }
