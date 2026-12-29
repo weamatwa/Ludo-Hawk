@@ -51,7 +51,7 @@ class RoomTest {
     /** One screen thread for all, as if every computer were this one. */
     private final ExecutorService screen = Executors.newSingleThreadExecutor();
     private final List<Runnable> closing = new ArrayList<>();
-    private final List<String> heard = java.util.Collections.synchronizedList(new ArrayList<>());
+    private final List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @AfterEach
     void close() {
