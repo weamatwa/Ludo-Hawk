@@ -18,6 +18,7 @@ import Controller.record.Decision;
 import Controller.record.Mode;
 import Controller.record.Recording;
 import Controller.record.SaveFile;
+import Controller.record.Seating;
 import Controller.record.TableSetup;
 import Model.Difficulty;
 import Model.GameSetup;
@@ -923,9 +924,10 @@ final class OnlinePlay {
         }
         Lobby in = ranked ? rankedLobby() : null;
         long seed = new SecureRandom().nextLong();
-        start(ranked ? TableSetup.ranked(seed, in.level(), at, bank.questions(), duo, in.rank().index())
-                        : new TableSetup(seed, level, at, bank.questions(), mode),
-                seats.stream().map(s -> s[1]).toList());
+        Seating drawn = app.drawStarter(at, seats.stream().map(s -> s[1]).toList());
+        start(ranked ? TableSetup.ranked(seed, in.level(), drawn.seats(), bank.questions(), duo, in.rank().index())
+                        : new TableSetup(seed, level, drawn.seats(), bank.questions(), mode),
+                drawn.who());
         app.warn(bank);
     }
 
