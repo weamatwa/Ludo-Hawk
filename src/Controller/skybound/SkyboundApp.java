@@ -331,17 +331,13 @@ public final class SkyboundApp extends Application {
         // the hawk's feather layers are built once, at its first drawing; do it before the window appears
         warmHawk();
         prepareRiders();
-        boolean first = asks;
-        Runnable welcome = () -> {
-            if (first) {
-                reception.show(false);
-            }
-        };
         if (settings.playsOpening() && !measuring && !args.contains("--demo")) {
-            opening.onEnd(welcome);
+            if (asks) {
+                opening.onEnd(() -> reception.show(false));
+            }
             opening.play(settings);
-        } else {
-            welcome.run();
+        } else if (asks) {
+            reception.show(false);
         }
         stage.show();
         loop.start();
