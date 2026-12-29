@@ -66,6 +66,11 @@ final class Keyboard {
             e.consume();
             return;
         }
+        if (k == KeyCode.ESCAPE && app.shell().current() == app.reception().questionsScreen()) {
+            app.reception().questionsScreen().back();
+            e.consume();
+            return;
+        }
         if (k == KeyCode.ESCAPE && app.shell().current() == app.reception().welcome()) {
             app.reception().welcome().back();
             e.consume();

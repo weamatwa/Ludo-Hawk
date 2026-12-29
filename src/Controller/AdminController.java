@@ -8,8 +8,8 @@ import Model.Question;
 import Model.QuestionBankException;
 import Model.QuestionBankFile;
 import Model.QuestionStore;
-import View.AdminLoginPanel;
-import View.AdminPanel;
+import View.AdminLoginView;
+import View.AdminView;
 import java.io.IOException;
 import java.nio.charset.CharacterCodingException;
 import java.util.ArrayList;
@@ -45,8 +45,8 @@ public class AdminController {
 
     private final AdminAuth auth;
     private final QuestionStore bank;
-    private final AdminLoginPanel login;
-    private final AdminPanel panel;
+    private final AdminLoginView login;
+    private final AdminView panel;
     private final Consumer<String> showScreen;
     private final Runnable toMenu;
     private Confirm confirm;
@@ -66,13 +66,9 @@ public class AdminController {
         worker.setDaemon(true);
         worker.start();
     };
-    private Executor uiExecutor = task -> {
-        if (SwingUtilities.isEventDispatchThread()) {
-            task.run();
-        } else {
-            SwingUtilities.invokeLater(task);
-        }
-    };
+    private Executor uiExecutor;
+    /** The thread of the screens, where the result of a login is shown. */
+    private final Executor screenThread;
     /** Whether a request to the online database is running; the screen waits for it. */
     private boolean storeBusy;
     /** Counts logins, so an answer for an earlier login is never shown after logging out. */
@@ -87,8 +83,22 @@ public class AdminController {
     /** The question open in the form, as it was shown, or null for a new question. */
     private Question editing;
 
-    AdminController(AdminAuth auth, QuestionStore bank, AdminLoginPanel login, AdminPanel panel,
+    AdminController(AdminAuth auth, QuestionStore bank, AdminLoginView login, AdminView panel,
             Consumer<String> showScreen, Runnable toMenu) {
+        this(auth, bank, login, panel, showScreen, toMenu, task -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                task.run();
+            } else {
+                SwingUtilities.invokeLater(task);
+            }
+        });
+    }
+
+    /** @param screenThread brings an answer to the thread of the screens; for screens that aren't Swing's */
+    AdminController(AdminAuth auth, QuestionStore bank, AdminLoginView login, AdminView panel,
+            Consumer<String> showScreen, Runnable toMenu, Executor screenThread) {
+        this.screenThread = screenThread;
+        this.uiExecutor = screenThread;
         this.auth = auth;
         this.bank = bank;
         this.login = login;
@@ -96,14 +106,14 @@ public class AdminController {
         this.showScreen = showScreen;
         this.toMenu = toMenu;
         this.confirm = panel::confirm;
-        login.onLogIn(e -> submit());
-        login.onBack(e -> leaveLogin());
-        panel.onLogOut(e -> logOut());
+        login.onLogIn(this::submit);
+        login.onBack(this::leaveLogin);
+        panel.onLogOut(this::logOut);
         panel.onSelect(this::selectRow);
-        panel.onNew(e -> newQuestion());
-        panel.onSave(e -> save());
-        panel.onDelete(e -> delete());
-        panel.onReload(e -> reloadPressed());
+        panel.onNew(this::newQuestion);
+        panel.onSave(this::save);
+        panel.onDelete(this::delete);
+        panel.onReload(this::reloadPressed);
     }
 
     /** Manage Questions on the main menu: always asks for the login (FR-48). */
@@ -140,11 +150,7 @@ public class AdminController {
         } finally {
             Arrays.fill(password, '\0');
             AdminAuth.Attempt result = attempt;
-            if (SwingUtilities.isEventDispatchThread()) {
-                finishLogin(result);
-            } else {
-                SwingUtilities.invokeLater(() -> finishLogin(result));
-            }
+            screenThread.execute(() -> finishLogin(result));
         }
     }
 
@@ -602,7 +608,7 @@ public class AdminController {
 
     /**
      * Runs {@code work} on the database thread and gives its answer to {@code done} on the event thread. Meanwhile the
-     * screen waits ({@link AdminPanel#setBusy}); an answer that comes after a logout is dropped.
+     * screen waits ({@link AdminView#setBusy}); an answer that comes after a logout is dropped.
      */
     private <T> void inBackground(java.util.function.Supplier<T> work, Consumer<T> done) {
         if (storeBusy) {

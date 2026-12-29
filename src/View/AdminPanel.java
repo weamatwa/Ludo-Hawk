@@ -48,7 +48,7 @@ import javax.swing.text.View;
  * The screen only shows what the controller gives it and reports what was typed: whether a question may be saved,
  * and saving it, are decided by the controller and the model.
  */
-public class AdminPanel extends JPanel {
+public class AdminPanel extends JPanel implements AdminView {
 
     private static final String[] COLUMNS = {"#", "Level", "Question", "Correct answer"};
     private static final Color WARNING_BG = new Color(0xFFF4D6);
@@ -285,18 +285,21 @@ public class AdminPanel extends JPanel {
     // ---- what the controller shows ----
 
     /** Shows these questions in the list, in this order, with a summary line like "36 questions". */
+    @Override
     public void showQuestions(List<Question> questions, String summary) {
         model.setQuestions(questions);
         count.setText(summary == null || summary.isEmpty() ? " " : summary);
     }
 
     /** A warning above the list about the question file, or null for none. */
+    @Override
     public void showNotice(String text) {
         notice.setText(text == null ? "" : "<html>" + escape(text).replace("\n", "<br>") + "</html>");
         notice.setVisible(text != null);
     }
 
     /** Empties the list and the form, so nothing of the bank stays on screen after logging out (FR-43). */
+    @Override
     public void clearQuestions() {
         model.setQuestions(List.of());
         count.setText(" ");
@@ -306,6 +309,7 @@ public class AdminPanel extends JPanel {
     }
 
     /** Fills the form with this question to edit it, or empties it for a new question when null. */
+    @Override
     public void showForm(Question question) {
         boolean editing = question != null;
         formTitle.setText(editing ? "Question " + question.id() : "New question");
@@ -328,6 +332,7 @@ public class AdminPanel extends JPanel {
     }
 
     /** Selects a row of the list (0 is the top), or clears the selection for -1. */
+    @Override
     public void selectRow(int row) {
         if (row < 0 || row >= table.getRowCount()) {
             table.clearSelection();
@@ -338,6 +343,7 @@ public class AdminPanel extends JPanel {
     }
 
     /** A message under the form: an error in red, or what was just done in green. Null clears it. */
+    @Override
     public void showMessage(String text, boolean error) {
         message.setForeground(error ? Theme.ERROR : OK);
         message.setText(text == null ? " " : "<html>" + escape(text).replace("\n", "<br>") + "</html>");
@@ -345,6 +351,7 @@ public class AdminPanel extends JPanel {
     }
 
     /** Asks the admin to confirm, with Yes and No. True only for Yes. */
+    @Override
     public boolean confirm(String title, String text) {
         return JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), text, title,
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
@@ -352,19 +359,23 @@ public class AdminPanel extends JPanel {
 
     // ---- what the admin typed ----
 
+    @Override
     public String getQuestionText() {
         return questionText.getText();
     }
 
+    @Override
     public Difficulty getLevel() {
         return level.getSelected();
     }
 
+    @Override
     public List<String> getAnswers() {
         return answers.stream().map(JTextField::getText).toList();
     }
 
     /** The answer marked correct, 0 to 3, or -1 when none is marked. */
+    @Override
     public int getCorrectAnswer() {
         for (int i = 0; i < correct.size(); i++) {
             if (correct.get(i).isSelected()) {
@@ -375,6 +386,7 @@ public class AdminPanel extends JPanel {
     }
 
     /** The selected row of the list (0 is the top), or -1. */
+    @Override
     public int getSelectedRow() {
         return table.getSelectedRow();
     }
@@ -385,6 +397,7 @@ public class AdminPanel extends JPanel {
      * While the online database is asked, the list and the buttons that change it wait; Log Out still works. False
      * puts them back as they were.
      */
+    @Override
     public void setBusy(boolean busy) {
         this.busy = busy;
         newButton.setEnabled(!busy);
@@ -405,27 +418,33 @@ public class AdminPanel extends JPanel {
         return saveButton.isEnabled();
     }
 
-    public void onReload(ActionListener listener) {
-        reloadButton.addActionListener(listener);
+    @Override
+    public void onReload(Runnable listener) {
+        reloadButton.addActionListener(e -> listener.run());
     }
 
-    public void onLogOut(ActionListener listener) {
-        logOutButton.addActionListener(listener);
+    @Override
+    public void onLogOut(Runnable listener) {
+        logOutButton.addActionListener(e -> listener.run());
     }
 
-    public void onNew(ActionListener listener) {
-        newButton.addActionListener(listener);
+    @Override
+    public void onNew(Runnable listener) {
+        newButton.addActionListener(e -> listener.run());
     }
 
-    public void onSave(ActionListener listener) {
-        saveButton.addActionListener(listener);
+    @Override
+    public void onSave(Runnable listener) {
+        saveButton.addActionListener(e -> listener.run());
     }
 
-    public void onDelete(ActionListener listener) {
-        deleteButton.addActionListener(listener);
+    @Override
+    public void onDelete(Runnable listener) {
+        deleteButton.addActionListener(e -> listener.run());
     }
 
     /** Called when the admin selects another row of the list. */
+    @Override
     public void onSelect(Runnable listener) {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && table.getSelectedRow() >= 0) {

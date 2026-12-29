@@ -4,7 +4,6 @@ import Analysis.account.Accounts;
 import Analysis.account.Accounts.Problem;
 import Analysis.account.Session;
 import Analysis.league.Careers;
-import Controller.AdminWindow;
 import Model.AdminAccountFile;
 import Model.AdminAuth;
 
@@ -72,7 +71,6 @@ final class Door {
     /** The main sign-in, for a player or the admin. An admin who was signed in is signed out first. */
     SignIn signIn(String name, char[] password) {
         int mine = begin();
-        AdminWindow.close();
         SessionBank.AdminName known = adminName.get();
         if (!isAdminName(known, name)) {
             SignIn s = signInSeat(name, password);
@@ -139,14 +137,14 @@ final class Door {
 
     // ---- the admin's login ------------------------------------------------------------------------------------------
 
-    /** The admin's login, for {@link AdminWindow#open(AdminAuth, Model.QuestionStore)}. */
+    /** The admin's login, for {@link Controller.AdminDesk#open}. */
     AdminAuth admin() {
         return admin;
     }
 
     /**
-     * The same login for a question window that asks for the password itself, with the same lockout. It ends with that
-     * window, or when somebody signs in to or out of the game.
+     * The same login for the question management when it asks for the password itself, with the same lockout. It ends when that
+     * is left, or when somebody signs in to or out of the game.
      */
     AdminAuth windowLogin() {
         return new AdminAuth((AdminAccountFile) null) {
@@ -179,10 +177,9 @@ final class Door {
         };
     }
 
-    /** Ends the admin's login, if there is one, and closes the question window. */
+    /** Ends the admin's login, if there is one. */
     void signOut() {
         begin();
-        AdminWindow.close();
     }
 
     /** Ends the admin's login that {@code in} brought, unless another one has taken its place. */

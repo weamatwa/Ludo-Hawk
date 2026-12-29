@@ -12,9 +12,10 @@ import Analysis.league.League;
 import Analysis.store.Catalogue;
 import Analysis.store.Item;
 import Analysis.store.Loadout;
-import Controller.AdminWindow;
+import Controller.AdminDesk;
 import View.skybound.art.ArtKit;
 import View.skybound.app.AccountSheet;
+import View.skybound.app.QuestionsScreen;
 import View.skybound.app.SeatSignIn;
 import View.skybound.app.SkyboundShell;
 import View.skybound.app.Ui;
@@ -41,6 +42,9 @@ final class Reception {
     private final Door door;
     private final SessionBank bank;
     private final WelcomeScreen welcome;
+    private final QuestionsScreen questions;
+    /** The question management while it is open, or null. */
+    private AdminDesk desk;
     /** What the administrator wears; it is kept nowhere. */
     private Loadout look = Loadout.NONE;
     /** Counts the sign-ins and sign-outs, so a password that was checked too late changes nothing. */
@@ -58,6 +62,7 @@ final class Reception {
         this.bank = bank; // a measuring run has no real administrator
         door = new Door(accounts, store, bank.auth(), bank.admin());
         welcome = new WelcomeScreen(art, settings);
+        questions = new QuestionsScreen(settings);
         welcome.setNameNote(this::note);
         welcome.onSignIn((name, password) -> check(() -> door.signIn(name, password), welcome, welcome::setBusy,
                 welcome::showProblem, this::enter));
@@ -137,10 +142,37 @@ final class Reception {
 
     /** The question management: at once for the administrator, after a login for anyone else. */
     void questions() {
-        if (isAdmin()) {
-            AdminWindow.open(door.admin(), bank.store());
+        leaveQuestions();
+        Consumer<Boolean> show = in -> {
+            questions.showLogin(!in);
+            shell.show(questions);
+            questions.focusFirst();
+        };
+        desk = isAdmin()
+                ? AdminDesk.open(door.admin(), bank.store(), questions.signIn(), questions, show, app::showMenu,
+                        Reception::onScreen)
+                : AdminDesk.ask(door.windowLogin(), bank.store(), questions.signIn(), questions, show, app::showMenu,
+                        Reception::onScreen);
+    }
+
+    /** Ends the question management, if it is open: nothing of the questions stays on its screen. */
+    void leaveQuestions() {
+        if (desk != null) {
+            AdminDesk was = desk;
+            desk = null;
+            was.close();
+        }
+    }
+
+    QuestionsScreen questionsScreen() {
+        return questions;
+    }
+
+    private static void onScreen(Runnable task) {
+        if (Platform.isFxApplicationThread()) {
+            task.run();
         } else {
-            AdminWindow.ask(door.windowLogin(), bank.store());
+            Platform.runLater(task);
         }
     }
 
