@@ -74,7 +74,7 @@ folders are under `src/`.
 | **Find a match** with players from anywhere. In Ranked they are near your rank. Computer players take the seats that stay empty after 30 seconds. | Play > a mode > Find a match | `Controller/online/MatchSearch.java`, `server/src/match.js` |
 | **Coming back.** The Owl plays for a player who drops out. The player can return with the same name and code. | Leave a room during a game and join again | `Controller/online` |
 | **Chat.** Friends write freely. Strangers have only ready phrases. | In an online game: T | `ChatPanel.java` in `View/skybound/app` |
-| **Online question bank.** The questions are in a Supabase PostgreSQL database. Everyone can read them, only the administrator can change them, and the database itself checks this. | Any medium or hard game in both versions. To change them: Manage Questions in the classic game, Questions in Skybound | `Model/SupabaseQuestionStore.java`, `Model/SupabaseClient.java`, `supabase/` |
+| **Online question bank.** The questions are in a Supabase PostgreSQL database. Everyone can read them, only the administrator can change them, and the database itself checks this. | Any medium or hard game in both versions. To change them: Manage Questions in the classic game; in Skybound, Questions opens a screen in the game's own look | `Model/SupabaseQuestionStore.java`, `Model/SupabaseClient.java`, `supabase/` |
 
 ## 5. Accounts and store
 
