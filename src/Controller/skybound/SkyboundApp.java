@@ -26,6 +26,7 @@ import Controller.record.Recording;
 import Controller.record.ResumeClock;
 import Controller.record.SaveFile;
 import Controller.record.ScriptedRandom;
+import Controller.record.Seating;
 import Controller.record.TableSetup;
 import Model.Difficulty;
 import Model.Game;
@@ -943,10 +944,20 @@ public final class SkyboundApp extends Application {
             who.add(choice.seats().get(i).who().name());
         }
         questions.forGame(choice.level(), bank -> {
-            startGame(new Recording(new TableSetup(new SecureRandom().nextLong(), choice.level(), seats,
-                    bank.questions(), mode)), who, 0);
+            Seating drawn = drawStarter(seats, who);
+            startGame(new Recording(new TableSetup(new SecureRandom().nextLong(), choice.level(), drawn.seats(),
+                    bank.questions(), mode)), drawn.who(), 0);
             warn(bank);
         });
+    }
+
+    /**
+     * The opening draw of a new game: everyone has the same chance to start. A run for pictures or measurements always
+     * has the same starter, because its steps are written for one.
+     */
+    Seating drawStarter(List<TableSetup.Seat> seats, List<String> who) {
+        Seating at = new Seating(seats, who);
+        return measuring ? at : at.startingWith(new SecureRandom().nextInt(seats.size()));
     }
 
     /** A ranked game on this computer: the lobby gives the computer players, the level and the clock. */
@@ -970,8 +981,9 @@ public final class SkyboundApp extends Application {
             seats.add(new TableSetup.Seat(at.names().get(i), choice.seats().get(i).color()));
         }
         questions.forGame(lobby.level(), bank -> {
-            startGame(new Recording(TableSetup.ranked(new SecureRandom().nextLong(), lobby.level(), seats,
-                    bank.questions(), duo, lobby.rank().index())), at.who(), 0);
+            Seating drawn = drawStarter(seats, at.who());
+            startGame(new Recording(TableSetup.ranked(new SecureRandom().nextLong(), lobby.level(), drawn.seats(),
+                    bank.questions(), duo, lobby.rank().index())), drawn.who(), 0);
             warn(bank);
         });
     }

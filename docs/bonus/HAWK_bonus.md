@@ -44,7 +44,7 @@ folders are under `src/`.
 | **3D pieces and dice.** Each player has a sign as well as a colour: diamond, triangle, circle, square. | Any game | `Pawn3D.java`, `DiceStage3D.java` in `View/skybound/app` |
 | **The Hawk Dive and the Hawk Cam.** A hawk takes the captured piece. For a revenge, or a piece that was close to home, the camera flies with the hawk. | Ctrl+Shift+D > The Hawk Dive, The Hawk Cam | `HawkStage3D.java`, `HawkCam.java` in `View/skybound/app` |
 | **The riders.** Every colour has a bird with its own face: peacock, hoopoe, kingfisher and cardinal. It reacts to the game. | New Game screen, and the players' list in a game | `View/skybound/art/rider`, `RiderFace.java` in `View/skybound/app` |
-| **Sky Draw.** The players' birds and their dice show who starts. | At the start of a new game. Settings > Playing > Short scenes turns this one, the Strike Cut-in and the podium off | `SkyDraw.java` in `View/skybound/app` |
+| **Sky Draw.** A real draw: every player has the same chance to start, and their birds and dice show who does. | At the start of a new game. Settings > Playing > Short scenes turns this one, the Strike Cut-in and the podium off | `SkyDraw.java` in `View/skybound/app` |
 | **Strike Cut-in.** The two birds of a capture meet before the hawk dives. | Any capture in a game | `StrikeCutIn.java` in `View/skybound/app` |
 | **The hawk in the middle.** It sits in the middle of the board and reacts, and the pieces that are home gather around it. | Any game | `HawkActor.java` in `View/skybound/app` |
 | **Sky Podium.** At the end every bird stands on an island as high as its place. | After a game | `SkyPodium.java` in `View/skybound/app` |
