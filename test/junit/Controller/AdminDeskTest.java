@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The question window of an admin who is already signed in to the game. No window is shown. */
-class AdminWindowTest {
+/** The question management of an admin who is already signed in to the game. No window is shown. */
+class AdminDeskTest {
 
     @TempDir
     Path dir;
@@ -48,7 +48,7 @@ class AdminWindowTest {
     private final List<String> shown = new ArrayList<>();
 
     private AdminController window() {
-        return new AdminController(AdminWindow.borrowed(game), new QuestionBankFile(dir.resolve("questions.csv")),
+        return new AdminController(AdminDesk.borrowed(game), new QuestionBankFile(dir.resolve("questions.csv")),
                 new AdminLoginPanel(), new AdminPanel(), shown::add, () -> shown.add("closed"));
     }
 

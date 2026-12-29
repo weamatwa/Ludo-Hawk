@@ -91,7 +91,23 @@ public final class Styles {
                 .text-field { -fx-background-color: %13$s; -fx-text-fill: %2$s; -fx-background-radius: 12;
                               -fx-border-color: transparent; -fx-border-radius: 12; -fx-padding: 8 12;
                               -fx-prompt-text-fill: %3$s; -fx-highlight-fill: %17$s; }
-                .text-field:focused { -fx-border-color: %17$s; }
+                .text-field:focused, .text-area:focused { -fx-border-color: %17$s; }
+                .text-area { -fx-background-color: %13$s; -fx-text-fill: %2$s; -fx-background-radius: 12;
+                             -fx-border-color: transparent; -fx-border-radius: 12; -fx-padding: 4 4;
+                             -fx-highlight-fill: %17$s; }
+                .text-area .content { -fx-background-color: transparent; -fx-padding: 3 9; }
+                .text-area .scroll-bar { -fx-pref-width: 0; -fx-pref-height: 0; }
+                .level { -fx-font-size: %7$.1fpx; -fx-font-weight: bold; -fx-text-fill: white; -fx-padding: 2 10;
+                         -fx-background-radius: 12; }
+                .level.easy { -fx-background-color: #1F7A40; }
+                .level.medium { -fx-background-color: #F2C230; -fx-text-fill: #101B30; }
+                .level.hard { -fx-background-color: #C62F2F; }
+                .mark { -fx-background-color: %13$s; -fx-text-fill: %3$s; -fx-font-size: %1$.1fpx; -fx-pref-width: %22$.0f;
+                        -fx-pref-height: %22$.0f; -fx-padding: 0; -fx-background-radius: 40; -fx-border-radius: 40;
+                        -fx-border-color: %10$s; -fx-cursor: hand; }
+                .mark:focused, .mark:hover { -fx-border-color: %17$s; }
+                .mark.on { -fx-background-color: #08765E; -fx-text-fill: white; -fx-border-color: #08765E;
+                           -fx-font-weight: bold; }
                 .bubble { -fx-background-color: %8$s; -fx-background-radius: 14; -fx-padding: 6 12;
                           -fx-border-color: %10$s; -fx-border-radius: 14;
                           -fx-font-family: "Georgia"; -fx-font-style: italic; }
@@ -104,7 +120,7 @@ public final class Styles {
                 .slider .thumb { -fx-background-color: %17$s; -fx-background-radius: 10; }
                 """.formatted(15 * k, text, muted, 54 * k, 30 * k, 21 * k, 12.5 * k, glass, 24 * k, line,
                 8 * k, 20 * k, hover, navy, onNavy, 30 * k, gold, 17 * k, rgba(p.glass(), 0.975),
-                night ? "#7FD6BD" : "#08765E", night ? "#F29BAD" : "#A43249");
+                night ? "#7FD6BD" : "#08765E", night ? "#F29BAD" : "#A43249", 32 * k);
     }
 
     /** The steps of the hover light that {@link Ui#button} fades through, and the small press of every button. */

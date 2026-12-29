@@ -3,7 +3,6 @@ package View;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagLayout;
-import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -18,7 +17,7 @@ import javax.swing.border.Border;
  * Admin login for question management (FR-43). It only collects the username and password and shows the message it is
  * given; checking them is the controller's and model's job.
  */
-public class AdminLoginPanel extends JPanel {
+public class AdminLoginPanel extends JPanel implements AdminLoginView {
 
     private static final int CARD_WIDTH = 420;
     private static final Border FIELD = BorderFactory.createCompoundBorder(
@@ -94,30 +93,36 @@ public class AdminLoginPanel extends JPanel {
         return p;
     }
 
-    public void onLogIn(ActionListener listener) {
-        logInButton.addActionListener(listener);
+    @Override
+    public void onLogIn(Runnable listener) {
+        logInButton.addActionListener(e -> listener.run());
     }
 
-    public void onBack(ActionListener listener) {
-        backButton.addActionListener(listener);
+    @Override
+    public void onBack(Runnable listener) {
+        backButton.addActionListener(e -> listener.run());
     }
 
+    @Override
     public String getUsername() {
         return usernameField.getText();
     }
 
     /** The password typed, and the field is emptied. The caller clears the array when done with it. */
+    @Override
     public char[] takePassword() {
         char[] password = passwordField.getPassword();
         passwordField.setText("");
         return password;
     }
 
+    @Override
     public void showMessage(String text) {
         message.setText(text == null || text.isEmpty() ? " " : text);
     }
 
     /** Keeps the form from being used again until the credentials have been checked (FR-43). */
+    @Override
     public void setBusy(boolean busy) {
         usernameField.setEnabled(!busy);
         passwordField.setEnabled(!busy);
@@ -132,6 +137,7 @@ public class AdminLoginPanel extends JPanel {
     }
 
     /** Empties both fields and the message, ready for the next login. */
+    @Override
     public void clear() {
         usernameField.setText("");
         passwordField.setText("");
@@ -139,6 +145,7 @@ public class AdminLoginPanel extends JPanel {
     }
 
     /** Puts the cursor in the username field. */
+    @Override
     public void focusUsername() {
         usernameField.requestFocusInWindow();
     }

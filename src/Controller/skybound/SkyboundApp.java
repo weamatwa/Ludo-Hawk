@@ -550,7 +550,7 @@ public final class SkyboundApp extends Application {
         if (!s.more().language().equals(was.language())) {
             View.skybound.app.Words.use(s.more().language());
             for (javafx.scene.Node n : List.of(shell, menu, play, setup, storeScreen, gameScreen,
-                    reception.welcome())) {
+                    reception.welcome(), reception.questionsScreen())) {
                 View.skybound.app.Words.refresh(n);
             }
         }
@@ -801,6 +801,7 @@ public final class SkyboundApp extends Application {
     }
 
     void showMenu() {
+        reception.leaveQuestions();
         online.leave();
         setTheatre(null);
         gameScreen.setBadges(Map.of());

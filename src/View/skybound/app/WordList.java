@@ -469,6 +469,30 @@ In Play, choose the mode and then with whom. Open a room and give friends its co
 """;
 
     private static final String ACCOUNTS = """
+Administrator sign-in|כניסת מנהל|دخول المدير
+Only the administrator can add, change or delete questions.|רק המנהל יכול להוסיף, לשנות או למחוק שאלות.|المدير فقط يمكنه إضافة الأسئلة أو تعديلها أو حذفها.
+Reload|טעינה מחדש|إعادة التحميل
+All|הכול|الكل
+New question|שאלה חדשה|سؤال جديد
+Question #|שאלה {1}|السؤال {1}
+Question|השאלה|السؤال
+Answers: press the number of the correct one|תשובות: לוחצים על המספר של התשובה הנכונה|الإجابات: اضغط رقم الإجابة الصحيحة
+This is the correct answer|זו התשובה הנכונה|هذه هي الإجابة الصحيحة
+Add Question|הוספת שאלה|إضافة السؤال
+Save Changes|שמירת השינויים|حفظ التغييرات
+Delete|מחיקה|حذف
+Keep|להשאיר|إبقاء
+Delete this question? This can't be undone.|למחוק את השאלה? אי אפשר לבטל את זה.|هل تريد حذف هذا السؤال؟ لا يمكن التراجع عن ذلك.
+No questions to show.|אין שאלות להצגה.|لا توجد أسئلة لعرضها.
+# questions: # easy, # medium, # hard|{1} שאלות: {2} קלות, {3} בינוניות, {4} קשות|{1} سؤالًا: {2} سهلة، {3} متوسطة، {4} صعبة
+Working with the online question database...|עובדים מול מאגר השאלות ברשת...|جارٍ الاتصال بقاعدة الأسئلة على الشبكة...
+Loading the questions from the online question database...|טוענים את השאלות ממאגר השאלות ברשת...|جارٍ تحميل الأسئلة من قاعدة الأسئلة على الشبكة...
+Question # was added. It is used from the next game.|שאלה {1} נוספה. היא תופיע מהמשחק הבא.|أُضيف السؤال {1}. سيُستخدم ابتداءً من اللعبة التالية.
+Question # was saved. It is used from the next game.|שאלה {1} נשמרה. היא תופיע מהמשחק הבא.|حُفظ السؤال {1}. سيُستخدم ابتداءً من اللعبة التالية.
+Question # was deleted. The next game won't ask it.|שאלה {1} נמחקה. היא לא תופיע במשחק הבא.|حُذف السؤال {1}. لن يظهر في اللعبة التالية.
+Question # wasn't deleted.|שאלה {1} לא נמחקה.|لم يُحذف السؤال {1}.
+Nothing to save: the question is unchanged.|אין מה לשמור: השאלה לא השתנתה.|لا شيء للحفظ: لم يتغيّر السؤال.
+Wrong username or password.|שם המשתמש או הסיסמה שגויים.|اسم المستخدم أو كلمة المرور غير صحيحة.
 Who is playing?|מי משחק?|من يلعب؟
 Sign In|התחברות|تسجيل الدخول
 Sign Up|הרשמה|إنشاء حساب
